@@ -1,40 +1,18 @@
 'use client';
 
+import { Card } from '../ui/card';
+
 export function AuthScreen() {
   return (
     <div
       id="auth-screen-root"
-      className="no-print"
-      style={{
-        display: 'flex',
-        minHeight: 'calc(100vh - 40px)',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '16px',
-      }}
+      className="no-print flex min-h-[calc(100vh-40px)] items-center justify-center p-3 sm:p-4"
     >
-      <div
-        className="auth-card"
-        style={{
-          maxWidth: '440px',
-          width: '100%',
-          background: '#ffffff',
-          border: '1px solid #e2e8f0',
-          borderRadius: '10px',
-          padding: '32px',
-        }}
-      >
-        <div
-          style={{
-            textAlign: 'center',
-            color: '#475569',
-            fontSize: '15px',
-            fontWeight: 600,
-          }}
-        >
+      <Card className="auth-card w-full max-w-[440px] p-6 sm:p-8 shadow-sm">
+        <div className="text-center text-sm sm:text-[15px] font-semibold text-slate-600">
           সিস্টেম চালু হচ্ছে...
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

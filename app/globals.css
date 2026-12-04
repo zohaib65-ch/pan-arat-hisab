@@ -1,3 +1,5 @@
+@import "tailwindcss";
+
 /* Exact extracted stylesheet from index.html & src/index.css */
       :root {
         color-scheme: light !important;
@@ -7,10 +9,12 @@
         color: #1e293b !important;
         color-scheme: light !important;
       }
-      * {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
+      @layer base {
+        * {
+          box-sizing: border-box;
+          margin: 0;
+          padding: 0;
+        }
       }
       body {
         font-family: 'Hind Siliguri', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif;

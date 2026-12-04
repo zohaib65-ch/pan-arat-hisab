@@ -1,9 +1,431 @@
 'use client';
 
-import { RawHtmlSection } from '../common/RawHtmlSection';
+import { callGlobal } from '../../lib/globalActions';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { Table, TableBody, TableHead, TableHeader, TableRow } from '../ui/table';
 
-const HTML = "<div class=\"chalan-view\" id=\"view-chalan\">\n        <!-- Chalan Archive & Management Hub -->\n        <div id=\"chalan-hub-container\" class=\"no-print\"></div>\n\n        <!-- Single Chalan Sheet Working Editor -->\n        <div id=\"chalan-sheet-container\" style=\"display: none;\">\n          <div style=\"display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap;\" class=\"no-print\">\n            <button type=\"button\" class=\"page-back-btn\" onclick=\"window.openChalanHub()\" style=\"font-weight: 700;\">\n              ← সকল চালানের তালিকা (আর্কাইভ)\n            </button>\n            <button type=\"button\" class=\"page-back-btn\" onclick=\"switchView('toka')\" style=\"font-weight: 600;\">\n              ← ফিরে যান (টোকা)\n            </button>\n          </div>\n          <div class=\"ledger-paper-card chalan-screen-content no-print\">\n          <div class=\"ledger-paper-header\">\n            <div>\n              <div style=\"display: flex; align-items: center; gap: 8px; margin-bottom: 4px;\">\n                <span class=\"eod-badge\" id=\"chalan-kachi-tag\">কাঁচি</span>\n                <span class=\"role-badge badge-employee\" id=\"chalan-role-tag\">স্টাফ</span>\n              </div>\n              <div id=\"chalan-arot-banner\" style=\"font-size: 13.5px; font-weight: 700; color: #15803d; margin-bottom: 2px;\">\n                বিসমিল্লাহ ও খাজা আজমির পান আড়ত • প্রোঃ হাজী মোহাম্মদ হারুন সওদাগর • প্রতিষ্ঠাতা: আলহাজ্ব নুরুল ইসলাম সওদাগর\n              </div>\n              <h2 class=\"ledger-paper-title\" id=\"chalan-title-display\">কাঁচি বিক্রয় চালান</h2>\n              <p class=\"ledger-paper-subtitle\" id=\"chalan-date-subtitle\">\n                তারিখ ও সময়\n              </p>\n            </div>\n            <div style=\"display: flex; gap: 8px; align-items: center; flex-wrap: wrap;\">\n              <select\n                id=\"chalan-kachi-switcher\"\n                class=\"input-text no-print\"\n                style=\"padding: 6px 10px; font-size: 13.5px; font-weight: 600; min-height: 36px; cursor: pointer;\"\n                onchange=\"openChalanView(this.value)\"\n              ></select>\n              <button type=\"button\" class=\"btn btn-secondary no-print\" id=\"btn-print-chalan\" onclick=\"handleChalanPrint(event)\" style=\"font-weight: 700; cursor: pointer;\">\n                🖨️ চালান প্রিন্ট করুন (A4 পেজে ২ কপি)\n              </button>\n            </div>\n          </div>\n\n          <div class=\"ledger-stats-bar\">\n            <div class=\"ledger-stat-box\">\n              <span class=\"ledger-stat-label\">কাঁচির নাম</span>\n              <span class=\"ledger-stat-val\" id=\"chalan-stat-name\">-</span>\n            </div>\n            <div class=\"ledger-stat-box\">\n              <span class=\"ledger-stat-label\">মোট বিক্রয় রো</span>\n              <span class=\"ledger-stat-val\" id=\"chalan-stat-rows\">০ টি</span>\n            </div>\n            <div class=\"ledger-stat-box\">\n              <span class=\"ledger-stat-label\">মোট বিরা</span>\n              <span class=\"ledger-stat-val\" id=\"chalan-stat-qty\" style=\"color: #0284c7;\">০</span>\n            </div>\n            <div class=\"ledger-stat-box\">\n              <span class=\"ledger-stat-label\">পণ্যমূল্য</span>\n              <span class=\"ledger-stat-val\" id=\"chalan-stat-total\" style=\"color: #059669; font-size: 19px;\">৳ ০.০০</span>\n            </div>\n          </div>\n\n          <!-- Chalan Supplier / Meta Info Card -->\n          <div class=\"chalan-meta-card\" style=\"margin-bottom: 20px; background: #ffffff; border: 1.5px solid #86efac; border-radius: 8px; padding: 14px 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);\">\n            <div style=\"display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;\">\n              <div>\n                <h3 style=\"font-size: 15px; font-weight: 800; color: #14532d; margin: 0; display: flex; align-items: center; gap: 6px;\">\n                  <span>পার্টির তথ্য (চালানের জন্য বিবরণ)</span>\n                </h3>\n              </div>\n            </div>\n            <div style=\"display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px;\">\n              <div class=\"deduction-field-group\">\n                <label class=\"deduction-label\" for=\"chalan-meta-name-input\">\n                  <span>পার্টির নাম</span>\n                </label>\n                <div class=\"input-with-symbol\">\n                  <input\n                    type=\"text\"\n                    id=\"chalan-meta-name-input\"\n                    class=\"deduction-input\"\n                    placeholder=\"পার্টির নাম\"\n                    style=\"padding-left: 12px; font-weight: 700; color: #0f172a;\"\n                    oninput=\"window.handleChalanSupplierInfoChange('name', this.value)\"\n                  />\n                </div>\n              </div>\n              <div class=\"deduction-field-group\">\n                <label class=\"deduction-label\" for=\"chalan-meta-phone-input\">\n                  <span>মোবাইল নম্বর</span>\n                </label>\n                <div class=\"input-with-symbol\">\n                  <input\n                    type=\"text\"\n                    id=\"chalan-meta-phone-input\"\n                    class=\"deduction-input\"\n                    placeholder=\"মোবাইল নম্বর\"\n                    style=\"padding-left: 12px; font-weight: 700; color: #0f172a;\"\n                    oninput=\"window.handleChalanSupplierInfoChange('phone', this.value)\"\n                  />\n                </div>\n              </div>\n              <div class=\"deduction-field-group\">\n                <label class=\"deduction-label\" for=\"chalan-meta-address-input\">\n                  <span>ঠিকানা</span>\n                </label>\n                <div class=\"input-with-symbol\">\n                  <input\n                    type=\"text\"\n                    id=\"chalan-meta-address-input\"\n                    class=\"deduction-input\"\n                    placeholder=\"ঠিকানা\"\n                    style=\"padding-left: 12px; font-weight: 700; color: #0f172a;\"\n                    oninput=\"window.handleChalanSupplierInfoChange('address', this.value)\"\n                  />\n                </div>\n              </div>\n            </div>\n          </div>\n\n          <!-- Dual View: Toka Reference + Editable Working Chalan -->\n          <div class=\"chalan-tables-dual-view\">\n            <div class=\"chalan-source-toka-card\">\n              <div class=\"chalan-source-header\">\n                <div class=\"chalan-source-title-wrap\">\n                  <span style=\"font-size: 18px;\">📌</span>\n                  <h3 class=\"chalan-source-title\">\n                    মূল টোকা রেফারেন্স (<span id=\"source-toka-kachi-name\">কাঁচি</span>)\n                  </h3>\n                </div>\n                <div class=\"chalan-source-summary\">\n                  মোট বিরা: <strong id=\"source-toka-total-bira\" style=\"color: #0369a1;\">০</strong> | পণ্যমূল্য: <strong id=\"source-toka-total-amount\" style=\"color: #15803d;\">৳ ০.০০</strong>\n                </div>\n              </div>\n              <div class=\"table-wrapper chalan-source-table-wrapper\">\n                <table class=\"cust-table\" id=\"source-toka-table\">\n                  <thead>\n                    <tr>\n                      <th style=\"width: 82px; text-align: center;\">নং/দাগ</th>\n                      <th style=\"min-width: 155px; text-align: left;\">পাইকারের নাম</th>\n                      <th style=\"width: 96px; text-align: right;\">বিরা</th>\n                      <th style=\"width: 96px; text-align: right;\">দর</th>\n                      <th style=\"width: 120px; text-align: right;\">মোট টাকা</th>\n                    </tr>\n                  </thead>\n                  <tbody id=\"source-toka-tbody\"></tbody>\n                </table>\n              </div>\n            </div>\n\n            <div class=\"chalan-editable-working-card\">\n              <div class=\"chalan-prep-header\">\n                <div>\n                  <h3 class=\"chalan-prep-title\">\n                    <span>চালান প্রস্তুতকরণ (প্রিন্টের জন্য)</span>\n                  </h3>\n                </div>\n                <div class=\"chalan-prep-actions\">\n                  <button type=\"button\" class=\"btn btn-secondary\" onclick=\"window.handleChalanResetFromToka()\">\n                    টোকা থেকে রিসেট\n                  </button>\n                  <button type=\"button\" class=\"btn btn-primary\" onclick=\"window.handleChalanAddRow()\">\n                    + নতুন রো\n                  </button>\n                </div>\n              </div>\n              <div class=\"table-wrapper chalan-working-table-wrapper\">\n                <table class=\"cust-table\" id=\"chalan-items-table\">\n                  <thead>\n                    <tr>\n                      <th style=\"width: 140px; text-align: right;\" class=\"col-qty\">বীরা</th>\n                      <th style=\"width: 130px; text-align: right;\" class=\"col-rate\">দর</th>\n                      <th style=\"width: 150px; text-align: right;\">টাকা</th>\n                      <th style=\"width: 52px; text-align: center;\">অ্যাকশন</th>\n                    </tr>\n                  </thead>\n                  <tbody id=\"chalan-tbody\"></tbody>\n                  <tfoot>\n                    <tr class=\"chalan-screen-ponno-row\" style=\"background: #f0fdf4; border-top: 2px solid #86efac;\">\n                      <td id=\"chalan-total-bira-display\" style=\"text-align: right; font-weight: 800; color: #0f172a;\">\n                        ০\n                      </td>\n                      <td class=\"chalan-total-lbl-cell\" style=\"text-align: right; font-weight: 700; color: #475569;\">মোট:</td>\n                      <td id=\"chalan-ponno-mulya-display\" style=\"text-align: right; font-weight: 800; color: #0369a1;\">\n                        ৳ ০.০০\n                      </td>\n                      <td></td>\n                    </tr>\n                  </tfoot>\n                </table>\n              </div>\n            </div>\n          </div>\n\n          <!-- Deductions Section -->\n          <div class=\"chalan-deductions-card\">\n            <div class=\"chalan-section-header\">\n              <div>\n                <h3 style=\"font-size: 16px; font-weight: 800; color: #14532d; margin: 0;\">\n                  খরচ ও কর্তন বিবরণী (পণ্যমূল্য থেকে বিয়োগ)\n                </h3>\n              </div>\n              <div class=\"commission-badge\">\n                <span>কমিশন:</span>\n                <span id=\"chalan-commission-badge-text\">১২%</span>\n              </div>\n            </div>\n            <div class=\"chalan-deductions-grid\">\n              <div class=\"deduction-field-group\">\n                <label class=\"deduction-label\" for=\"deduct-commission-percent-input\">\n                  <span>কমিশন</span>\n                  <span class=\"rate-tag\" id=\"deduct-commission-rate-tag\">হার: ১২%</span>\n                </label>\n                <div style=\"display: flex; gap: 8px; align-items: center;\">\n                  <div class=\"input-with-symbol\" style=\"width: 86px; flex-shrink: 0; position: relative;\">\n                    <input\n                      type=\"text\"\n                      id=\"deduct-commission-percent-input\"\n                      class=\"deduction-input\"\n                      value=\"১২\"\n                      placeholder=\"১২\"\n                      style=\"padding: 8px 24px 8px 10px; text-align: center; font-weight: 800; color: #166534;\"\n                      oninput=\"window.handleDeductionChange('commissionPercent', this.value)\"\n                    />\n                    <span style=\"position: absolute; right: 8px; font-weight: 800; color: #166534; font-size: 13px; pointer-events: none;\">%</span>\n                  </div>\n                  <div class=\"input-with-symbol\" style=\"flex: 1; position: relative;\">\n                    <span class=\"currency-symbol\">৳</span>\n                    <input\n                      type=\"text\"\n                      id=\"deduct-commission-display\"\n                      class=\"deduction-input input-readonly\"\n                      readonly\n                      value=\"০.০০\"\n                      tabindex=\"-1\"\n                      style=\"font-weight: 800; color: #14532d;\"\n                    />\n                  </div>\n                </div>\n                <span class=\"deduct-hint\" id=\"deduct-commission-hint\">মোট পণ্যমূল্যের ১২% কমিশন</span>\n              </div>\n              <div class=\"deduction-field-group\">\n                <label class=\"deduction-label\" for=\"deduct-pani-input\">\n                  <span>পানি</span>\n                </label>\n                <div class=\"input-with-symbol\">\n                  <span class=\"currency-symbol\">৳</span>\n                  <input\n                    type=\"text\"\n                    inputmode=\"decimal\"\n                    id=\"deduct-pani-input\"\n                    class=\"deduction-input\"\n                    placeholder=\"০\"\n                    oninput=\"window.handleDeductionChange('pani', this.value)\"\n                  />\n                </div>\n              </div>\n              <div class=\"deduction-field-group\">\n                <label class=\"deduction-label\" for=\"deduct-hasil-input\">\n                  <span>হাসিল</span>\n                </label>\n                <div class=\"input-with-symbol\">\n                  <span class=\"currency-symbol\">৳</span>\n                  <input\n                    type=\"text\"\n                    inputmode=\"decimal\"\n                    id=\"deduct-hasil-input\"\n                    class=\"deduction-input\"\n                    placeholder=\"০\"\n                    oninput=\"window.handleDeductionChange('hasil', this.value)\"\n                  />\n                </div>\n              </div>\n              <div class=\"deduction-field-group\">\n                <label class=\"deduction-label\" for=\"deduct-bhara-input\">\n                  <span>ভাড়া</span>\n                </label>\n                <div class=\"input-with-symbol\">\n                  <span class=\"currency-symbol\">৳</span>\n                  <input\n                    type=\"text\"\n                    inputmode=\"decimal\"\n                    id=\"deduct-bhara-input\"\n                    class=\"deduction-input\"\n                    placeholder=\"০\"\n                    oninput=\"window.handleDeductionChange('bhara', this.value)\"\n                  />\n                </div>\n              </div>\n              <div class=\"deduction-field-group\">\n                <label class=\"deduction-label\" for=\"deduct-bechal-input\">\n                  <span>বেচাল</span>\n                </label>\n                <div class=\"input-with-symbol\">\n                  <span class=\"currency-symbol\">৳</span>\n                  <input\n                    type=\"text\"\n                    inputmode=\"decimal\"\n                    id=\"deduct-bechal-input\"\n                    class=\"deduction-input\"\n                    placeholder=\"\"\n                    value=\"\"\n                    oninput=\"window.handleDeductionChange('bechal', this.value)\"\n                  />\n                </div>\n              </div>\n              <div class=\"deduction-field-group\">\n                <label class=\"deduction-label\" for=\"deduct-onnano-input\">\n                  <span>কুলি</span>\n                </label>\n                <div class=\"input-with-symbol\">\n                  <span class=\"currency-symbol\">৳</span>\n                  <input\n                    type=\"text\"\n                    inputmode=\"decimal\"\n                    id=\"deduct-onnano-input\"\n                    class=\"deduction-input\"\n                    placeholder=\"০\"\n                    oninput=\"window.handleDeductionChange('onnano', this.value)\"\n                  />\n                </div>\n              </div>\n            </div>\n            <div style=\"margin-top: 14px; padding-top: 12px; border-top: 1px dashed #cbd5e1; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;\">\n              <span style=\"font-size: 13.5px; font-weight: 700; color: #475569;\">\n                পণ্যমূল্য থেকে সকল কর্তন বাদে অবশিষ্ট টাকা:\n              </span>\n              <div style=\"font-size: 15px; font-weight: 800; color: #0f172a; background: #ffffff; padding: 4px 12px; border-radius: 6px; border: 1px solid #cbd5e1;\">\n                কর্তন বাদে: <span id=\"chalan-after-korton-inline\" style=\"color: #0369a1;\">৳ ০.০০</span>\n              </div>\n            </div>\n          </div>\n\n          <!-- Dedicated Briddhi & Howlad Section -->\n          <div class=\"chalan-adjustment-card\" style=\"margin-top: 18px; margin-bottom: 24px; background: #faf5ff; border: 1.5px solid #d8b4fe; border-radius: 8px; padding: 14px 18px;\">\n            <div style=\"display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;\">\n              <div>\n                <h4 style=\"font-size: 15px; font-weight: 800; color: #581c87; margin: 0; display: flex; align-items: center; gap: 6px;\">\n                  <span>বৃদ্ধি (+) ও হাওলাদ (-) সমন্বয়</span>\n                </h4>\n              </div>\n            </div>\n            <div style=\"display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;\">\n              <div class=\"deduction-field-group\">\n                <label class=\"deduction-label\" for=\"deduct-briddhi-input\" style=\"color: #6b21a8; font-weight: 700;\">\n                  <span>বৃদ্ধি (+)</span>\n                </label>\n                <div class=\"input-with-symbol\">\n                  <span class=\"currency-symbol\">৳</span>\n                  <input\n                    type=\"text\"\n                    id=\"deduct-briddhi-input\"\n                    class=\"deduction-input\"\n                    placeholder=\"০\"\n                    value=\"\"\n                    style=\"font-weight: 700; color: #6b21a8;\"\n                    oninput=\"window.handleDeductionChange('briddhi', this.value)\"\n                  />\n                </div>\n              </div>\n              <div class=\"deduction-field-group\">\n                <label class=\"deduction-label\" for=\"deduct-howlad-input\" style=\"color: #991b1b; font-weight: 700;\">\n                  <span>হাওলাদ (-)</span>\n                </label>\n                <div class=\"input-with-symbol\">\n                  <span class=\"currency-symbol\">৳</span>\n                  <input\n                    type=\"text\"\n                    id=\"deduct-howlad-input\"\n                    class=\"deduction-input\"\n                    placeholder=\"০\"\n                    value=\"\"\n                    style=\"font-weight: 700; color: #991b1b;\"\n                    oninput=\"window.handleDeductionChange('howlad', this.value)\"\n                  />\n                </div>\n              </div>\n            </div>\n          </div>\n\n          <!-- Live Financial Summary Card -->\n          <div class=\"chalan-summary-card\">\n            <div class=\"summary-card-inner\" style=\"display: flex; align-items: center; justify-content: space-around; flex-wrap: wrap; gap: 8px;\">\n              <div class=\"summary-metric-box\">\n                <span class=\"summary-metric-label\">পণ্যমূল্য</span>\n                <span class=\"summary-metric-val val-ponno\" id=\"chalan-summary-ponno\">৳ ০.০০</span>\n                <span class=\"summary-metric-note\" id=\"chalan-summary-bira-note\">মোট বিরা: ০</span>\n              </div>\n              <div class=\"summary-math-symbol\">−</div>\n              <div class=\"summary-metric-box\">\n                <span class=\"summary-metric-label\">মোট কর্তন</span>\n                <span class=\"summary-metric-val val-korton\" id=\"chalan-summary-korton\">৳ ০.০০</span>\n                <span class=\"summary-metric-note\" id=\"chalan-summary-korton-note\">কমিশন + খরচ</span>\n              </div>\n              <div class=\"summary-math-symbol\">=</div>\n              <div class=\"summary-metric-box\" style=\"background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px;\">\n                <span class=\"summary-metric-label\">কর্তন বাদে</span>\n                <span class=\"summary-metric-val\" id=\"chalan-summary-after-korton\" style=\"color: #0f172a; font-size: 16px; font-weight: 800;\">৳ ০.০০</span>\n              </div>\n              <div class=\"summary-math-symbol\">−</div>\n              <div class=\"summary-metric-box\">\n                <span class=\"summary-metric-label\">(-) হাওলাদ</span>\n                <span class=\"summary-metric-val\" id=\"chalan-summary-howlad\" style=\"color: #b91c1c; font-size: 16px; font-weight: 800;\">৳ ০.০০</span>\n              </div>\n              <div class=\"summary-math-symbol\">=</div>\n              <div class=\"summary-metric-box\" style=\"background: #fef2f2; border: 1px solid #fca5a5; border-radius: 6px; padding: 6px 10px;\">\n                <span class=\"summary-metric-label\">হাওলাদ বাদে মোট</span>\n                <span class=\"summary-metric-val\" id=\"chalan-summary-after-howlad\" style=\"color: #991b1b; font-size: 16px; font-weight: 800;\">৳ ০.০০</span>\n              </div>\n              <div class=\"summary-math-symbol\">+</div>\n              <div class=\"summary-metric-box\">\n                <span class=\"summary-metric-label\">(+) বৃদ্ধি</span>\n                <span class=\"summary-metric-val\" id=\"chalan-summary-briddhi\" style=\"color: #6b21a8; font-size: 16px; font-weight: 800;\">৳ ০.০০</span>\n              </div>\n              <div class=\"summary-math-symbol\">=</div>\n              <div class=\"summary-metric-box highlight-box\">\n                <span class=\"summary-metric-label\">সর্বমোট টাকা</span>\n                <span class=\"summary-metric-val val-sorbomot\" id=\"chalan-summary-sorbomot\">৳ ০.০০</span>\n                <span class=\"summary-metric-note\" style=\"color: #166534;\">মহাজনকে প্রদেয়</span>\n              </div>\n            </div>\n            <div id=\"chalan-print-error-banner\" style=\"display: none; background-color: #fef2f2; border: 1.5px solid #f87171; color: #b91c1c; padding: 10px 14px; border-radius: 6px; font-weight: 700; font-size: 13.5px; margin-bottom: 12px; text-align: center;\"></div>\n            <div class=\"chalan-actions-bar\">\n              <button type=\"button\" class=\"btn btn-secondary\" onclick=\"switchView('toka')\" style=\"font-weight: 600;\">\n                ← টোকাতে ফিরুন\n              </button>\n              <button type=\"button\" class=\"btn btn-primary btn-print-cta\" id=\"btn-print-chalan-cta\" onclick=\"handleChalanPrint(event)\" style=\"cursor: pointer;\">\n                🖨️ চালান প্রিন্ট করুন (A4 পেজে ২ কপি)\n              </button>\n            </div>\n          </div>\n        </div>\n        </div>\n\n        <!-- TWO IDENTICAL CHALAN COPIES FOR PRINT -->\n        <div class=\"chalan-print-container print-only\" id=\"chalan-print-container\">\n          <div class=\"chalan-print-copy\" id=\"chalan-copy-1\"></div>\n          <div class=\"chalan-print-divider\">\n            <span class=\"chalan-print-scissors\">✂</span>\n          </div>\n          <div class=\"chalan-print-copy\" id=\"chalan-copy-2\"></div>\n        </div>\n      </div>";
+const CHALAN_STATS = [
+  { label: 'কাঁচির নাম', id: 'chalan-stat-name', defaultVal: '-' },
+  { label: 'মোট বিক্রয় রো', id: 'chalan-stat-rows', defaultVal: '০ টি' },
+  { label: 'মোট বিরা', id: 'chalan-stat-qty', defaultVal: '০', style: { color: '#0284c7' } },
+  { label: 'পণ্যমূল্য', id: 'chalan-stat-total', defaultVal: '৳ ০.০০', style: { color: '#059669', fontSize: '19px' } },
+];
+
+const CHALAN_SUPPLIER_FIELDS = [
+  { id: 'chalan-meta-name-input', field: 'name', label: 'পার্টির নাম' },
+  { id: 'chalan-meta-phone-input', field: 'phone', label: 'মোবাইল নম্বর' },
+  { id: 'chalan-meta-address-input', field: 'address', label: 'ঠিকানা' },
+];
+
+const SOURCE_TOKA_COLUMNS: Array<{ label: string; style: React.CSSProperties }> = [
+  { label: 'নং/দাগ', style: { width: '82px', textAlign: 'center' } },
+  { label: 'পাইকারের নাম', style: { minWidth: '155px', textAlign: 'left' } },
+  { label: 'বিরা', style: { width: '96px', textAlign: 'right' } },
+  { label: 'দর', style: { width: '96px', textAlign: 'right' } },
+  { label: 'মোট টাকা', style: { width: '120px', textAlign: 'right' } },
+];
+
+const CHALAN_WORKING_COLUMNS: Array<{ label: string; className?: string; style: React.CSSProperties }> = [
+  { label: 'বীরা', className: 'col-qty', style: { width: '140px', textAlign: 'right' } },
+  { label: 'দর', className: 'col-rate', style: { width: '130px', textAlign: 'right' } },
+  { label: 'টাকা', style: { width: '150px', textAlign: 'right' } },
+  { label: 'অ্যাকশন', style: { width: '52px', textAlign: 'center' } },
+];
+
+const CHALAN_DEDUCTION_FIELDS = [
+  { id: 'deduct-pani-input', field: 'pani', label: 'পানি', placeholder: '০' },
+  { id: 'deduct-hasil-input', field: 'hasil', label: 'হাসিল', placeholder: '০' },
+  { id: 'deduct-bhara-input', field: 'bhara', label: 'ভাড়া', placeholder: '০' },
+  { id: 'deduct-bechal-input', field: 'bechal', label: 'বেচাল', placeholder: '' },
+  { id: 'deduct-onnano-input', field: 'onnano', label: 'কুলি', placeholder: '০' },
+];
+
+const CHALAN_ADJUSTMENT_FIELDS = [
+  { id: 'deduct-briddhi-input', field: 'briddhi', label: 'বৃদ্ধি (+)', color: '#6b21a8' },
+  { id: 'deduct-howlad-input', field: 'howlad', label: 'হাওলাদ (-)', color: '#991b1b' },
+];
 
 export function ChalanView() {
-  return <RawHtmlSection html={HTML} />;
+  return (
+    <div className="chalan-view" id="view-chalan">
+      <div id="chalan-hub-container" className="no-print" />
+
+      <div id="chalan-sheet-container" style={{ display: 'none' }}>
+        <div className="no-print flex gap-2 mb-4 flex-wrap">
+          <Button
+            variant="unstyled"
+            size="none"
+            className="page-back-btn font-bold"
+            onClick={() => callGlobal('openChalanHub')}
+          >
+            ← সকল চালানের তালিকা (আর্কাইভ)
+          </Button>
+          <Button
+            variant="unstyled"
+            size="none"
+            className="page-back-btn font-semibold"
+            onClick={() => callGlobal('switchView', 'toka')}
+          >
+            ← ফিরে যান (টোকা)
+          </Button>
+        </div>
+
+        <div className="ledger-paper-card chalan-screen-content no-print">
+          <div className="ledger-paper-header">
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="eod-badge" id="chalan-kachi-tag">কাঁচি</span>
+                <span className="role-badge badge-employee" id="chalan-role-tag">স্টাফ</span>
+              </div>
+              <div id="chalan-arot-banner" className="text-xs sm:text-[13.5px] font-bold text-[#15803d] mb-0.5">
+                বিসমিল্লাহ ও খাজা আজমির পান আড়ত • প্রোঃ হাজী মোহাম্মদ হারুন সওদাগর • প্রতিষ্ঠাতা: আলহাজ্ব নুরুল ইসলাম সওদাগর
+              </div>
+              <h2 className="ledger-paper-title text-lg sm:text-2xl font-bold sm:font-extrabold" id="chalan-title-display">
+                কাঁচি বিক্রয় চালান
+              </h2>
+              <p className="ledger-paper-subtitle" id="chalan-date-subtitle">তারিখ ও সময়</p>
+            </div>
+
+            <div className="flex gap-2 items-center flex-wrap">
+              <select
+                id="chalan-kachi-switcher"
+                className="input-text no-print px-2.5 py-1.5 text-[13.5px] font-semibold min-h-[36px] cursor-pointer"
+                onChange={(e) => callGlobal('openChalanView', e.currentTarget.value)}
+              />
+              <Button
+                variant="unstyled"
+                size="none"
+                className="btn btn-secondary no-print font-bold cursor-pointer"
+                id="btn-print-chalan"
+                onClick={(e) => callGlobal('handleChalanPrint', e.nativeEvent)}
+              >
+                🖨️ চালান প্রিন্ট করুন (A4 পেজে ২ কপি)
+              </Button>
+            </div>
+          </div>
+
+          <div className="ledger-stats-bar">
+            {CHALAN_STATS.map((s) => (
+              <div key={s.id} className="ledger-stat-box">
+                <span className="ledger-stat-label">{s.label}</span>
+                <span className="ledger-stat-val" id={s.id} style={s.style}>
+                  {s.defaultVal}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className="chalan-meta-card mb-5 bg-white border-[1.5px] border-[#86efac] rounded-lg px-3.5 py-3 sm:px-4.5 sm:py-3.5 shadow-xs">
+            <div className="flex justify-between items-center mb-2.5 flex-wrap gap-2">
+              <h3 className="text-sm sm:text-[15px] font-bold sm:font-extrabold text-[#14532d] m-0 flex items-center gap-1.5">
+                <span>পার্টির তথ্য (চালানের জন্য বিবরণ)</span>
+              </h3>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              {CHALAN_SUPPLIER_FIELDS.map((f) => (
+                <div key={f.id} className="deduction-field-group">
+                  <label className="deduction-label" htmlFor={f.id}>
+                    <span>{f.label}</span>
+                  </label>
+                  <div className="input-with-symbol">
+                    <Input
+                      unstyled
+                      type="text"
+                      id={f.id}
+                      className="deduction-input pl-3 font-bold text-[#0f172a]"
+                      placeholder={f.label}
+                      onInput={(e) => callGlobal('handleChalanSupplierInfoChange', f.field, e.currentTarget.value)}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="chalan-tables-dual-view">
+            <div className="chalan-source-toka-card">
+              <div className="chalan-source-header">
+                <div className="chalan-source-title-wrap">
+                  <span className="text-lg">📌</span>
+                  <h3 className="chalan-source-title">
+                    মূল টোকা রেফারেন্স (<span id="source-toka-kachi-name">কাঁচি</span>)
+                  </h3>
+                </div>
+                <div className="chalan-source-summary">
+                  মোট বিরা: <strong id="source-toka-total-bira" className="text-[#0369a1]">০</strong> | পণ্যমূল্য:{' '}
+                  <strong id="source-toka-total-amount" className="text-[#15803d]">৳ ০.০০</strong>
+                </div>
+              </div>
+              <Table
+                wrapperClassName="chalan-source-table-wrapper"
+                className="cust-table"
+                id="source-toka-table"
+              >
+                <TableHeader>
+                  <TableRow>
+                    {SOURCE_TOKA_COLUMNS.map((col) => (
+                      <TableHead key={col.label} style={col.style}>
+                        {col.label}
+                      </TableHead>
+                    ))}
+                  </TableRow>
+                </TableHeader>
+                <TableBody id="source-toka-tbody" />
+              </Table>
+            </div>
+
+            <div className="chalan-editable-working-card">
+              <div className="chalan-prep-header">
+                <div>
+                  <h3 className="chalan-prep-title">
+                    <span>চালান প্রস্তুতকরণ (প্রিন্টের জন্য)</span>
+                  </h3>
+                </div>
+                <div className="chalan-prep-actions">
+                  <Button
+                    variant="unstyled"
+                    size="none"
+                    className="btn btn-secondary"
+                    onClick={() => callGlobal('handleChalanResetFromToka')}
+                  >
+                    টোকা থেকে রিসেট
+                  </Button>
+                  <Button
+                    variant="unstyled"
+                    size="none"
+                    className="btn btn-primary"
+                    onClick={() => callGlobal('handleChalanAddRow')}
+                  >
+                    + নতুন রো
+                  </Button>
+                </div>
+              </div>
+
+              <Table
+                wrapperClassName="chalan-working-table-wrapper"
+                className="cust-table"
+                id="chalan-items-table"
+              >
+                <TableHeader>
+                  <TableRow>
+                    {CHALAN_WORKING_COLUMNS.map((col) => (
+                      <TableHead key={col.label} className={col.className} style={col.style}>
+                        {col.label}
+                      </TableHead>
+                    ))}
+                  </TableRow>
+                </TableHeader>
+                <TableBody id="chalan-tbody" />
+                <tfoot>
+                  <tr className="chalan-screen-ponno-row bg-[#f0fdf4] border-t-2 border-[#86efac]">
+                    <td id="chalan-total-bira-display" className="text-right font-extrabold text-[#0f172a]">
+                      ০
+                    </td>
+                    <td className="chalan-total-lbl-cell text-right font-bold text-slate-600">মোট:</td>
+                    <td id="chalan-ponno-mulya-display" className="text-right font-extrabold text-[#0369a1]">
+                      ৳ ০.০০
+                    </td>
+                    <td />
+                  </tr>
+                </tfoot>
+              </Table>
+            </div>
+          </div>
+
+          <div className="chalan-deductions-card">
+            <div className="chalan-section-header">
+              <div>
+                <h3 className="text-sm sm:text-base font-bold sm:font-extrabold text-[#14532d] m-0">
+                  খরচ ও কর্তন বিবরণী (পণ্যমূল্য থেকে বিয়োগ)
+                </h3>
+              </div>
+              <div className="commission-badge">
+                <span>কমিশন:</span>
+                <span id="chalan-commission-badge-text">১২%</span>
+              </div>
+            </div>
+
+            <div className="chalan-deductions-grid">
+              <div className="deduction-field-group">
+                <label className="deduction-label" htmlFor="deduct-commission-percent-input">
+                  <span>কমিশন</span>
+                  <span className="rate-tag" id="deduct-commission-rate-tag">হার: ১২%</span>
+                </label>
+                <div className="flex gap-2 items-center">
+                  <div className="input-with-symbol w-[86px] shrink-0 relative">
+                    <Input
+                      unstyled
+                      type="text"
+                      id="deduct-commission-percent-input"
+                      className="deduction-input py-2 pr-6 pl-2.5 text-center font-extrabold text-[#166534]"
+                      defaultValue="১২"
+                      placeholder="১২"
+                      onInput={(e) => callGlobal('handleDeductionChange', 'commissionPercent', e.currentTarget.value)}
+                    />
+                    <span className="absolute right-2 font-extrabold text-[#166534] text-[13px] pointer-events-none">
+                      %
+                    </span>
+                  </div>
+                  <div className="input-with-symbol flex-1 relative">
+                    <span className="currency-symbol">৳</span>
+                    <Input
+                      unstyled
+                      type="text"
+                      id="deduct-commission-display"
+                      className="deduction-input input-readonly font-extrabold text-[#14532d]"
+                      readOnly
+                      defaultValue="০.০০"
+                      tabIndex={-1}
+                    />
+                  </div>
+                </div>
+                <span className="deduct-hint" id="deduct-commission-hint">মোট পণ্যমূল্যের ১২% কমিশন</span>
+              </div>
+
+              {CHALAN_DEDUCTION_FIELDS.map((d) => (
+                <div key={d.id} className="deduction-field-group">
+                  <label className="deduction-label" htmlFor={d.id}>
+                    <span>{d.label}</span>
+                  </label>
+                  <div className="input-with-symbol">
+                    <span className="currency-symbol">৳</span>
+                    <Input
+                      unstyled
+                      type="text"
+                      inputMode="decimal"
+                      id={d.id}
+                      className="deduction-input"
+                      placeholder={d.placeholder}
+                      onInput={(e) => callGlobal('handleDeductionChange', d.field, e.currentTarget.value)}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-3.5 pt-3 border-t border-dashed border-slate-300 flex justify-between items-center flex-wrap gap-2">
+              <span className="text-[13px] sm:text-[13.5px] font-bold text-slate-600">
+                পণ্যমূল্য থেকে সকল কর্তন বাদে অবশিষ্ট টাকা:
+              </span>
+              <div className="text-sm sm:text-[15px] font-extrabold text-[#0f172a] bg-white px-3 py-1 rounded-md border border-slate-300">
+                কর্তন বাদে: <span id="chalan-after-korton-inline" className="text-[#0369a1]">৳ ০.০০</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="chalan-adjustment-card mt-4.5 mb-6 bg-[#faf5ff] border-[1.5px] border-[#d8b4fe] rounded-lg px-3.5 py-3 sm:px-4.5 sm:py-3.5">
+            <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
+              <h4 className="text-sm sm:text-[15px] font-bold sm:font-extrabold text-[#581c87] m-0 flex items-center gap-1.5">
+                <span>বৃদ্ধি (+) ও হাওলাদ (-) সমন্বয়</span>
+              </h4>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {CHALAN_ADJUSTMENT_FIELDS.map((adj) => (
+                <div key={adj.id} className="deduction-field-group">
+                  <label className="deduction-label font-bold" htmlFor={adj.id} style={{ color: adj.color }}>
+                    <span>{adj.label}</span>
+                  </label>
+                  <div className="input-with-symbol">
+                    <span className="currency-symbol">৳</span>
+                    <Input
+                      unstyled
+                      type="text"
+                      id={adj.id}
+                      className="deduction-input font-bold"
+                      placeholder="০"
+                      style={{ color: adj.color }}
+                      onInput={(e) => callGlobal('handleDeductionChange', adj.field, e.currentTarget.value)}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="chalan-summary-card">
+            <div className="summary-card-inner flex items-center justify-around flex-wrap gap-2">
+              <div className="summary-metric-box">
+                <span className="summary-metric-label">পণ্যমূল্য</span>
+                <span className="summary-metric-val val-ponno" id="chalan-summary-ponno">৳ ০.০০</span>
+                <span className="summary-metric-note" id="chalan-summary-bira-note">মোট বিরা: ০</span>
+              </div>
+              <div className="summary-math-symbol">−</div>
+              <div className="summary-metric-box">
+                <span className="summary-metric-label">মোট কর্তন</span>
+                <span className="summary-metric-val val-korton" id="chalan-summary-korton">৳ ০.০০</span>
+                <span className="summary-metric-note" id="chalan-summary-korton-note">কমিশন + খরচ</span>
+              </div>
+              <div className="summary-math-symbol">=</div>
+              <div className="summary-metric-box bg-slate-50 border border-slate-300 rounded-md px-2.5 py-1.5">
+                <span className="summary-metric-label">কর্তন বাদে</span>
+                <span className="summary-metric-val text-[#0f172a] text-base font-extrabold" id="chalan-summary-after-korton">
+                  ৳ ০.০০
+                </span>
+              </div>
+              <div className="summary-math-symbol">−</div>
+              <div className="summary-metric-box">
+                <span className="summary-metric-label">(-) হাওলাদ</span>
+                <span className="summary-metric-val text-[#b91c1c] text-base font-extrabold" id="chalan-summary-howlad">
+                  ৳ ০.০০
+                </span>
+              </div>
+              <div className="summary-math-symbol">=</div>
+              <div className="summary-metric-box bg-[#fef2f2] border border-[#fca5a5] rounded-md px-2.5 py-1.5">
+                <span className="summary-metric-label">হাওলাদ বাদে মোট</span>
+                <span className="summary-metric-val text-[#991b1b] text-base font-extrabold" id="chalan-summary-after-howlad">
+                  ৳ ০.০০
+                </span>
+              </div>
+              <div className="summary-math-symbol">+</div>
+              <div className="summary-metric-box">
+                <span className="summary-metric-label">(+) বৃদ্ধি</span>
+                <span className="summary-metric-val text-[#6b21a8] text-base font-extrabold" id="chalan-summary-briddhi">
+                  ৳ ০.০০
+                </span>
+              </div>
+              <div className="summary-math-symbol">=</div>
+              <div className="summary-metric-box highlight-box">
+                <span className="summary-metric-label">সর্বমোট টাকা</span>
+                <span className="summary-metric-val val-sorbomot" id="chalan-summary-sorbomot">৳ ০.০০</span>
+                <span className="summary-metric-note text-[#166534]">মহাজনকে প্রদেয়</span>
+              </div>
+            </div>
+
+            <div
+              id="chalan-print-error-banner"
+              className="hidden bg-[#fef2f2] border-[1.5px] border-[#f87171] text-[#b91c1c] px-3.5 py-2.5 rounded-md font-bold text-[13.5px] mb-3 text-center"
+            />
+            <div className="chalan-actions-bar">
+              <Button
+                variant="unstyled"
+                size="none"
+                className="btn btn-secondary font-semibold"
+                onClick={() => callGlobal('switchView', 'toka')}
+              >
+                ← টোকাতে ফিরুন
+              </Button>
+              <Button
+                variant="unstyled"
+                size="none"
+                className="btn btn-primary btn-print-cta cursor-pointer"
+                id="btn-print-chalan-cta"
+                onClick={(e) => callGlobal('handleChalanPrint', e.nativeEvent)}
+              >
+                🖨️ চালান প্রিন্ট করুন (A4 পেজে ২ কপি)
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="chalan-print-container print-only" id="chalan-print-container">
+        <div className="chalan-print-copy" id="chalan-copy-1" />
+        <div className="chalan-print-divider">
+          <span className="chalan-print-scissors">✂</span>
+        </div>
+        <div className="chalan-print-copy" id="chalan-copy-2" />
+      </div>
+    </div>
+  );
 }

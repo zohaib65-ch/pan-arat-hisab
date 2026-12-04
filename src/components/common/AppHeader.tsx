@@ -1,9 +1,154 @@
 'use client';
 
-import { RawHtmlSection } from '../common/RawHtmlSection';
+import { callGlobal } from '../../lib/globalActions';
+import { Button } from '../ui/button';
 
-const HTML = "<!-- SUPER ADMIN AROT INSPECTION MODE BANNER -->\n        <div id=\"super-admin-inspection-banner\" class=\"no-print\" style=\"display: none; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 16px; border: 1.5px solid #cbd5e1; border-radius: 8px; margin-bottom: 14px;\"></div>\n\n        <!-- Navigation Header -->\n        <header class=\"app-nav\" id=\"main-app-nav\">\n          <div class=\"brand-area\">\n            <div class=\"brand-logo\" style=\"background: #15803d; color: #ffffff; width: 42px; height: 42px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800;\">পান</div>\n            <div style=\"flex: 1 1 auto; min-width: 0;\">\n              <div style=\"display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;\">\n                <div class=\"brand-title\" style=\"font-size: 19px; font-weight: 800; color: #14532d; line-height: 1.2;\">বিসমিল্লাহ ও খাজা আজমির পান আড়ত</div>\n                \n                <!-- Live Data Save Status Indicator (Header Area) -->\n                <div id=\"header-save-status-area\" class=\"save-status-container\" title=\"লাইভ সেভ ও সিঙ্ক স্থিতি (বিস্তারিত জানতে ক্লিক করুন)\" onclick=\"openSaveStatusModal()\">\n                  <div id=\"status-local-badge\" class=\"status-pill status-pill-local status-saved\">\n                    <span id=\"status-local-icon\" class=\"status-icon\">\n                      <svg width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\"><polyline points=\"20 6 9 17 4 12\"/></svg>\n                    </span>\n                    <span id=\"status-local-text\">Local Save সফল</span>\n                  </div>\n                  <span class=\"status-divider\">|</span>\n                  <div id=\"status-cloud-badge\" class=\"status-pill status-pill-cloud status-cloud-notconnected\">\n                    <span id=\"status-cloud-icon\" class=\"status-icon\">\n                      <svg width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M22.61 16.95A5 5 0 0 0 18 10h-1.26a8 8 0 0 0-7.05-6M5 5a8 8 0 0 0-4 7h1a5 5 0 0 0 4.54 4.95\"/><line x1=\"2\" y1=\"2\" x2=\"22\" y2=\"22\"/></svg>\n                    </span>\n                    <span id=\"status-cloud-text\">Cloud Not Connected</span>\n                  </div>\n                </div>\n              </div>\n              <div class=\"brand-subtitle\" style=\"font-size: 12.5px; color: #475569; font-weight: 600; margin-top: 2px;\">\n                প্রোঃ হাজী মোহাম্মদ হারুন সওদাগর • প্রতিষ্ঠাতা: আলহাজ্ব নুরুল ইসলাম সওদাগর\n              </div>\n              <div id=\"header-auth-user-area\" class=\"no-print\" style=\"display: none; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px;\"></div>\n            </div>\n          </div>\n          <nav class=\"nav-right-wrap\" aria-label=\"প্রধান ফিচার নেভিগেশন\">\n            <div class=\"nav-tabs-container\">\n              <button\n                type=\"button\"\n                class=\"nav-scroll-btn nav-scroll-btn-left\"\n                id=\"nav-scroll-left\"\n                onclick=\"scrollNavTabs('left')\"\n                title=\"বাম দিকে স্ক্রল করুন\"\n                aria-label=\"Scroll left\"\n              >\n                <svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                  <polyline points=\"15 18 9 12 15 6\"></polyline>\n                </svg>\n              </button>\n              <div class=\"nav-tabs\" id=\"nav-tabs\">\n                <button type=\"button\" class=\"tab-btn\" id=\"tab-super-admin-btn\" onclick=\"switchView('super_admin')\" style=\"display: none;\">\n                  <span class=\"tab-icon\">🏢</span>\n                  <span>সুপার অ্যাডমিন কনসোল</span>\n                </button>\n                <button type=\"button\" class=\"tab-btn\" id=\"tab-dashboard-btn\" onclick=\"switchView('dashboard')\">\n                  <span class=\"tab-icon\">📊</span>\n                  <span>লাইভ ড্যাশবোর্ড</span>\n                </button>\n                <button type=\"button\" class=\"tab-btn active\" id=\"tab-toka-btn\" onclick=\"switchView('toka')\">\n                  <span class=\"tab-icon\">📝</span>\n                  <span>দৈনিক টোকা</span>\n                </button>\n                <button type=\"button\" class=\"tab-btn\" id=\"tab-customer-btn\" onclick=\"switchView('customer')\">\n                  <span class=\"tab-icon\">👥</span>\n                  <span>পাইকারের লিস্ট</span>\n                  <span class=\"tab-badge\" id=\"nav-customer-count\">০</span>\n                </button>\n                <button type=\"button\" class=\"tab-btn\" id=\"tab-kotiyan-btn\" onclick=\"switchView('kotiyan')\">\n                  <span class=\"tab-icon\">📑</span>\n                  <span>খতিয়ান</span>\n                </button>\n                <button type=\"button\" class=\"tab-btn\" id=\"tab-chalan-btn\" onclick=\"switchView('chalan')\">\n                  <span class=\"tab-icon\">🚚</span>\n                  <span>চালান</span>\n                  <span class=\"tab-badge\" id=\"nav-chalan-count\">০</span>\n                </button>\n                <button type=\"button\" class=\"tab-btn\" id=\"tab-dag-somosti-btn\" onclick=\"switchView('dag_somosti')\">\n                  <span class=\"tab-icon\">🍃</span>\n                  <span>পানের দাগ সমষ্টি</span>\n                </button>\n                <button type=\"button\" class=\"tab-btn\" id=\"tab-baki-btn\" onclick=\"switchView('baki')\">\n                  <span class=\"tab-icon\">💰</span>\n                  <span>বাকি হিসাব</span>\n                  <span class=\"tab-badge\" id=\"nav-baki-count\">০</span>\n                </button>\n                <button type=\"button\" class=\"tab-btn\" id=\"tab-cash-btn\" onclick=\"switchView('cash')\">\n                  <span class=\"tab-icon\">📖</span>\n                  <span>ক্যাশ খাতা</span>\n                  <span class=\"tab-badge\" id=\"nav-cash-count\">০</span>\n                </button>\n                <button type=\"button\" class=\"tab-btn\" id=\"tab-restore-btn\" onclick=\"switchView('restore')\">\n                  <span class=\"tab-icon\">♻️</span>\n                  <span>Restore</span>\n                  <span class=\"tab-badge\" id=\"nav-restore-count\" style=\"display: none; background: #dc2626; color: #ffffff;\">০</span>\n                </button>\n                <button type=\"button\" class=\"tab-btn\" id=\"tab-users-btn\" onclick=\"switchView('users')\" style=\"display: none;\">\n                  <span class=\"tab-icon\">🔐</span>\n                  <span>ব্যবহারকারী ও অনুমতি</span>\n                </button>\n              </div>\n              <button\n                type=\"button\"\n                class=\"nav-scroll-btn nav-scroll-btn-right\"\n                id=\"nav-scroll-right\"\n                onclick=\"scrollNavTabs('right')\"\n                title=\"ডান দিকে স্ক্রল করুন\"\n                aria-label=\"Scroll right\"\n              >\n                <svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n                  <polyline points=\"9 18 15 12 9 6\"></polyline>\n                </svg>\n              </button>\n            </div>\n          </nav>\n        </header>";
+interface NavTabItem {
+  id: string;
+  view: string;
+  icon: string;
+  label: string;
+  badgeId?: string;
+  defaultActive?: boolean;
+  hiddenByDefault?: boolean;
+  dangerBadge?: boolean;
+}
+
+const NAV_TABS: NavTabItem[] = [
+  { id: 'tab-super-admin-btn', view: 'super_admin', icon: '🏢', label: 'সুপার অ্যাডমিন কনসোল', hiddenByDefault: true },
+  { id: 'tab-dashboard-btn', view: 'dashboard', icon: '📊', label: 'লাইভ ড্যাশবোর্ড' },
+  { id: 'tab-toka-btn', view: 'toka', icon: '📝', label: 'দৈনিক টোকা', defaultActive: true },
+  { id: 'tab-customer-btn', view: 'customer', icon: '👥', label: 'পাইকারের লিস্ট', badgeId: 'nav-customer-count' },
+  { id: 'tab-kotiyan-btn', view: 'kotiyan', icon: '📑', label: 'খতিয়ান' },
+  { id: 'tab-chalan-btn', view: 'chalan', icon: '🚚', label: 'চালান', badgeId: 'nav-chalan-count' },
+  { id: 'tab-dag-somosti-btn', view: 'dag_somosti', icon: '🍃', label: 'পানের দাগ সমষ্টি' },
+  { id: 'tab-baki-btn', view: 'baki', icon: '💰', label: 'বাকি হিসাব', badgeId: 'nav-baki-count' },
+  { id: 'tab-cash-btn', view: 'cash', icon: '📖', label: 'ক্যাশ খাতা', badgeId: 'nav-cash-count' },
+  { id: 'tab-restore-btn', view: 'restore', icon: '♻️', label: 'Restore', badgeId: 'nav-restore-count', dangerBadge: true },
+  { id: 'tab-users-btn', view: 'users', icon: '🔐', label: 'ব্যবহারকারী ও অনুমতি', hiddenByDefault: true },
+];
 
 export function AppHeader() {
-  return <RawHtmlSection html={HTML} />;
+  return (
+    <>
+      <div
+        id="super-admin-inspection-banner"
+        className="no-print hidden items-center justify-between gap-3 flex-wrap px-4 py-2.5 border-[1.5px] border-slate-300 rounded-lg mb-3.5"
+      />
+
+      <header className="app-nav" id="main-app-nav">
+        <div className="brand-area">
+          <div
+            translate="no"
+            className="brand-logo notranslate w-[42px] h-[42px] rounded-lg bg-[#15803d] text-white flex items-center justify-center text-[20px] font-extrabold shrink-0 overflow-hidden whitespace-nowrap select-none"
+          >
+            পান
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between gap-2 sm:gap-3 flex-wrap">
+              <div className="brand-title text-[16.5px] sm:text-[19px] font-bold sm:font-extrabold text-[#14532d] leading-[1.2]">
+                বিসমিল্লাহ ও খাজা আজমির পান আড়ত
+              </div>
+
+              <div
+                id="header-save-status-area"
+                className="save-status-container flex-wrap gap-1 sm:gap-1.5"
+                title="লাইভ সেভ ও সিঙ্ক স্থিতি (বিস্তারিত জানতে ক্লিক করুন)"
+                onClick={() => callGlobal('openSaveStatusModal')}
+              >
+                <div id="status-local-badge" className="status-pill status-pill-local status-saved text-[11.5px] sm:text-xs">
+                  <span id="status-local-icon" className="status-icon">
+                    <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  </span>
+                  <span id="status-local-text">Local Save সফল</span>
+                </div>
+                <span className="status-divider">|</span>
+                <div id="status-cloud-badge" className="status-pill status-pill-cloud status-cloud-notconnected text-[11.5px] sm:text-xs">
+                  <span id="status-cloud-icon" className="status-icon">
+                    <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                      <path d="M22.61 16.95A5 5 0 0 0 18 10h-1.26a8 8 0 0 0-7.05-6M5 5a8 8 0 0 0-4 7h1a5 5 0 0 0 4.54 4.95" />
+                      <line x1={2} y1={2} x2={22} y2={22} />
+                    </svg>
+                  </span>
+                  <span id="status-cloud-text">Cloud Not Connected</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="brand-subtitle text-[11.5px] sm:text-[12.5px] text-slate-600 font-medium sm:font-semibold mt-0.5">
+              প্রোঃ হাজী মোহাম্মদ হারুন সওদাগর • প্রতিষ্ঠাতা: আলহাজ্ব নুরুল ইসলাম সওদাগর
+            </div>
+            <div
+              id="header-auth-user-area"
+              className="no-print hidden items-center gap-2 flex-wrap mt-1.5"
+            />
+          </div>
+        </div>
+
+        <nav className="nav-right-wrap" aria-label="প্রধান ফিচার নেভিগেশন">
+          <div className="nav-tabs-container">
+            <Button
+              variant="unstyled"
+              size="none"
+              className="nav-scroll-btn nav-scroll-btn-left"
+              id="nav-scroll-left"
+              onClick={() => callGlobal('scrollNavTabs', 'left')}
+              title="বাম দিকে স্ক্রল করুন"
+              aria-label="Scroll left"
+            >
+              <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </Button>
+
+            <div className="nav-tabs" id="nav-tabs">
+              {NAV_TABS.map((tab) => (
+                <Button
+                  key={tab.id}
+                  variant="unstyled"
+                  size="none"
+                  id={tab.id}
+                  className={`tab-btn text-[12.5px] sm:text-[13.5px] font-semibold sm:font-bold ${tab.defaultActive ? 'active' : ''}`}
+                  onClick={() => callGlobal('switchView', tab.view)}
+                  style={tab.hiddenByDefault ? { display: 'none' } : undefined}
+                >
+                  <span className="tab-icon">{tab.icon}</span>
+                  <span>{tab.label}</span>
+                  {tab.badgeId && (
+                    <span
+                      className="tab-badge"
+                      id={tab.badgeId}
+                      style={
+                        tab.dangerBadge
+                          ? { display: 'none', background: '#dc2626', color: '#ffffff' }
+                          : undefined
+                      }
+                    >
+                      ০
+                    </span>
+                  )}
+                </Button>
+              ))}
+            </div>
+
+            <Button
+              variant="unstyled"
+              size="none"
+              className="nav-scroll-btn nav-scroll-btn-right"
+              id="nav-scroll-right"
+              onClick={() => callGlobal('scrollNavTabs', 'right')}
+              title="ডান দিকে স্ক্রল করুন"
+              aria-label="Scroll right"
+            >
+              <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+            </Button>
+          </div>
+        </nav>
+      </header>
+    </>
+  );
 }

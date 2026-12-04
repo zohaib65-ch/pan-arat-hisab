@@ -1,9 +1,111 @@
 'use client';
 
-import { RawHtmlSection } from '../common/RawHtmlSection';
+import { callGlobal } from '../../lib/globalActions';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
+import { Table, TableBody, TableHead, TableHeader, TableRow } from '../ui/table';
 
-const HTML = "<div class=\"customer-view\" id=\"view-customer\">\n        <header class=\"section-header\" id=\"cust-header\">\n          <div>\n            <h2 class=\"section-title\" id=\"cust-page-title\">পাইকারের লিস্ট</h2>\n            <div id=\"cust-arot-banner\" style=\"font-size: 13px; font-weight: 700; color: #15803d; margin-top: 3px;\">\n              বিসমিল্লাহ ও খাজা আজমির পান আড়ত • প্রোঃ হাজী মোহাম্মদ হারুন সওদাগর • প্রতিষ্ঠাতা: আলহাজ্ব নুরুল ইসলাম সওদাগর\n            </div>\n            <p style=\"font-size: 13px; color: #64748b; margin-top: 2px;\">\n              পাইকারদের কোড, নাম, মোবাইল ও লেনদেন বিবরণী\n            </p>\n          </div>\n          <div class=\"section-actions\" style=\"display: flex; gap: 8px; align-items: center;\">\n            <button\n              type=\"button\"\n              class=\"btn btn-secondary\"\n              id=\"btn-import-customer\"\n              onclick=\"openCustomerImportModal()\"\n              style=\"display: inline-flex; align-items: center; gap: 6px; font-weight: 700; background: #f0fdf4; color: #166534; border: 1.5px solid #86efac;\"\n            >\n              📥 পাইকার Import\n            </button>\n            <button type=\"button\" class=\"btn btn-primary\" id=\"btn-add-customer\" onclick=\"openAddCustomerModal()\">\n              + নতুন পাইকার যোগ\n            </button>\n          </div>\n        </header>\n\n        <div class=\"cust-filter-bar\">\n          <div class=\"cust-search-wrap\">\n            <input\n              type=\"text\"\n              id=\"customer-search-input\"\n              class=\"cust-search-input\"\n              placeholder=\"পাইকারের নাম বা কোড খুঁজুন...\"\n              oninput=\"handleCustomerSearch(this.value)\"\n            />\n          </div>\n          <div class=\"cust-filter-tabs\">\n            <button type=\"button\" class=\"filter-chip active\" id=\"filter-all\" onclick=\"setCustomerStatusFilter('all')\">সকল পাইকার</button>\n            <button type=\"button\" class=\"filter-chip\" id=\"filter-active\" onclick=\"setCustomerStatusFilter('active')\">সক্রিয়</button>\n            <button type=\"button\" class=\"filter-chip\" id=\"filter-inactive\" onclick=\"setCustomerStatusFilter('inactive')\">নিষ্ক্রিয়</button>\n          </div>\n        </div>\n\n        <div class=\"kachi-card\" id=\"customer-table-card\" style=\"margin-bottom: 30px;\">\n          <div class=\"table-wrapper\">\n            <table class=\"cust-table\" id=\"customers-table\">\n              <thead>\n                <tr>\n                  <th style=\"width: 90px;\">কোড</th>\n                  <th>পাইকারের নাম</th>\n                  <th>ঠিকানা</th>\n                  <th>মোবাইল নম্বর</th>\n                  <th style=\"width: 90px;\">অবস্থা</th>\n                  <th style=\"width: 195px; text-align: right;\">অ্যাকশন</th>\n                </tr>\n              </thead>\n              <tbody id=\"customers-tbody\"></tbody>\n            </table>\n          </div>\n        </div>\n      </div>";
+interface CustomerFilterItem {
+  id: string;
+  status: 'all' | 'active' | 'inactive';
+  label: string;
+  defaultActive?: boolean;
+}
+
+const CUSTOMER_FILTERS: CustomerFilterItem[] = [
+  { id: 'filter-all', status: 'all', label: 'সকল পাইকার', defaultActive: true },
+  { id: 'filter-active', status: 'active', label: 'সক্রিয়' },
+  { id: 'filter-inactive', status: 'inactive', label: 'নিষ্ক্রিয়' },
+];
+
+const CUSTOMER_COLUMNS: Array<{ label: string; style?: React.CSSProperties }> = [
+  { label: 'কোড', style: { width: '90px' } },
+  { label: 'পাইকারের নাম' },
+  { label: 'ঠিকানা' },
+  { label: 'মোবাইল নম্বর' },
+  { label: 'অবস্থা', style: { width: '90px' } },
+  { label: 'অ্যাকশন', style: { width: '195px', textAlign: 'right' } },
+];
 
 export function CustomerView() {
-  return <RawHtmlSection html={HTML} />;
+  return (
+    <div className="customer-view" id="view-customer">
+      <header className="section-header" id="cust-header">
+        <div>
+          <h2 className="section-title text-[17px] sm:text-[20px] font-bold sm:font-extrabold" id="cust-page-title">
+            পাইকারের লিস্ট
+          </h2>
+          <div id="cust-arot-banner" className="text-xs sm:text-[13px] font-semibold sm:font-bold text-[#15803d] mt-1">
+            বিসমিল্লাহ ও খাজা আজমির পান আড়ত • প্রোঃ হাজী মোহাম্মদ হারুন সওদাগর • প্রতিষ্ঠাতা: আলহাজ্ব নুরুল ইসলাম সওদাগর
+          </div>
+          <p className="text-xs sm:text-[13px] text-slate-500 mt-0.5">
+            পাইকারদের কোড, নাম, মোবাইল ও লেনদেন বিবরণী
+          </p>
+        </div>
+
+        <div className="section-actions flex flex-wrap gap-2 items-center">
+          <Button
+            variant="unstyled"
+            size="none"
+            className="btn btn-secondary text-xs sm:text-sm font-semibold sm:font-bold inline-flex items-center gap-1.5 bg-[#f0fdf4] text-[#166534] border-[1.5px] border-[#86efac]"
+            id="btn-import-customer"
+            onClick={() => callGlobal('openCustomerImportModal')}
+          >
+            📥 পাইকার Import
+          </Button>
+          <Button
+            variant="unstyled"
+            size="none"
+            className="btn btn-primary text-xs sm:text-sm font-semibold sm:font-bold"
+            id="btn-add-customer"
+            onClick={() => callGlobal('openAddCustomerModal')}
+          >
+            + নতুন পাইকার যোগ
+          </Button>
+        </div>
+      </header>
+
+      <div className="cust-filter-bar">
+        <div className="cust-search-wrap">
+          <Input
+            unstyled
+            type="text"
+            id="customer-search-input"
+            className="cust-search-input"
+            placeholder="পাইকারের নাম বা কোড খুঁজুন..."
+            onInput={(e) => callGlobal('handleCustomerSearch', e.currentTarget.value)}
+          />
+        </div>
+        <div className="cust-filter-tabs">
+          {CUSTOMER_FILTERS.map((f) => (
+            <Button
+              key={f.id}
+              variant="unstyled"
+              size="none"
+              className={`filter-chip text-xs sm:text-[13px] font-semibold ${f.defaultActive ? 'active' : ''}`}
+              id={f.id}
+              onClick={() => callGlobal('setCustomerStatusFilter', f.status)}
+            >
+              {f.label}
+            </Button>
+          ))}
+        </div>
+      </div>
+
+      <div className="kachi-card mb-7" id="customer-table-card">
+        <Table className="cust-table" id="customers-table">
+          <TableHeader>
+            <TableRow>
+              {CUSTOMER_COLUMNS.map((col) => (
+                <TableHead key={col.label} style={col.style} className="text-xs sm:text-[13px] font-semibold sm:font-bold">
+                  {col.label}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody id="customers-tbody" />
+        </Table>
+      </div>
+    </div>
+  );
 }

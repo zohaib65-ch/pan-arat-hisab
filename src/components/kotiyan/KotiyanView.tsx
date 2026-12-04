@@ -1,9 +1,221 @@
 'use client';
 
-import { RawHtmlSection } from '../common/RawHtmlSection';
+import { callGlobal } from '../../lib/globalActions';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
 
-const HTML = "<div class=\"kotiyan-view\" id=\"view-kotiyan\">\n        <div class=\"kotiyan-screen-content\">\n          <div class=\"no-print\" style=\"display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;\">\n            <button type=\"button\" class=\"page-back-btn no-print\" onclick=\"switchView('toka')\" style=\"margin-bottom: 0;\">\n              ← ফিরে যান (টোকা)\n            </button>\n            <div class=\"no-print\" style=\"display: flex; gap: 10px; align-items: center; flex-wrap: wrap;\">\n              <div id=\"kotiyan-status-badge-top\" class=\"role-badge no-print\" style=\"padding: 6px 12px; font-size: 13px; border-radius: 6px; background-color: #fef3c7; color: #92400e; border: 1px solid #fde68a;\">\n                চলতি খতিয়ান\n              </div>\n              <div class=\"kotiyan-date-filter-bar no-print\" style=\"display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;\">\n                <button type=\"button\" id=\"kotiyan-filter-btn-today\" class=\"kotiyan-date-btn active\" onclick=\"setKotiyanDateFilter('today')\" style=\"border: 1.5px solid #16a34a; border-radius: 6px; background: #15803d; color: #ffffff; padding: 5px 11px; font-size: 12px; font-weight: 700; cursor: pointer;\">আজকের তারিখ</button>\n                <div id=\"kotiyan-date-range-wrap\" style=\"display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; background: #ffffff; border: 1.5px solid #16a34a; border-radius: 6px; padding: 2px 8px;\">\n                  <label for=\"kotiyan-from-date-input\" style=\"font-size: 11.5px; font-weight: 700; color: #166534; white-space: nowrap;\">📅 শুরু তারিখ:</label>\n                  <input type=\"date\" id=\"kotiyan-from-date-input\" class=\"input-text\" style=\"width: 134px; padding: 2px 4px; font-size: 12.5px; font-weight: 700; border: none; background: transparent; color: #0f172a; cursor: pointer;\" onchange=\"applyKotiyanDateRange()\" title=\"খতিয়ানের শুরু তারিখ নির্বাচন করুন\" />\n                  <span style=\"font-size: 11.5px; font-weight: 700; color: #64748b;\">–</span>\n                  <label for=\"kotiyan-to-date-input\" style=\"font-size: 11.5px; font-weight: 700; color: #166534; white-space: nowrap;\">শেষ তারিখ:</label>\n                  <input type=\"date\" id=\"kotiyan-to-date-input\" class=\"input-text\" style=\"width: 134px; padding: 2px 4px; font-size: 12.5px; font-weight: 700; border: none; background: transparent; color: #0f172a; cursor: pointer;\" onchange=\"applyKotiyanDateRange()\" title=\"খতিয়ানের শেষ তারিখ নির্বাচন করুন\" />\n                </div>\n              </div>\n              <div class=\"kotiyan-paper-toggle no-print\" style=\"display: inline-flex; align-items: center; background: #ffffff; border: 1.5px solid #16a34a; border-radius: 6px; padding: 2px;\">\n                <button\n                  type=\"button\"\n                  id=\"kotiyan-paper-btn-a4\"\n                  class=\"kotiyan-paper-btn\"\n                  onclick=\"selectKotiyanPaperSize('A4')\"\n                  style=\"border: none; background: transparent; color: #166534; padding: 5px 12px; border-radius: 4px; font-size: 12.5px; font-weight: 700; cursor: pointer;\"\n                >\n                  <span>সাইজ: A4</span>\n                </button>\n                <button\n                  type=\"button\"\n                  id=\"kotiyan-paper-btn-a3\"\n                  class=\"kotiyan-paper-btn active\"\n                  onclick=\"selectKotiyanPaperSize('A3')\"\n                  style=\"border: none; background: #15803d; color: #ffffff; padding: 5px 12px; border-radius: 4px; font-size: 12.5px; font-weight: 700; cursor: pointer;\"\n                >\n                  <span>সাইজ: A3</span>\n                </button>\n              </div>\n              <button\n                type=\"button\"\n                class=\"btn btn-primary no-print\"\n                id=\"btn-print-kotiyan\"\n                onclick=\"handleKotiyanPrint(event)\"\n                style=\"padding: 6px 16px; font-size: 13.5px; font-weight: 700; background-color: #15803d; border-color: #14532d;\"\n              >\n                <span>প্রিন্ট করুন</span>\n                <span id=\"kotiyan-print-btn-badge\" style=\"background: rgba(255,255,255,0.25); color: #ffffff; padding: 1px 7px; border-radius: 4px; font-size: 12px; font-weight: 800;\">A3</span>\n              </button>\n              <div class=\"kotiyan-summary-print-group no-print\" style=\"display: inline-flex; align-items: center; gap: 4px; background: #f0fdf4; border: 1.5px solid #15803d; border-radius: 6px; padding: 2px 4px; flex-wrap: wrap;\">\n                <span style=\"font-size: 12px; font-weight: 800; color: #14532d; padding: 0 6px; white-space: nowrap;\">পাইকারভিত্তিক মোট:</span>\n                <button\n                  type=\"button\"\n                  class=\"btn btn-secondary no-print\"\n                  id=\"btn-print-kotiyan-summary-a3\"\n                  onclick=\"handlePaikarTotalSummaryPrint(event, 'A3', 'kotiyan')\"\n                  style=\"padding: 4px 10px; font-size: 12.5px; font-weight: 800; background-color: #15803d; color: #ffffff; border: 1px solid #14532d; border-radius: 4px;\"\n                  title=\"পাইকারভিত্তিক মোট টাকার হিসাব — A3 পেপারে ৩ কলামে প্রিন্ট করুন\"\n                >\n                  <span>A3 প্রিন্ট (৩ কলাম)</span>\n                </button>\n                <button\n                  type=\"button\"\n                  class=\"btn btn-secondary no-print\"\n                  id=\"btn-print-kotiyan-summary\"\n                  onclick=\"handlePaikarTotalSummaryPrint(event, 'A4', 'kotiyan')\"\n                  style=\"padding: 4px 10px; font-size: 12.5px; font-weight: 800; background-color: #ffffff; color: #14532d; border: 1px solid #16a34a; border-radius: 4px;\"\n                  title=\"পাইকারভিত্তিক মোট টাকার হিসাব — A4 পেপারে ২ কলামে প্রিন্ট করুন\"\n                >\n                  <span>A4 প্রিন্ট (২ কলাম)</span>\n                </button>\n              </div>\n            </div>\n          </div>\n          <div class=\"ledger-paper-card\" style=\"padding: 20px 24px;\">\n            <div class=\"ledger-paper-header\" style=\"align-items: center; margin-bottom: 18px; padding-bottom: 14px;\">\n              <div>\n                <div class=\"no-print\" style=\"display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap;\">\n                  <span class=\"role-badge badge-admin no-print\" id=\"kotiyan-role-indicator\">সুপার অ্যাডমিন</span>\n                  <span class=\"eod-badge no-print\">একত্রিত লেজার</span>\n                  <span id=\"kotiyan-status-tag\" class=\"role-badge no-print\" style=\"background-color: #fef3c7; color: #92400e; border: 1px solid #fde68a;\">\n                    চলতি খতিয়ান\n                  </span>\n                </div>\n                <div id=\"kotiyan-arot-banner\" class=\"no-print\" style=\"font-size: 13.5px; font-weight: 700; color: #15803d; margin-top: 3px;\">\n                  বিসমিল্লাহ ও খাজা আজমির পান আড়ত • প্রোঃ হাজী মোহাম্মদ হারুন সওদাগর • প্রতিষ্ঠাতা: আলহাজ্ব নুরুল ইসলাম সওদাগর\n                </div>\n                <h2 class=\"ledger-paper-title\" style=\"font-size: 24px; font-weight: 800; color: #0f172a; margin-top: 2px;\">\n                  দৈনিক খতিয়ান (একত্রিত লেজার)\n                </h2>\n                <div style=\"font-size: 14.5px; color: #475569; margin-top: 4px; font-weight: 600;\" id=\"kotiyan-date-header\">\n                  তারিখ: [Today's Date]\n                </div>\n              </div>\n              <div id=\"kotiyan-header-action-wrap\" class=\"no-print\" style=\"text-align: right;\"></div>\n            </div>\n            <div id=\"kotiyan-filter-banner\" class=\"no-print\"></div>\n            <div id=\"kotiyan-date-kachis-bar\" class=\"no-print\"></div>\n            <div id=\"kotiyan-customer-grid\" class=\"kotiyan-customer-grid\"></div>\n            <div class=\"kotiyan-bottom-summary\" style=\"display: flex; justify-content: flex-end; align-items: center; background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px 20px;\">\n              <div style=\"display: flex; align-items: center; gap: 10px;\">\n                <span style=\"font-size: 16px; font-weight: 700; color: #0f172a;\">সর্বমোট আদায়যোগ্য:</span>\n                <strong id=\"kotiyan-grand-total-display\" style=\"color: #059669; font-size: 22px; font-weight: 800;\">৳ ০.০০</strong>\n              </div>\n            </div>\n            <div id=\"kotiyan-finalized-banner\" class=\"no-print\" style=\"display: none; margin-top: 20px; background-color: #f0fdf4; border: 1px solid #86efac; border-radius: 8px; padding: 16px 18px; color: #166534;\">\n              <div style=\"display: flex; align-items: center; gap: 10px;\">\n                <span style=\"font-size: 22px;\">✓</span>\n                <div>\n                  <strong style=\"font-size: 15px;\">দৈনিক খতিয়ান চূড়ান্ত হয়েছে!</strong>\n                  <p style=\"font-size: 13px; margin-top: 2px; color: #15803d;\">\n                    আজকের হিসাব ক্লোজিং সম্পন্ন হয়েছে।\n                  </p>\n                </div>\n              </div>\n            </div>\n          </div>\n        </div>\n        <div class=\"kotiyan-print-container print-only\" id=\"kotiyan-print-container\"></div>\n        <div class=\"kotiyan-summary-print-container print-only\" id=\"kotiyan-summary-print-container\"></div>\n      </div>";
+const KOTIYAN_PAPER_SIZES: Array<{ id: string; size: 'A4' | 'A3'; label: string; defaultActive?: boolean }> = [
+  { id: 'kotiyan-paper-btn-a4', size: 'A4', label: 'সাইজ: A4' },
+  { id: 'kotiyan-paper-btn-a3', size: 'A3', label: 'সাইজ: A3', defaultActive: true },
+];
+
+const KOTIYAN_SUMMARY_BUTTONS = [
+  {
+    id: 'btn-print-kotiyan-summary-a3',
+    size: 'A3',
+    label: 'A3 প্রিন্ট (৩ কলাম)',
+    title: 'পাইকারভিত্তিক মোট টাকার হিসাব — A3 পেপারে ৩ কলামে প্রিন্ট করুন',
+    primary: true,
+  },
+  {
+    id: 'btn-print-kotiyan-summary',
+    size: 'A4',
+    label: 'A4 প্রিন্ট (২ কলাম)',
+    title: 'পাইকারভিত্তিক মোট টাকার হিসাব — A4 পেপারে ২ কলামে প্রিন্ট করুন',
+    primary: false,
+  },
+];
 
 export function KotiyanView() {
-  return <RawHtmlSection html={HTML} />;
+  return (
+    <div className="kotiyan-view" id="view-kotiyan">
+      <div className="kotiyan-screen-content">
+        <div className="no-print flex justify-between items-center mb-4 flex-wrap gap-2.5">
+          <Button
+            variant="unstyled"
+            size="none"
+            className="page-back-btn no-print mb-0"
+            onClick={() => callGlobal('switchView', 'toka')}
+          >
+            ← ফিরে যান (টোকা)
+          </Button>
+
+          <div className="no-print flex gap-2.5 items-center flex-wrap">
+            <div
+              id="kotiyan-status-badge-top"
+              className="role-badge no-print px-3 py-1.5 text-xs sm:text-[13px] rounded-md bg-[#fef3c7] text-[#92400e] border border-[#fde68a]"
+            >
+              চলতি খতিয়ান
+            </div>
+
+            <div className="kotiyan-date-filter-bar no-print inline-flex items-center gap-1.5 flex-wrap">
+              <Button
+                variant="unstyled"
+                size="none"
+                id="kotiyan-filter-btn-today"
+                className="kotiyan-date-btn active border-[1.5px] border-[#16a34a] rounded-md bg-[#15803d] text-white px-2.5 py-1 text-xs font-bold cursor-pointer"
+                onClick={() => callGlobal('setKotiyanDateFilter', 'today')}
+              >
+                আজকের তারিখ
+              </Button>
+              <div
+                id="kotiyan-date-range-wrap"
+                className="inline-flex items-center gap-1.5 flex-wrap bg-white border-[1.5px] border-[#16a34a] rounded-md px-2 py-0.5"
+              >
+                <label
+                  htmlFor="kotiyan-from-date-input"
+                  className="text-[11.5px] font-bold text-[#166534] whitespace-nowrap"
+                >
+                  📅 শুরু তারিখ:
+                </label>
+                <Input
+                  unstyled
+                  type="date"
+                  id="kotiyan-from-date-input"
+                  className="input-text w-[134px] px-1 py-0.5 text-[12.5px] font-bold border-none bg-transparent text-[#0f172a] cursor-pointer"
+                  onChange={() => callGlobal('applyKotiyanDateRange')}
+                  title="খতিয়ানের শুরু তারিখ নির্বাচন করুন"
+                />
+                <span className="text-[11.5px] font-bold text-slate-500">–</span>
+                <label
+                  htmlFor="kotiyan-to-date-input"
+                  className="text-[11.5px] font-bold text-[#166534] whitespace-nowrap"
+                >
+                  শেষ তারিখ:
+                </label>
+                <Input
+                  unstyled
+                  type="date"
+                  id="kotiyan-to-date-input"
+                  className="input-text w-[134px] px-1 py-0.5 text-[12.5px] font-bold border-none bg-transparent text-[#0f172a] cursor-pointer"
+                  onChange={() => callGlobal('applyKotiyanDateRange')}
+                  title="খতিয়ানের শেষ তারিখ নির্বাচন করুন"
+                />
+              </div>
+            </div>
+
+            <div className="kotiyan-paper-toggle no-print inline-flex items-center bg-white border-[1.5px] border-[#16a34a] rounded-md p-0.5">
+              {KOTIYAN_PAPER_SIZES.map((p) => (
+                <Button
+                  key={p.id}
+                  variant="unstyled"
+                  size="none"
+                  id={p.id}
+                  className={`kotiyan-paper-btn border-none px-3 py-1 rounded text-[12.5px] font-bold cursor-pointer ${p.defaultActive ? 'active' : ''}`}
+                  style={
+                    p.defaultActive
+                      ? { background: '#15803d', color: '#ffffff' }
+                      : { background: 'transparent', color: '#166534' }
+                  }
+                  onClick={() => callGlobal('selectKotiyanPaperSize', p.size)}
+                >
+                  <span>{p.label}</span>
+                </Button>
+              ))}
+            </div>
+
+            <Button
+              variant="unstyled"
+              size="none"
+              className="btn btn-primary no-print px-4 py-1.5 text-[13px] sm:text-[13.5px] font-bold bg-[#15803d] border-[#14532d]"
+              id="btn-print-kotiyan"
+              onClick={(e) => callGlobal('handleKotiyanPrint', e.nativeEvent)}
+            >
+              <span>প্রিন্ট করুন</span>
+              <span
+                id="kotiyan-print-btn-badge"
+                className="bg-white/25 text-white px-1.5 py-0.5 rounded text-xs font-extrabold"
+              >
+                A3
+              </span>
+            </Button>
+
+            <div className="kotiyan-summary-print-group no-print inline-flex items-center gap-1 bg-[#f0fdf4] border-[1.5px] border-[#15803d] rounded-md px-1 py-0.5 flex-wrap">
+              <span className="text-xs font-bold sm:font-extrabold text-[#14532d] px-1.5 whitespace-nowrap">
+                পাইকারভিত্তিক মোট:
+              </span>
+              {KOTIYAN_SUMMARY_BUTTONS.map((btn) => (
+                <Button
+                  key={btn.id}
+                  variant="unstyled"
+                  size="none"
+                  className="btn btn-secondary no-print px-2.5 py-1 text-xs font-bold sm:font-extrabold rounded"
+                  id={btn.id}
+                  style={
+                    btn.primary
+                      ? { backgroundColor: '#15803d', color: '#ffffff', border: '1px solid #14532d' }
+                      : { backgroundColor: '#ffffff', color: '#14532d', border: '1px solid #16a34a' }
+                  }
+                  onClick={(e) => callGlobal('handlePaikarTotalSummaryPrint', e.nativeEvent, btn.size, 'kotiyan')}
+                  title={btn.title}
+                >
+                  <span>{btn.label}</span>
+                </Button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="ledger-paper-card p-3.5 sm:px-6 sm:py-5">
+          <div className="ledger-paper-header items-center mb-4 pb-3.5">
+            <div>
+              <div className="no-print flex items-center gap-2 mb-1 flex-wrap">
+                <span className="role-badge badge-admin no-print" id="kotiyan-role-indicator">
+                  সুপার অ্যাডমিন
+                </span>
+                <span className="eod-badge no-print">একত্রিত লেজার</span>
+                <span
+                  id="kotiyan-status-tag"
+                  className="role-badge no-print bg-[#fef3c7] text-[#92400e] border border-[#fde68a]"
+                >
+                  চলতি খতিয়ান
+                </span>
+              </div>
+              <div id="kotiyan-arot-banner" className="no-print text-xs sm:text-[13.5px] font-semibold sm:font-bold text-[#15803d] mt-1">
+                বিসমিল্লাহ ও খাজা আজমির পান আড়ত • প্রোঃ হাজী মোহাম্মদ হারুন সওদাগর • প্রতিষ্ঠাতা: আলহাজ্ব নুরুল ইসলাম সওদাগর
+              </div>
+              <h2 className="ledger-paper-title text-lg sm:text-[24px] font-bold sm:font-extrabold text-[#0f172a] mt-0.5">
+                দৈনিক খতিয়ান (একত্রিত লেজার)
+              </h2>
+              <div className="text-xs sm:text-[14.5px] text-slate-600 mt-1 font-semibold" id="kotiyan-date-header">
+                তারিখ: [Today&apos;s Date]
+              </div>
+            </div>
+            <div id="kotiyan-header-action-wrap" className="no-print text-right" />
+          </div>
+
+          <div id="kotiyan-filter-banner" className="no-print" />
+          <div id="kotiyan-date-kachis-bar" className="no-print" />
+          <div id="kotiyan-customer-grid" className="kotiyan-customer-grid" />
+
+          <div className="kotiyan-bottom-summary flex justify-end items-center bg-slate-50 border border-slate-300 rounded-lg px-4 py-3 sm:px-5 sm:py-3.5">
+            <div className="flex items-center gap-2.5">
+              <span className="text-sm sm:text-base font-bold text-[#0f172a]">সর্বমোট আদায়যোগ্য:</span>
+              <strong id="kotiyan-grand-total-display" className="text-[#059669] text-lg sm:text-[22px] font-bold sm:font-extrabold">
+                ৳ ০.০০
+              </strong>
+            </div>
+          </div>
+
+          <div
+            id="kotiyan-finalized-banner"
+            className="no-print hidden mt-5 bg-[#f0fdf4] border border-[#86efac] rounded-lg px-4 py-4 text-[#166534]"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="text-xl sm:text-[22px]">✓</span>
+              <div>
+                <strong className="text-sm sm:text-[15px]">দৈনিক খতিয়ান চূড়ান্ত হয়েছে!</strong>
+                <p className="text-xs sm:text-[13px] mt-0.5 text-[#15803d]">
+                  আজকের হিসাব ক্লোজিং সম্পন্ন হয়েছে।
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="kotiyan-print-container print-only" id="kotiyan-print-container" />
+      <div className="kotiyan-summary-print-container print-only" id="kotiyan-summary-print-container" />
+    </div>
+  );
 }

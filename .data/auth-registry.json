@@ -125,7 +125,7 @@
       "status": "active",
       "updatedAt": "2026-12-04T17:01:13.908Z",
       "userId": "usr_sa_1796403673909_a3b1b314",
-      "lastLoginAt": "2026-12-04T17:06:35.578Z"
+      "lastLoginAt": "2026-12-04T17:26:34.626Z"
     }
   ],
   "sessions": {
@@ -144,10 +144,30 @@
       "userId": "usr_sa_1796403673909_a3b1b314",
       "role": "platform_super_admin",
       "arotId": null,
-      "inspectedArotId": null,
+      "inspectedArotId": "arot_1",
       "inspectionReadOnly": true,
       "createdAt": 1796403995580,
       "expiresAt": 1796447195580
+    },
+    "sess_1796404624643_3cbe3813": {
+      "sessionId": "sess_1796404624643_3cbe3813",
+      "userId": "usr_sa_1796403673909_a3b1b314",
+      "role": "platform_super_admin",
+      "arotId": null,
+      "inspectedArotId": "arot_1",
+      "inspectionReadOnly": true,
+      "createdAt": 1796404624644,
+      "expiresAt": 1796447824644
+    },
+    "sess_1796405194628_57dcbd1d": {
+      "sessionId": "sess_1796405194628_57dcbd1d",
+      "userId": "usr_sa_1796403673909_a3b1b314",
+      "role": "platform_super_admin",
+      "arotId": null,
+      "inspectedArotId": null,
+      "inspectionReadOnly": true,
+      "createdAt": 1796405194628,
+      "expiresAt": 1796448394628
     }
   },
   "auditLogs": [
@@ -616,6 +636,50 @@
     {
       "id": "sec_audit_1796403995580_7345a202",
       "timestamp": "2026-12-04T17:06:35.580Z",
+      "actorUserId": "usr_sa_1796403673909_a3b1b314",
+      "actorUsername": "bismillah_arot",
+      "actorName": "বিসমিল্লাহ ও খাজা আজমির পান আড়ত",
+      "actorRole": "platform_super_admin",
+      "targetArotId": null,
+      "action": "LOGIN_SUCCESS",
+      "summary": "বিসমিল্লাহ ও খাজা আজমির পান আড়ত (bismillah_arot) সফলভাবে লগইন করেছেন।"
+    },
+    {
+      "id": "sec_audit_1796404577372_d3814bbb",
+      "timestamp": "2026-12-04T17:16:17.374Z",
+      "actorUserId": "usr_sa_1796403673909_a3b1b314",
+      "actorUsername": "bismillah_arot",
+      "actorName": "বিসমিল্লাহ ও খাজা আজমির পান আড়ত",
+      "actorRole": "platform_super_admin",
+      "targetArotId": "arot_1",
+      "action": "SUPER_ADMIN_ENTER_AROT",
+      "summary": "সুপার অ্যাডমিন \"বিসমিল্লাহ ও খাজা আজমির পান আড়ত\" (arot_1)-তে রিড-অনলি পরিদর্শন মোডে প্রবেশ করেছেন।"
+    },
+    {
+      "id": "sec_audit_1796404624644_ad86acc3",
+      "timestamp": "2026-12-04T17:17:04.644Z",
+      "actorUserId": "usr_sa_1796403673909_a3b1b314",
+      "actorUsername": "bismillah_arot",
+      "actorName": "বিসমিল্লাহ ও খাজা আজমির পান আড়ত",
+      "actorRole": "platform_super_admin",
+      "targetArotId": null,
+      "action": "LOGIN_SUCCESS",
+      "summary": "বিসমিল্লাহ ও খাজা আজমির পান আড়ত (bismillah_arot) সফলভাবে লগইন করেছেন।"
+    },
+    {
+      "id": "sec_audit_1796404700282_8af4d42d",
+      "timestamp": "2026-12-04T17:18:20.282Z",
+      "actorUserId": "usr_sa_1796403673909_a3b1b314",
+      "actorUsername": "bismillah_arot",
+      "actorName": "বিসমিল্লাহ ও খাজা আজমির পান আড়ত",
+      "actorRole": "platform_super_admin",
+      "targetArotId": "arot_1",
+      "action": "SUPER_ADMIN_ENTER_AROT",
+      "summary": "সুপার অ্যাডমিন \"বিসমিল্লাহ ও খাজা আজমির পান আড়ত\" (arot_1)-তে রিড-অনলি পরিদর্শন মোডে প্রবেশ করেছেন।"
+    },
+    {
+      "id": "sec_audit_1796405194628_62badf79",
+      "timestamp": "2026-12-04T17:26:34.628Z",
       "actorUserId": "usr_sa_1796403673909_a3b1b314",
       "actorUsername": "bismillah_arot",
       "actorName": "বিসমিল্লাহ ও খাজা আজমির পান আড়ত",

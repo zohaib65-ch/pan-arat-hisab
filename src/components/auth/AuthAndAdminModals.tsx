@@ -1,9 +1,259 @@
 'use client';
 
-import { RawHtmlSection } from '../common/RawHtmlSection';
-
-const HTML = "<!-- Modal: Live Save Status & Sync Information -->\n    <div class=\"modal-overlay\" id=\"modal-save-status-info\">\n      <div class=\"modal-box\" style=\"max-width: 540px;\">\n        <div class=\"modal-header\" style=\"background: #f0fdf4; border-bottom: 1.5px solid #86efac;\">\n          <div style=\"display: flex; align-items: center; gap: 8px;\">\n            <span style=\"font-size: 18px;\">⚡</span>\n            <span style=\"font-weight: 800; color: #14532d; font-size: 16px;\">লাইভ ডাটা সেভ ও সিঙ্ক স্থিতি</span>\n          </div>\n          <button type=\"button\" class=\"modal-close-x\" onclick=\"closeSaveStatusModal()\">✕</button>\n        </div>\n        <div class=\"modal-body\" id=\"save-status-modal-content\" style=\"padding: 16px;\">\n          <!-- Dynamically populated by saveStatusService.renderModalContent() -->\n        </div>\n        <div class=\"modal-footer\" style=\"display: flex; justify-content: space-between; align-items: center; padding: 12px 16px;\">\n          <button type=\"button\" class=\"btn btn-secondary\" onclick=\"retryCloudSync()\" style=\"font-size: 13px; font-weight: 700;\">\n            🔄 পুনরায় যাচাই করুন\n          </button>\n          <button type=\"button\" class=\"btn btn-primary\" onclick=\"closeSaveStatusModal()\" style=\"background: #15803d; font-weight: 700;\">\n            ঠিক আছে\n          </button>\n        </div>\n      </div>\n    </div>\n\n    <!-- Modal: Change Own Password -->\n    <div class=\"modal-overlay no-print\" id=\"auth-change-password-modal\">\n      <div class=\"modal-box\" style=\"max-width: 420px;\">\n        <div class=\"modal-header\">\n          <span>নিজের পাসওয়ার্ড পরিবর্তন</span>\n          <button type=\"button\" class=\"modal-close-x\" onclick=\"closeChangePasswordModal()\">✕</button>\n        </div>\n        <div class=\"modal-body\">\n          <div style=\"margin-bottom: 10px;\">\n            <label class=\"modal-label\" for=\"cp-current-password\">বর্তমান পাসওয়ার্ড <span class=\"req\">*</span></label>\n            <input type=\"password\" id=\"cp-current-password\" class=\"input-text\" autocomplete=\"current-password\" />\n          </div>\n          <div style=\"margin-bottom: 10px;\">\n            <label class=\"modal-label\" for=\"cp-new-password\">নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর) <span class=\"req\">*</span></label>\n            <input type=\"password\" id=\"cp-new-password\" class=\"input-text\" autocomplete=\"new-password\" />\n          </div>\n          <div style=\"margin-bottom: 10px;\">\n            <label class=\"modal-label\" for=\"cp-confirm-password\">নতুন পাসওয়ার্ড নিশ্চিত করুন <span class=\"req\">*</span></label>\n            <input type=\"password\" id=\"cp-confirm-password\" class=\"input-text\" autocomplete=\"new-password\" />\n          </div>\n          <div id=\"cp-error-msg\" style=\"display: none; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 8px 10px; border-radius: 6px; font-size: 13px; font-weight: 600;\"></div>\n        </div>\n        <div class=\"modal-footer\">\n          <button type=\"button\" class=\"btn btn-secondary\" onclick=\"closeChangePasswordModal()\">বাতিল</button>\n          <button type=\"button\" class=\"btn btn-primary\" onclick=\"confirmChangeOwnPassword()\">পাসওয়ার্ড পরিবর্তন করুন</button>\n        </div>\n      </div>\n    </div>\n\n    <!-- Modal: Create New Arot (Super Admin) -->\n    <div class=\"modal-overlay no-print\" id=\"modal-create-arot\">\n      <div class=\"modal-box\" style=\"max-width: 580px;\">\n        <div class=\"modal-header\">\n          <span>নতুন পান আড়ত ও আড়ত অ্যাডমিন তৈরি করুন</span>\n          <button type=\"button\" class=\"modal-close-x\" onclick=\"closeCreateArotModal()\">✕</button>\n        </div>\n        <div class=\"modal-body\">\n          <div style=\"display: grid; grid-template-columns: 1fr 1fr; gap: 10px;\">\n            <div style=\"grid-column: 1 / -1;\">\n              <label class=\"modal-label\" for=\"ca-bismillah\">উপরের শিরোনাম (বিসমিল্লাহ লেখা)</label>\n              <input type=\"text\" id=\"ca-bismillah\" class=\"input-text\" placeholder=\"যেমন: বিসমিল্লাহির রাহমানির রাহিম\" />\n            </div>\n            <div>\n              <label class=\"modal-label\" for=\"ca-arot-name\">আড়তের নাম <span class=\"req\">*</span></label>\n              <input type=\"text\" id=\"ca-arot-name\" class=\"input-text\" placeholder=\"যেমন: মেসার্স মদিনা পান আড়ত\" />\n            </div>\n            <div>\n              <label class=\"modal-label\" for=\"ca-owner-name\">মালিক / প্রোপ্রাইটর নাম <span class=\"req\">*</span></label>\n              <input type=\"text\" id=\"ca-owner-name\" class=\"input-text\" placeholder=\"যেমন: হাজী আবুল কালাম\" />\n            </div>\n            <div>\n              <label class=\"modal-label\" for=\"ca-marka\">মার্কা (ঐচ্ছিক)</label>\n              <input type=\"text\" id=\"ca-marka\" class=\"input-text\" placeholder=\"যেমন: H+N মার্কায় পান বিক্রয় করা হয়\" />\n            </div>\n            <div>\n              <label class=\"modal-label\" for=\"ca-founder\">প্রতিষ্ঠাতা (ঐচ্ছিক)</label>\n              <input type=\"text\" id=\"ca-founder\" class=\"input-text\" placeholder=\"প্রতিষ্ঠাতার নাম\" />\n            </div>\n            <div>\n              <label class=\"modal-label\" for=\"ca-phone\">মোবাইল নম্বর</label>\n              <input type=\"text\" id=\"ca-phone\" class=\"input-text\" placeholder=\"01XXXXXXXXX\" />\n            </div>\n            <div>\n              <label class=\"modal-label\" for=\"ca-address\">ঠিকানা</label>\n              <input type=\"text\" id=\"ca-address\" class=\"input-text\" placeholder=\"বাজার / জেলা\" />\n            </div>\n          </div>\n          <div style=\"margin-top: 14px; padding-top: 12px; border-top: 1px solid #e2e8f0; font-size: 13.5px; font-weight: 800; color: #14532d; margin-bottom: 8px;\">\n            প্রাথমিক আড়ত অ্যাডমিন অ্যাকাউন্ট\n          </div>\n          <div style=\"display: grid; grid-template-columns: 1fr 1fr; gap: 10px;\">\n            <div>\n              <label class=\"modal-label\" for=\"ca-admin-name\">অ্যাডমিনের নাম <span class=\"req\">*</span></label>\n              <input type=\"text\" id=\"ca-admin-name\" class=\"input-text\" />\n            </div>\n            <div>\n              <label class=\"modal-label\" for=\"ca-admin-mobile\">অ্যাডমিন মোবাইল</label>\n              <input type=\"text\" id=\"ca-admin-mobile\" class=\"input-text\" />\n            </div>\n            <div>\n              <label class=\"modal-label\" for=\"ca-admin-username\">অ্যাডমিন ইউজারনেম <span class=\"req\">*</span></label>\n              <input type=\"text\" id=\"ca-admin-username\" class=\"input-text\" placeholder=\"যেমন: madina_admin\" />\n            </div>\n            <div>\n              <label class=\"modal-label\" for=\"ca-admin-password\">পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর) <span class=\"req\">*</span></label>\n              <input type=\"password\" id=\"ca-admin-password\" class=\"input-text\" />\n            </div>\n          </div>\n          <div id=\"ca-error-msg\" style=\"display: none; margin-top: 10px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 8px 10px; border-radius: 6px; font-size: 13px; font-weight: 600;\"></div>\n        </div>\n        <div class=\"modal-footer\">\n          <button type=\"button\" class=\"btn btn-secondary\" onclick=\"closeCreateArotModal()\">বাতিল</button>\n          <button type=\"button\" class=\"btn btn-primary\" onclick=\"confirmCreateArot()\">আড়ত তৈরি করুন</button>\n        </div>\n      </div>\n    </div>\n\n    <!-- Modal: Edit Arot & Admin (Super Admin) -->\n    <div class=\"modal-overlay no-print\" id=\"modal-edit-arot\">\n      <div class=\"modal-box\" style=\"max-width: 580px;\">\n        <div class=\"modal-header\">\n          <span>আড়ত ও আড়ত অ্যাডমিন তথ্য সম্পাদনা</span>\n          <button type=\"button\" class=\"modal-close-x\" onclick=\"closeEditArotModal()\">✕</button>\n        </div>\n        <div class=\"modal-body\">\n          <div style=\"display: grid; grid-template-columns: 1fr 1fr; gap: 10px;\">\n            <div style=\"grid-column: 1 / -1;\">\n              <label class=\"modal-label\" for=\"ea-bismillah\">উপরের শিরোনাম (বিসমিল্লাহ লেখা)</label>\n              <input type=\"text\" id=\"ea-bismillah\" class=\"input-text\" placeholder=\"যেমন: বিসমিল্লাহির রাহমানির রাহিম\" />\n            </div>\n            <div>\n              <label class=\"modal-label\" for=\"ea-arot-name\">আড়তের নাম <span class=\"req\">*</span></label>\n              <input type=\"text\" id=\"ea-arot-name\" class=\"input-text\" />\n            </div>\n            <div>\n              <label class=\"modal-label\" for=\"ea-owner-name\">মালিক নাম <span class=\"req\">*</span></label>\n              <input type=\"text\" id=\"ea-owner-name\" class=\"input-text\" />\n            </div>\n            <div>\n              <label class=\"modal-label\" for=\"ea-marka\">মার্কা (ঐচ্ছিক)</label>\n              <input type=\"text\" id=\"ea-marka\" class=\"input-text\" placeholder=\"মার্কা বিবরণ\" />\n            </div>\n            <div>\n              <label class=\"modal-label\" for=\"ea-founder\">প্রতিষ্ঠাতা (ঐচ্ছিক)</label>\n              <input type=\"text\" id=\"ea-founder\" class=\"input-text\" placeholder=\"প্রতিষ্ঠাতার নাম\" />\n            </div>\n            <div>\n              <label class=\"modal-label\" for=\"ea-phone\">মোবাইল</label>\n              <input type=\"text\" id=\"ea-phone\" class=\"input-text\" />\n            </div>\n            <div>\n              <label class=\"modal-label\" for=\"ea-address\">ঠিকানা</label>\n              <input type=\"text\" id=\"ea-address\" class=\"input-text\" />\n            </div>\n          </div>\n          <div style=\"margin-top: 14px; padding-top: 12px; border-top: 1px solid #e2e8f0; font-size: 13.5px; font-weight: 800; color: #14532d; margin-bottom: 8px;\">\n            আড়ত অ্যাডমিন অ্যাকাউন্ট ও পাসওয়ার্ড রিসেট\n          </div>\n          <div style=\"display: grid; grid-template-columns: 1fr 1fr; gap: 10px;\">\n            <div>\n              <label class=\"modal-label\" for=\"ea-admin-name\">অ্যাডমিন নাম</label>\n              <input type=\"text\" id=\"ea-admin-name\" class=\"input-text\" />\n            </div>\n            <div>\n              <label class=\"modal-label\" for=\"ea-admin-username\">অ্যাডমিন ইউজারনেম</label>\n              <input type=\"text\" id=\"ea-admin-username\" class=\"input-text\" />\n            </div>\n            <div>\n              <label class=\"modal-label\" for=\"ea-admin-mobile\">অ্যাডমিন মোবাইল</label>\n              <input type=\"text\" id=\"ea-admin-mobile\" class=\"input-text\" />\n            </div>\n            <div>\n              <label class=\"modal-label\" for=\"ea-admin-status\">অ্যাডমিন অবস্থা</label>\n              <select id=\"ea-admin-status\" class=\"input-text\">\n                <option value=\"active\">সক্রিয় (Active)</option>\n                <option value=\"inactive\">নিষ্ক্রিয় (Inactive)</option>\n              </select>\n            </div>\n          </div>\n          <div style=\"margin-top: 10px;\">\n            <label class=\"modal-label\" for=\"ea-admin-password\">নতুন পাসওয়ার্ড রিসেট (পরিবর্তন না করলে ফাঁকা রাখুন)</label>\n            <input type=\"password\" id=\"ea-admin-password\" class=\"input-text\" placeholder=\"কমপক্ষে ৬ অক্ষর\" />\n          </div>\n          <div id=\"ea-error-msg\" style=\"display: none; margin-top: 10px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 8px 10px; border-radius: 6px; font-size: 13px; font-weight: 600;\"></div>\n        </div>\n        <div class=\"modal-footer\">\n          <button type=\"button\" class=\"btn btn-secondary\" onclick=\"closeEditArotModal()\">বাতিল</button>\n          <button type=\"button\" class=\"btn btn-primary\" onclick=\"confirmEditArot()\">সংরক্ষণ করুন</button>\n        </div>\n      </div>\n    </div>\n\n    <!-- Modal: Create / Edit Moderator or Staff (Arot Admin) -->\n    <div class=\"modal-overlay no-print\" id=\"modal-arot-user\">\n      <div class=\"modal-box\" style=\"max-width: 500px;\">\n        <div class=\"modal-header\">\n          <span id=\"au-modal-title\">নতুন মডারেটর / স্টাফ তৈরি</span>\n          <button type=\"button\" class=\"modal-close-x\" onclick=\"closeArotUserModal()\">✕</button>\n        </div>\n        <div class=\"modal-body\">\n          <div style=\"display: grid; grid-template-columns: 1fr 1fr; gap: 10px;\">\n            <div>\n              <label class=\"modal-label\" for=\"au-display-name\">পূর্ণ নাম <span class=\"req\">*</span></label>\n              <input type=\"text\" id=\"au-display-name\" class=\"input-text\" placeholder=\"যেমন: মননা\" />\n            </div>\n            <div>\n              <label class=\"modal-label\" for=\"au-mobile\">মোবাইল নম্বর</label>\n              <input type=\"text\" id=\"au-mobile\" class=\"input-text\" placeholder=\"01XXXXXXXXX\" />\n            </div>\n            <div>\n              <label class=\"modal-label\" for=\"au-username\">লগইন ইউজারনেম <span class=\"req\">*</span></label>\n              <input type=\"text\" id=\"au-username\" class=\"input-text\" placeholder=\"যেমন: manna_staff\" />\n            </div>\n            <div>\n              <label class=\"modal-label\" for=\"au-role\">ভূমিকা (Role) <span class=\"req\">*</span></label>\n              <select id=\"au-role\" class=\"input-text\">\n                <option value=\"staff\">স্টাফ / কর্মচারী (Staff)</option>\n                <option value=\"moderator\">মডারেটর (Moderator)</option>\n              </select>\n            </div>\n          </div>\n          <div style=\"display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px;\">\n            <div>\n              <label class=\"modal-label\" for=\"au-password\">পাসওয়ার্ড</label>\n              <input type=\"password\" id=\"au-password\" class=\"input-text\" placeholder=\"কমপক্ষে ৬ অক্ষর\" />\n              <div id=\"au-password-hint\" style=\"font-size: 11.5px; color: #64748b; margin-top: 2px;\"></div>\n            </div>\n            <div>\n              <label class=\"modal-label\" for=\"au-status\">অবস্থা</label>\n              <select id=\"au-status\" class=\"input-text\">\n                <option value=\"active\">সক্রিয় (Active)</option>\n                <option value=\"inactive\">নিষ্ক্রিয় (Inactive)</option>\n              </select>\n            </div>\n          </div>\n          <div id=\"au-error-msg\" style=\"display: none; margin-top: 10px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 8px 10px; border-radius: 6px; font-size: 13px; font-weight: 600;\"></div>\n        </div>\n        <div class=\"modal-footer\">\n          <button type=\"button\" class=\"btn btn-secondary\" onclick=\"closeArotUserModal()\">বাতিল</button>\n          <button type=\"button\" class=\"btn btn-primary\" onclick=\"confirmSaveArotUserModal()\">সংরক্ষণ করুন</button>\n        </div>\n      </div>\n    </div>";
+import { callGlobal } from '../../lib/globalActions';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
 
 export function AuthAndAdminModals() {
-  return <RawHtmlSection html={HTML} />;
+  return (
+    <>
+      {/*  Modal: Live Save Status & Sync Information  */}
+    <div className={'modal-overlay'} id={'modal-save-status-info'}>
+      <div className={'modal-box max-sm:w-[calc(100vw-16px)] max-sm:max-h-[92vh] max-sm:overflow-y-auto max-sm:p-3.5'} style={{maxWidth: "540px"}}>
+        <div className={'modal-header'} style={{background: "#f0fdf4", borderBottom: "1.5px solid #86efac"}}>
+          <div style={{display: "flex", alignItems: "center", gap: "8px"}}>
+            <span style={{fontSize: "18px"}}>⚡</span>
+            <span style={{fontWeight: "800", color: "#14532d", fontSize: "16px"}}>লাইভ ডাটা সেভ ও সিঙ্ক স্থিতি</span>
+          </div>
+          <Button variant="unstyled" size="none" className={'modal-close-x'} onClick={() => callGlobal("closeSaveStatusModal")}>✕</Button>
+        </div>
+        <div className={'modal-body'} id={'save-status-modal-content'} style={{padding: "16px"}}>
+          {/*  Dynamically populated by saveStatusService.renderModalContent()  */}
+        </div>
+        <div className={'modal-footer'} style={{display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 16px"}}>
+          <Button variant="unstyled" size="none" className={'btn btn-secondary'} onClick={() => callGlobal("retryCloudSync")} style={{fontSize: "13px", fontWeight: "700"}}>
+            🔄 পুনরায় যাচাই করুন
+          </Button>
+          <Button variant="unstyled" size="none" className={'btn btn-primary'} onClick={() => callGlobal("closeSaveStatusModal")} style={{background: "#15803d", fontWeight: "700"}}>
+            ঠিক আছে
+          </Button>
+        </div>
+      </div>
+    </div>
+
+    {/*  Modal: Change Own Password  */}
+    <div className={'modal-overlay no-print'} id={'auth-change-password-modal'}>
+      <div className={'modal-box max-sm:w-[calc(100vw-16px)] max-sm:max-h-[92vh] max-sm:overflow-y-auto max-sm:p-3.5'} style={{maxWidth: "420px"}}>
+        <div className={'modal-header'}>
+          <span>নিজের পাসওয়ার্ড পরিবর্তন</span>
+          <Button variant="unstyled" size="none" className={'modal-close-x'} onClick={() => callGlobal("closeChangePasswordModal")}>✕</Button>
+        </div>
+        <div className={'modal-body'}>
+          <div style={{marginBottom: "10px"}}>
+            <label className={'modal-label'} htmlFor={'cp-current-password'}>বর্তমান পাসওয়ার্ড <span className={'req'}>*</span></label>
+            <Input unstyled type={'password'} id={'cp-current-password'} className={'input-text'} autoComplete={'current-password'} />
+          </div>
+          <div style={{marginBottom: "10px"}}>
+            <label className={'modal-label'} htmlFor={'cp-new-password'}>নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর) <span className={'req'}>*</span></label>
+            <Input unstyled type={'password'} id={'cp-new-password'} className={'input-text'} autoComplete={'new-password'} />
+          </div>
+          <div style={{marginBottom: "10px"}}>
+            <label className={'modal-label'} htmlFor={'cp-confirm-password'}>নতুন পাসওয়ার্ড নিশ্চিত করুন <span className={'req'}>*</span></label>
+            <Input unstyled type={'password'} id={'cp-confirm-password'} className={'input-text'} autoComplete={'new-password'} />
+          </div>
+          <div id={'cp-error-msg'} style={{display: "none", background: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c", padding: "8px 10px", borderRadius: "6px", fontSize: "13px", fontWeight: "600"}}></div>
+        </div>
+        <div className={'modal-footer'}>
+          <Button variant="unstyled" size="none" className={'btn btn-secondary'} onClick={() => callGlobal("closeChangePasswordModal")}>বাতিল</Button>
+          <Button variant="unstyled" size="none" className={'btn btn-primary'} onClick={() => callGlobal("confirmChangeOwnPassword")}>পাসওয়ার্ড পরিবর্তন করুন</Button>
+        </div>
+      </div>
+    </div>
+
+    {/*  Modal: Create New Arot (Super Admin)  */}
+    <div className={'modal-overlay no-print'} id={'modal-create-arot'}>
+      <div className={'modal-box max-sm:w-[calc(100vw-16px)] max-sm:max-h-[92vh] max-sm:overflow-y-auto max-sm:p-3.5'} style={{maxWidth: "580px"}}>
+        <div className={'modal-header'}>
+          <span>নতুন পান আড়ত ও আড়ত অ্যাডমিন তৈরি করুন</span>
+          <Button variant="unstyled" size="none" className={'modal-close-x'} onClick={() => callGlobal("closeCreateArotModal")}>✕</Button>
+        </div>
+        <div className={'modal-body'}>
+          <div className="max-sm:!grid-cols-1" style={{display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px"}}>
+            <div style={{gridColumn: "1 / -1"}}>
+              <label className={'modal-label'} htmlFor={'ca-bismillah'}>উপরের শিরোনাম (বিসমিল্লাহ লেখা)</label>
+              <Input unstyled type={'text'} id={'ca-bismillah'} className={'input-text'} placeholder={'যেমন: বিসমিল্লাহির রাহমানির রাহিম'} />
+            </div>
+            <div>
+              <label className={'modal-label'} htmlFor={'ca-arot-name'}>আড়তের নাম <span className={'req'}>*</span></label>
+              <Input unstyled type={'text'} id={'ca-arot-name'} className={'input-text'} placeholder={'যেমন: মেসার্স মদিনা পান আড়ত'} />
+            </div>
+            <div>
+              <label className={'modal-label'} htmlFor={'ca-owner-name'}>মালিক / প্রোপ্রাইটর নাম <span className={'req'}>*</span></label>
+              <Input unstyled type={'text'} id={'ca-owner-name'} className={'input-text'} placeholder={'যেমন: হাজী আবুল কালাম'} />
+            </div>
+            <div>
+              <label className={'modal-label'} htmlFor={'ca-marka'}>মার্কা (ঐচ্ছিক)</label>
+              <Input unstyled type={'text'} id={'ca-marka'} className={'input-text'} placeholder={'যেমন: H+N মার্কায় পান বিক্রয় করা হয়'} />
+            </div>
+            <div>
+              <label className={'modal-label'} htmlFor={'ca-founder'}>প্রতিষ্ঠাতা (ঐচ্ছিক)</label>
+              <Input unstyled type={'text'} id={'ca-founder'} className={'input-text'} placeholder={'প্রতিষ্ঠাতার নাম'} />
+            </div>
+            <div>
+              <label className={'modal-label'} htmlFor={'ca-phone'}>মোবাইল নম্বর</label>
+              <Input unstyled type={'text'} id={'ca-phone'} className={'input-text'} placeholder={'01XXXXXXXXX'} />
+            </div>
+            <div>
+              <label className={'modal-label'} htmlFor={'ca-address'}>ঠিকানা</label>
+              <Input unstyled type={'text'} id={'ca-address'} className={'input-text'} placeholder={'বাজার / জেলা'} />
+            </div>
+          </div>
+          <div style={{marginTop: "14px", paddingTop: "12px", borderTop: "1px solid #e2e8f0", fontSize: "13.5px", fontWeight: "800", color: "#14532d", marginBottom: "8px"}}>
+            প্রাথমিক আড়ত অ্যাডমিন অ্যাকাউন্ট
+          </div>
+          <div className="max-sm:!grid-cols-1" style={{display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px"}}>
+            <div>
+              <label className={'modal-label'} htmlFor={'ca-admin-name'}>অ্যাডমিনের নাম <span className={'req'}>*</span></label>
+              <Input unstyled type={'text'} id={'ca-admin-name'} className={'input-text'} />
+            </div>
+            <div>
+              <label className={'modal-label'} htmlFor={'ca-admin-mobile'}>অ্যাডমিন মোবাইল</label>
+              <Input unstyled type={'text'} id={'ca-admin-mobile'} className={'input-text'} />
+            </div>
+            <div>
+              <label className={'modal-label'} htmlFor={'ca-admin-username'}>অ্যাডমিন ইউজারনেম <span className={'req'}>*</span></label>
+              <Input unstyled type={'text'} id={'ca-admin-username'} className={'input-text'} placeholder={'যেমন: madina_admin'} />
+            </div>
+            <div>
+              <label className={'modal-label'} htmlFor={'ca-admin-password'}>পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর) <span className={'req'}>*</span></label>
+              <Input unstyled type={'password'} id={'ca-admin-password'} className={'input-text'} />
+            </div>
+          </div>
+          <div id={'ca-error-msg'} style={{display: "none", marginTop: "10px", background: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c", padding: "8px 10px", borderRadius: "6px", fontSize: "13px", fontWeight: "600"}}></div>
+        </div>
+        <div className={'modal-footer'}>
+          <Button variant="unstyled" size="none" className={'btn btn-secondary'} onClick={() => callGlobal("closeCreateArotModal")}>বাতিল</Button>
+          <Button variant="unstyled" size="none" className={'btn btn-primary'} onClick={() => callGlobal("confirmCreateArot")}>আড়ত তৈরি করুন</Button>
+        </div>
+      </div>
+    </div>
+
+    {/*  Modal: Edit Arot & Admin (Super Admin)  */}
+    <div className={'modal-overlay no-print'} id={'modal-edit-arot'}>
+      <div className={'modal-box max-sm:w-[calc(100vw-16px)] max-sm:max-h-[92vh] max-sm:overflow-y-auto max-sm:p-3.5'} style={{maxWidth: "580px"}}>
+        <div className={'modal-header'}>
+          <span>আড়ত ও আড়ত অ্যাডমিন তথ্য সম্পাদনা</span>
+          <Button variant="unstyled" size="none" className={'modal-close-x'} onClick={() => callGlobal("closeEditArotModal")}>✕</Button>
+        </div>
+        <div className={'modal-body'}>
+          <div className="max-sm:!grid-cols-1" style={{display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px"}}>
+            <div style={{gridColumn: "1 / -1"}}>
+              <label className={'modal-label'} htmlFor={'ea-bismillah'}>উপরের শিরোনাম (বিসমিল্লাহ লেখা)</label>
+              <Input unstyled type={'text'} id={'ea-bismillah'} className={'input-text'} placeholder={'যেমন: বিসমিল্লাহির রাহমানির রাহিম'} />
+            </div>
+            <div>
+              <label className={'modal-label'} htmlFor={'ea-arot-name'}>আড়তের নাম <span className={'req'}>*</span></label>
+              <Input unstyled type={'text'} id={'ea-arot-name'} className={'input-text'} />
+            </div>
+            <div>
+              <label className={'modal-label'} htmlFor={'ea-owner-name'}>মালিক নাম <span className={'req'}>*</span></label>
+              <Input unstyled type={'text'} id={'ea-owner-name'} className={'input-text'} />
+            </div>
+            <div>
+              <label className={'modal-label'} htmlFor={'ea-marka'}>মার্কা (ঐচ্ছিক)</label>
+              <Input unstyled type={'text'} id={'ea-marka'} className={'input-text'} placeholder={'মার্কা বিবরণ'} />
+            </div>
+            <div>
+              <label className={'modal-label'} htmlFor={'ea-founder'}>প্রতিষ্ঠাতা (ঐচ্ছিক)</label>
+              <Input unstyled type={'text'} id={'ea-founder'} className={'input-text'} placeholder={'প্রতিষ্ঠাতার নাম'} />
+            </div>
+            <div>
+              <label className={'modal-label'} htmlFor={'ea-phone'}>মোবাইল</label>
+              <Input unstyled type={'text'} id={'ea-phone'} className={'input-text'} />
+            </div>
+            <div>
+              <label className={'modal-label'} htmlFor={'ea-address'}>ঠিকানা</label>
+              <Input unstyled type={'text'} id={'ea-address'} className={'input-text'} />
+            </div>
+          </div>
+          <div style={{marginTop: "14px", paddingTop: "12px", borderTop: "1px solid #e2e8f0", fontSize: "13.5px", fontWeight: "800", color: "#14532d", marginBottom: "8px"}}>
+            আড়ত অ্যাডমিন অ্যাকাউন্ট ও পাসওয়ার্ড রিসেট
+          </div>
+          <div className="max-sm:!grid-cols-1" style={{display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px"}}>
+            <div>
+              <label className={'modal-label'} htmlFor={'ea-admin-name'}>অ্যাডমিন নাম</label>
+              <Input unstyled type={'text'} id={'ea-admin-name'} className={'input-text'} />
+            </div>
+            <div>
+              <label className={'modal-label'} htmlFor={'ea-admin-username'}>অ্যাডমিন ইউজারনেম</label>
+              <Input unstyled type={'text'} id={'ea-admin-username'} className={'input-text'} />
+            </div>
+            <div>
+              <label className={'modal-label'} htmlFor={'ea-admin-mobile'}>অ্যাডমিন মোবাইল</label>
+              <Input unstyled type={'text'} id={'ea-admin-mobile'} className={'input-text'} />
+            </div>
+            <div>
+              <label className={'modal-label'} htmlFor={'ea-admin-status'}>অ্যাডমিন অবস্থা</label>
+              <select id={'ea-admin-status'} className={'input-text'}>
+                <option value={'active'}>সক্রিয় (Active)</option>
+                <option value={'inactive'}>নিষ্ক্রিয় (Inactive)</option>
+              </select>
+            </div>
+          </div>
+          <div style={{marginTop: "10px"}}>
+            <label className={'modal-label'} htmlFor={'ea-admin-password'}>নতুন পাসওয়ার্ড রিসেট (পরিবর্তন না করলে ফাঁকা রাখুন)</label>
+            <Input unstyled type={'password'} id={'ea-admin-password'} className={'input-text'} placeholder={'কমপক্ষে ৬ অক্ষর'} />
+          </div>
+          <div id={'ea-error-msg'} style={{display: "none", marginTop: "10px", background: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c", padding: "8px 10px", borderRadius: "6px", fontSize: "13px", fontWeight: "600"}}></div>
+        </div>
+        <div className={'modal-footer'}>
+          <Button variant="unstyled" size="none" className={'btn btn-secondary'} onClick={() => callGlobal("closeEditArotModal")}>বাতিল</Button>
+          <Button variant="unstyled" size="none" className={'btn btn-primary'} onClick={() => callGlobal("confirmEditArot")}>সংরক্ষণ করুন</Button>
+        </div>
+      </div>
+    </div>
+
+    {/*  Modal: Create / Edit Moderator or Staff (Arot Admin)  */}
+    <div className={'modal-overlay no-print'} id={'modal-arot-user'}>
+      <div className={'modal-box max-sm:w-[calc(100vw-16px)] max-sm:max-h-[92vh] max-sm:overflow-y-auto max-sm:p-3.5'} style={{maxWidth: "500px"}}>
+        <div className={'modal-header'}>
+          <span id={'au-modal-title'}>নতুন মডারেটর / স্টাফ তৈরি</span>
+          <Button variant="unstyled" size="none" className={'modal-close-x'} onClick={() => callGlobal("closeArotUserModal")}>✕</Button>
+        </div>
+        <div className={'modal-body'}>
+          <div className="max-sm:!grid-cols-1" style={{display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px"}}>
+            <div>
+              <label className={'modal-label'} htmlFor={'au-display-name'}>পূর্ণ নাম <span className={'req'}>*</span></label>
+              <Input unstyled type={'text'} id={'au-display-name'} className={'input-text'} placeholder={'যেমন: মননা'} />
+            </div>
+            <div>
+              <label className={'modal-label'} htmlFor={'au-mobile'}>মোবাইল নম্বর</label>
+              <Input unstyled type={'text'} id={'au-mobile'} className={'input-text'} placeholder={'01XXXXXXXXX'} />
+            </div>
+            <div>
+              <label className={'modal-label'} htmlFor={'au-username'}>লগইন ইউজারনেম <span className={'req'}>*</span></label>
+              <Input unstyled type={'text'} id={'au-username'} className={'input-text'} placeholder={'যেমন: manna_staff'} />
+            </div>
+            <div>
+              <label className={'modal-label'} htmlFor={'au-role'}>ভূমিকা (Role) <span className={'req'}>*</span></label>
+              <select id={'au-role'} className={'input-text'}>
+                <option value={'staff'}>স্টাফ / কর্মচারী (Staff)</option>
+                <option value={'moderator'}>মডারেটর (Moderator)</option>
+              </select>
+            </div>
+          </div>
+          <div className="max-sm:!grid-cols-1" style={{display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginTop: "10px"}}>
+            <div>
+              <label className={'modal-label'} htmlFor={'au-password'}>পাসওয়ার্ড</label>
+              <Input unstyled type={'password'} id={'au-password'} className={'input-text'} placeholder={'কমপক্ষে ৬ অক্ষর'} />
+              <div id={'au-password-hint'} style={{fontSize: "11.5px", color: "#64748b", marginTop: "2px"}}></div>
+            </div>
+            <div>
+              <label className={'modal-label'} htmlFor={'au-status'}>অবস্থা</label>
+              <select id={'au-status'} className={'input-text'}>
+                <option value={'active'}>সক্রিয় (Active)</option>
+                <option value={'inactive'}>নিষ্ক্রিয় (Inactive)</option>
+              </select>
+            </div>
+          </div>
+          <div id={'au-error-msg'} style={{display: "none", marginTop: "10px", background: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c", padding: "8px 10px", borderRadius: "6px", fontSize: "13px", fontWeight: "600"}}></div>
+        </div>
+        <div className={'modal-footer'}>
+          <Button variant="unstyled" size="none" className={'btn btn-secondary'} onClick={() => callGlobal("closeArotUserModal")}>বাতিল</Button>
+          <Button variant="unstyled" size="none" className={'btn btn-primary'} onClick={() => callGlobal("confirmSaveArotUserModal")}>সংরক্ষণ করুন</Button>
+        </div>
+      </div>
+    </div>
+    </>
+  );
 }

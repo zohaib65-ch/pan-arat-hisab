@@ -1,9 +1,320 @@
 'use client';
 
-import { RawHtmlSection } from '../common/RawHtmlSection';
+import { callGlobal } from '../../lib/globalActions';
+import { Button } from '../ui/button';
+import { Input } from '../ui/input';
 
-const HTML = "<div class=\"toka-view active\" id=\"view-toka\">\n        <header class=\"section-header\" id=\"toka-header\">\n          <div class=\"section-title-wrap\">\n            <h2 class=\"section-title\" id=\"toka-title\" style=\"margin: 0; font-size: 24px; font-weight: 800; color: #0f172a;\">দৈনিক টোকা এন্ট্রি</h2>\n            <div class=\"toka-header-meta\" style=\"display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap;\">\n              <div class=\"role-selector-wrap\" title=\"ব্যবহারকারীর ভূমিকা নির্বাচন\">\n                <span>ইউজার:</span>\n                <select id=\"user-role-select\" class=\"role-select\" onchange=\"handleRoleChange(this.value)\">\n                  <option value=\"super_admin\">সুপার অ্যাডমিন</option>\n                  <option value=\"moderator\">মডারেটর</option>\n                  <option value=\"employee\">স্টাফ / কর্মচারী</option>\n                </select>\n              </div>\n              <div class=\"staff-account-selector-wrap\" id=\"staff-account-selector-wrap\" title=\"টোকা লেখক / স্টাফ আইডি\">\n                <span style=\"font-weight: 700; color: #166534;\">লেখক:</span>\n                <select id=\"staff-account-select\" class=\"role-select\" onchange=\"handleStaffNameChange(this.value)\">\n                  <option value=\"মননা\">মননা</option>\n                  <option value=\"হাসান\">হাসান</option>\n                  <option value=\"সুমন\">সুমন</option>\n                  <option value=\"আরিফ\">আরিফ</option>\n                  <option value=\"কবির\">কবির</option>\n                  <option value=\"ফারুক\">ফারুক</option>\n                  <option value=\"আলমগীর\">আলমগীর</option>\n                  <option value=\"সোহেল\">সোহেল</option>\n                  <option value=\"রাজু\">রাজু</option>\n                  <option value=\"খোকন\">খোকন</option>\n                  <option value=\"বাবুল\">বাবুল</option>\n                  <option value=\"সাইফুল\">সাইফুল</option>\n                  <option value=\"জসিম\">জসিম</option>\n                  <option value=\"শাহীন\">শাহীন</option>\n                  <option value=\"কামাল\">কামাল</option>\n                  <option value=\"রশিদ\">রশিদ</option>\n                  <option value=\"তারেক\">তারেক</option>\n                  <option value=\"মিলন\">মিলন</option>\n                  <option value=\"ইকবাল\">ইকবাল</option>\n                  <option value=\"বশির\">বশির</option>\n                  <option value=\"অন্যান্য\">অন্যান্য...</option>\n                </select>\n                <input\n                  type=\"text\"\n                  id=\"custom-staff-name-input\"\n                  class=\"input-text\"\n                  placeholder=\"স্টাফের নাম লিখুন\"\n                  style=\"display: none; width: 132px; height: 34px; font-size: 14.5px; padding: 3px 8px;\"\n                  oninput=\"handleCustomStaffNameChange(this.value)\"\n                />\n              </div>\n              <div id=\"nav-network-status\" class=\"network-badge\" style=\"display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; padding: 5px 12px; border-radius: 6px; background: #f0fdf4; border: 1.5px solid #86efac; color: #166534;\" title=\"ডিভাইস সংযোগ স্থিতি\">\n                <span id=\"nav-network-dot\" style=\"width: 8px; height: 8px; border-radius: 50%; background: #16a34a; display: inline-block;\"></span>\n                <span id=\"nav-network-text\">অনলাইন</span>\n              </div>\n            </div>\n          </div>\n          <div class=\"section-actions\">\n            <div id=\"toka-autosave-indicator\" style=\"display: none !important;\" title=\"প্রতিটি পরিবর্তন সঙ্গে সঙ্গে লোকাল IndexedDB-তে সংরক্ষিত হচ্ছে\">\n              <span id=\"toka-autosave-icon\" style=\"color: #15803d; flex-shrink: 0;\">💾</span>\n              <span id=\"toka-autosave-text\">অটো-সেভ সক্রিয় (IndexedDB)</span>\n            </div>\n            <div class=\"date-badge\" id=\"current-date-badge\">\n              <span id=\"date-text\">তারিখ লোড হচ্ছে...</span>\n            </div>\n            <button\n              type=\"button\"\n              class=\"btn btn-secondary\"\n              id=\"btn-customer-cash-memo\"\n              onclick=\"openCustomerCashMemoModal()\"\n              style=\"display: inline-flex; align-items: center; gap: 6px; font-weight: 700; background-color: #f0fdf4; border: 1.5px solid #86efac; color: #166534;\"\n              title=\"পার্টি ভিত্তিক আজকের পানের দাগ সমষ্টি ক্যাশ মেমো প্রিন্ট করুন\"\n            >\n              পানের দাগ সমষ্টি\n            </button>\n            <button type=\"button\" class=\"btn btn-primary\" id=\"btn-add-kachi\" onclick=\"openAddKachiModal()\">\n              + নতুন কাঁচি\n            </button>\n          </div>\n        </header>\n\n        <!-- Toka Date Filter & Layout Mode Bar -->\n        <div class=\"toka-filter-bar no-print\" style=\"display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #ffffff; border: 1.5px solid #dcfce7; border-radius: 8px; padding: 10px 16px; margin-bottom: 14px; flex-wrap: wrap;\">\n          <div style=\"display: flex; align-items: center; gap: 8px; flex-wrap: wrap;\">\n            <span class=\"toka-filter-label\" style=\"font-size: 15px; font-weight: 800; color: #166534;\">📅 কাঁচি ফিল্টার:</span>\n            <div style=\"display: inline-flex; border: 1.5px solid #16a34a; border-radius: 6px; overflow: hidden; background: #ffffff;\">\n              <button type=\"button\" id=\"toka-filter-btn-all\" class=\"btn-date-filter\" onclick=\"setTokaDateFilterMode('all')\" style=\"border: none; background: #15803d; color: #ffffff; padding: 6px 14px; font-size: 14.5px; font-weight: 700; cursor: pointer;\">সব কাঁচি</button>\n              <button type=\"button\" id=\"toka-filter-btn-today\" class=\"btn-date-filter\" onclick=\"setTokaDateFilterMode('today')\" style=\"border: none; background: transparent; color: #166534; padding: 6px 14px; font-size: 14.5px; font-weight: 700; cursor: pointer;\">আজকের কাঁচি</button>\n              <button type=\"button\" id=\"toka-filter-btn-mystaff\" class=\"btn-date-filter\" onclick=\"window.toggleTokaMyStaffFilter()\" style=\"border: none; background: transparent; color: #166534; padding: 6px 14px; font-size: 14.5px; font-weight: 700; cursor: pointer;\">আমার কাঁচি</button>\n              <button type=\"button\" id=\"toka-filter-btn-custom\" class=\"btn-date-filter\" onclick=\"setTokaDateFilterMode('custom')\" style=\"border: none; background: transparent; color: #166534; padding: 6px 14px; font-size: 14.5px; font-weight: 700; cursor: pointer;\">নির্দিষ্ট তারিখ</button>\n            </div>\n            <div id=\"toka-custom-date-wrap\" style=\"display: none; align-items: center; gap: 6px;\">\n              <input type=\"text\" id=\"toka-custom-date-input\" class=\"input-text\" placeholder=\"DD/MM/YYYY\" style=\"width: 145px; padding: 4px 10px; font-size: 15px; font-weight: 700;\" onchange=\"applyTokaCustomDateFilter(this.value)\" />\n              <button type=\"button\" class=\"btn btn-secondary btn-sm toka-custom-filter-apply-btn\" onclick=\"applyTokaCustomDateFilter()\" style=\"padding: 6px 12px; font-size: 14px; font-weight: 700;\">ফিল্টার</button>\n            </div>\n          </div>\n          <div style=\"display: flex; align-items: center; gap: 10px; flex-wrap: wrap;\">\n            <div class=\"toka-layout-bar\" style=\"display: flex; align-items: center; gap: 6px; flex-wrap: wrap;\">\n              <span class=\"toka-filter-label\" style=\"font-size: 14px; font-weight: 800; color: #166534;\">📐 কাঁচি ভিউ:</span>\n              <div class=\"toka-layout-segmented\" role=\"group\" aria-label=\"কাঁচি লেআউট নির্বাচন\">\n                <button type=\"button\" id=\"toka-layout-btn-default\" class=\"btn-toka-layout active\" onclick=\"setGlobalTokaLayoutMode('default')\">ডিফল্ট</button>\n                <button type=\"button\" id=\"toka-layout-btn-vertical\" class=\"btn-toka-layout\" onclick=\"setGlobalTokaLayoutMode('vertical')\">↕️ Vertically Full</button>\n                <button type=\"button\" id=\"toka-layout-btn-horizontal\" class=\"btn-toka-layout\" onclick=\"setGlobalTokaLayoutMode('horizontal')\">↔️ Horizontally Full</button>\n              </div>\n            </div>\n            <div id=\"toka-filter-indicator\" style=\"font-size: 14px; font-weight: 700; color: #15803d; background: #f0fdf4; border: 1px solid #86efac; padding: 5px 12px; border-radius: 4px;\">\n              প্রদর্শন: সব কাঁচি\n            </div>\n          </div>\n        </div>\n\n        <!-- Kachi Cards List Container -->\n        <main class=\"kachi-list\" id=\"kachi-list\"></main>\n\n        <!-- Grand Total Summary -->\n        <section class=\"summary-card\" id=\"grand-summary-card\">\n          <div class=\"summary-grid\">\n            <div class=\"summary-item\" id=\"summary-item-kachis\">\n              <span class=\"summary-label\">মোট কাঁচি</span>\n              <span class=\"summary-value\" id=\"total-kachi-count\">০</span>\n            </div>\n            <div class=\"summary-item\" id=\"summary-item-rows\">\n              <span class=\"summary-label\">মোট টোকা এন্ট্রি</span>\n              <span class=\"summary-value\" id=\"total-row-count\">০</span>\n            </div>\n            <div class=\"summary-item\" id=\"summary-item-qty\">\n              <span class=\"summary-label\">মোট বিরা</span>\n              <span class=\"summary-value\" id=\"total-qty-count\">০</span>\n            </div>\n            <div class=\"summary-item\" id=\"summary-item-grand-total\">\n              <span class=\"summary-label\">সর্বমোট টাকা</span>\n              <span class=\"summary-value grand-total\" id=\"grand-total-amount\">৳ ০.০০</span>\n            </div>\n          </div>\n        </section>\n\n        <!-- End of Day Action Area -->\n        <section class=\"end-of-day-section\" id=\"end-of-day-actions\">\n          <div class=\"eod-header\">\n            <span class=\"eod-badge\">দিনের সমাপ্তি</span>\n            <h3 class=\"eod-title\">হিসাব ক্লোজিং ও খতিয়ান প্রস্তুত</h3>\n            <p class=\"eod-subtitle\">\n              সকল কাঁচির টোকা এন্ট্রি সম্পন্ন হলে খতিয়ান ও চালান প্রস্তুত করুন\n            </p>\n          </div>\n          <div class=\"eod-actions-grid\">\n            <div class=\"eod-action-card\" id=\"eod-kotiyan-card\">\n              <div class=\"eod-card-info\">\n                <div class=\"eod-card-icon\">📋</div>\n                <div>\n                  <div class=\"eod-card-name\">দৈনিক খতিয়ান (একত্রিত লেজার)</div>\n                  <div class=\"eod-card-desc\">\n                    সব কাঁচি একত্র করে পার্টি ভিত্তিক সমন্বিত বিক্রয় লেজার\n                  </div>\n                </div>\n              </div>\n              <div class=\"eod-btn-wrap\" id=\"kotiyan-btn-wrap\"></div>\n            </div>\n            <div class=\"eod-action-card\" id=\"eod-paikar-summary-card\">\n              <div class=\"eod-card-info\">\n                <div class=\"eod-card-icon\">📊</div>\n                <div>\n                  <div class=\"eod-card-name\">পাইকারভিত্তিক মোট টাকার হিসাব</div>\n                  <div class=\"eod-card-desc\">\n                    মূল পাইকার লিস্টের Serial অনুযায়ী প্রতিটি পাইকারের মোট টাকার তালিকা প্রিন্ট\n                  </div>\n                </div>\n              </div>\n              <div class=\"eod-btn-wrap\" id=\"toka-paikar-summary-btn-wrap\" style=\"display: flex; gap: 8px; flex-wrap: wrap;\">\n                <button\n                  type=\"button\"\n                  id=\"btn-toka-summary-a3\"\n                  class=\"btn btn-primary eod-btn\"\n                  style=\"flex: 1 1 120px; background-color: #15803d; border-color: #14532d;\"\n                  onclick=\"handlePaikarTotalSummaryPrint(event, 'A3', 'toka')\"\n                >\n                  A3 প্রিন্ট (৩ কলাম)\n                </button>\n                <button\n                  type=\"button\"\n                  id=\"btn-toka-summary-a4\"\n                  class=\"btn btn-secondary eod-btn\"\n                  style=\"flex: 1 1 120px; background-color: #f0fdf4; color: #14532d; border-color: #16a34a;\"\n                  onclick=\"handlePaikarTotalSummaryPrint(event, 'A4', 'toka')\"\n                >\n                  A4 প্রিন্ট (২ কলাম)\n                </button>\n              </div>\n            </div>\n            <div class=\"eod-action-card\" id=\"eod-chalan-card\">\n              <div class=\"eod-card-info\">\n                <div class=\"eod-card-icon\">📑</div>\n                <div>\n                  <div class=\"eod-card-name\">কাঁচি চালান (বিক্রয় চালান)</div>\n                  <div class=\"eod-card-desc\">\n                    নির্দিষ্ট কাঁচি নির্বাচন করে ১২% কমিশন সহ পূর্ণাঙ্গ বিক্রয় চালান\n                  </div>\n                </div>\n              </div>\n              <div class=\"eod-btn-wrap\">\n                <button type=\"button\" class=\"btn btn-secondary eod-btn\" onclick=\"openChalanSelectorModal()\">\n                  চালান প্রস্তুত করুন\n                </button>\n              </div>\n            </div>\n          </div>\n        </section>\n\n        <!-- Notes Section -->\n        <section class=\"notes-card\" id=\"notes-card\">\n          <h3 id=\"notes-heading\">আজকের জরুরি নোট ও মন্তব্য</h3>\n          <textarea\n            id=\"daily-notes-textarea\"\n            class=\"notes-textarea\"\n            placeholder=\"এখানে আজকের দিনের বিশেষ বিবরণ বা নোট লিখুন...\"\n          ></textarea>\n        </section>\n      </div>";
+const ROLE_OPTIONS = [
+  { value: 'super_admin', label: 'সুপার অ্যাডমিন' },
+  { value: 'moderator', label: 'মডারেটর' },
+  { value: 'employee', label: 'স্টাফ / কর্মচারী' },
+];
+
+const STAFF_OPTIONS = [
+  { value: 'মননা', label: 'মননা' },
+  { value: 'হাসান', label: 'হাসান' },
+  { value: 'সুমন', label: 'সুমন' },
+  { value: 'আরিফ', label: 'আরিফ' },
+  { value: 'কবির', label: 'কবির' },
+  { value: 'ফারুক', label: 'ফারুক' },
+  { value: 'আলমগীর', label: 'আলমগীর' },
+  { value: 'সোহেল', label: 'সোহেল' },
+  { value: 'রাজু', label: 'রাজু' },
+  { value: 'খোকন', label: 'খোকন' },
+  { value: 'বাবুল', label: 'বাবুল' },
+  { value: 'সাইফুল', label: 'সাইফুল' },
+  { value: 'জসিম', label: 'জসিম' },
+  { value: 'শাহীন', label: 'শাহীন' },
+  { value: 'কামাল', label: 'কামাল' },
+  { value: 'রশিদ', label: 'রশিদ' },
+  { value: 'তারেক', label: 'তারেক' },
+  { value: 'মিলন', label: 'মিলন' },
+  { value: 'ইকবাল', label: 'ইকবাল' },
+  { value: 'বশির', label: 'বশির' },
+  { value: 'অন্যান্য', label: 'অন্যান্য...' },
+];
+
+const TOKA_DATE_FILTERS = [
+  { id: 'toka-filter-btn-all', label: 'সব কাঁচি', action: 'setTokaDateFilterMode', arg: 'all', defaultActive: true },
+  { id: 'toka-filter-btn-today', label: 'আজকের কাঁচি', action: 'setTokaDateFilterMode', arg: 'today' },
+  { id: 'toka-filter-btn-mystaff', label: 'আমার কাঁচি', action: 'toggleTokaMyStaffFilter' },
+  { id: 'toka-filter-btn-custom', label: 'নির্দিষ্ট তারিখ', action: 'setTokaDateFilterMode', arg: 'custom' },
+];
+
+const TOKA_LAYOUT_MODES = [
+  { id: 'toka-layout-btn-default', mode: 'default', label: 'ডিফল্ট', defaultActive: true },
+  { id: 'toka-layout-btn-vertical', mode: 'vertical', label: '↕️ Vertically Full' },
+  { id: 'toka-layout-btn-horizontal', mode: 'horizontal', label: '↔️ Horizontally Full' },
+];
+
+const TOKA_SUMMARY_ITEMS = [
+  { itemId: 'summary-item-kachis', label: 'মোট কাঁচি', valueId: 'total-kachi-count', defaultVal: '০' },
+  { itemId: 'summary-item-rows', label: 'মোট টোকা এন্ট্রি', valueId: 'total-row-count', defaultVal: '০' },
+  { itemId: 'summary-item-qty', label: 'মোট বিরা', valueId: 'total-qty-count', defaultVal: '০' },
+  { itemId: 'summary-item-grand-total', label: 'সর্বমোট টাকা', valueId: 'grand-total-amount', defaultVal: '৳ ০.০০', isGrandTotal: true },
+];
 
 export function TokaView() {
-  return <RawHtmlSection html={HTML} />;
+  return (
+    <div className="toka-view active" id="view-toka">
+      <header className="section-header" id="toka-header">
+        <div className="section-title-wrap">
+          <h2
+            className="section-title m-0 text-[18px] sm:text-[24px] font-bold sm:font-extrabold text-[#0f172a]"
+            id="toka-title"
+          >
+            দৈনিক টোকা এন্ট্রি
+          </h2>
+          <div className="toka-header-meta flex items-center gap-2 mt-1.5 flex-wrap">
+            <div className="role-selector-wrap" title="ব্যবহারকারীর ভূমিকা নির্বাচন">
+              <span>ইউজার:</span>
+              <select
+                id="user-role-select"
+                className="role-select"
+                onChange={(e) => callGlobal('handleRoleChange', e.currentTarget.value)}
+              >
+                {ROLE_OPTIONS.map((r) => (
+                  <option key={r.value} value={r.value}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="staff-account-selector-wrap" id="staff-account-selector-wrap" title="টোকা লেখক / স্টাফ আইডি">
+              <span className="font-bold text-[#166534]">লেখক:</span>
+              <select
+                id="staff-account-select"
+                className="role-select"
+                onChange={(e) => callGlobal('handleStaffNameChange', e.currentTarget.value)}
+              >
+                {STAFF_OPTIONS.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+              <Input
+                unstyled
+                type="text"
+                id="custom-staff-name-input"
+                className="input-text hidden w-[132px] h-[34px] text-[14.5px] px-2 py-0.5"
+                placeholder="স্টাফের নাম লিখুন"
+                onInput={(e) => callGlobal('handleCustomStaffNameChange', e.currentTarget.value)}
+              />
+            </div>
+
+            <div
+              id="nav-network-status"
+              className="network-badge inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold sm:font-bold px-2.5 sm:px-3 py-1 rounded-md bg-[#f0fdf4] border-[1.5px] border-[#86efac] text-[#166534]"
+              title="ডিভাইস সংযোগ স্থিতি"
+            >
+              <span id="nav-network-dot" className="w-2 h-2 rounded-full bg-[#16a34a] inline-block" />
+              <span id="nav-network-text">অনলাইন</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="section-actions">
+          <div id="toka-autosave-indicator" style={{ display: 'none' }} title="প্রতিটি পরিবর্তন সঙ্গে সঙ্গে লোকাল IndexedDB-তে সংরক্ষিত হচ্ছে">
+            <span id="toka-autosave-icon" className="text-[#15803d] shrink-0">💾</span>
+            <span id="toka-autosave-text">অটো-সেভ সক্রিয় (IndexedDB)</span>
+          </div>
+          <div className="date-badge" id="current-date-badge">
+            <span id="date-text">তারিখ লোড হচ্ছে...</span>
+          </div>
+          <Button
+            variant="unstyled"
+            size="none"
+            className="btn btn-secondary inline-flex items-center gap-1.5 font-semibold sm:font-bold bg-[#f0fdf4] border-[1.5px] border-[#86efac] text-[#166534] text-xs sm:text-sm"
+            id="btn-customer-cash-memo"
+            onClick={() => callGlobal('openCustomerCashMemoModal')}
+            title="পার্টি ভিত্তিক আজকের পানের দাগ সমষ্টি ক্যাশ মেমো প্রিন্ট করুন"
+          >
+            পানের দাগ সমষ্টি
+          </Button>
+          <Button
+            variant="unstyled"
+            size="none"
+            className="btn btn-primary text-xs sm:text-sm font-semibold sm:font-bold"
+            id="btn-add-kachi"
+            onClick={() => callGlobal('openAddKachiModal')}
+          >
+            + নতুন কাঁচি
+          </Button>
+        </div>
+      </header>
+
+      <div className="toka-filter-bar no-print flex items-center justify-between gap-2.5 bg-white border-[1.5px] border-[#dcfce7] rounded-lg px-3 sm:px-4 py-2.5 mb-3.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="toka-filter-label text-[13.5px] sm:text-[15px] font-bold sm:font-extrabold text-[#166534]">
+            📅 কাঁচি ফিল্টার:
+          </span>
+          <div className="inline-flex border-[1.5px] border-[#16a34a] rounded-md overflow-hidden bg-white flex-wrap">
+            {TOKA_DATE_FILTERS.map((f) => (
+              <Button
+                key={f.id}
+                variant="unstyled"
+                size="none"
+                id={f.id}
+                className="btn-date-filter border-none px-2.5 sm:px-3.5 py-1.5 text-xs sm:text-[14.5px] font-semibold sm:font-bold cursor-pointer"
+                style={
+                  f.defaultActive
+                    ? { background: '#15803d', color: '#ffffff' }
+                    : { background: 'transparent', color: '#166534' }
+                }
+                onClick={() => (f.arg ? callGlobal(f.action, f.arg) : callGlobal(f.action))}
+              >
+                {f.label}
+              </Button>
+            ))}
+          </div>
+
+          <div id="toka-custom-date-wrap" className="hidden items-center gap-1.5">
+            <Input
+              unstyled
+              type="text"
+              id="toka-custom-date-input"
+              className="input-text w-[145px] px-2.5 py-1 text-[14px] sm:text-[15px] font-bold"
+              placeholder="DD/MM/YYYY"
+              onChange={(e) => callGlobal('applyTokaCustomDateFilter', e.currentTarget.value)}
+            />
+            <Button
+              variant="unstyled"
+              size="none"
+              className="btn btn-secondary btn-sm toka-custom-filter-apply-btn px-3 py-1.5 text-xs sm:text-sm font-bold"
+              onClick={() => callGlobal('applyTokaCustomDateFilter')}
+            >
+              ফিল্টার
+            </Button>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="toka-layout-bar flex items-center gap-1.5 flex-wrap">
+            <span className="toka-filter-label text-xs sm:text-sm font-bold sm:font-extrabold text-[#166534]">
+              📐 কাঁচি ভিউ:
+            </span>
+            <div className="toka-layout-segmented" role="group" aria-label="কাঁচি লেআউট নির্বাচন">
+              {TOKA_LAYOUT_MODES.map((m) => (
+                <Button
+                  key={m.id}
+                  variant="unstyled"
+                  size="none"
+                  id={m.id}
+                  className={`btn-toka-layout ${m.defaultActive ? 'active' : ''}`}
+                  onClick={() => callGlobal('setGlobalTokaLayoutMode', m.mode)}
+                >
+                  {m.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+          <div
+            id="toka-filter-indicator"
+            className="text-xs sm:text-sm font-semibold sm:font-bold text-[#15803d] bg-[#f0fdf4] border border-[#86efac] px-3 py-1 rounded"
+          >
+            প্রদর্শন: সব কাঁচি
+          </div>
+        </div>
+      </div>
+
+      <main className="kachi-list" id="kachi-list" />
+
+      <section className="summary-card" id="grand-summary-card">
+        <div className="summary-grid">
+          {TOKA_SUMMARY_ITEMS.map((item) => (
+            <div key={item.itemId} className="summary-item" id={item.itemId}>
+              <span className="summary-label">{item.label}</span>
+              <span
+                className={`summary-value ${item.isGrandTotal ? 'grand-total text-xl sm:text-[26px]' : 'text-lg sm:text-[22px]'}`}
+                id={item.valueId}
+              >
+                {item.defaultVal}
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="end-of-day-section" id="end-of-day-actions">
+        <div className="eod-header">
+          <span className="eod-badge">দিনের সমাপ্তি</span>
+          <h3 className="eod-title">হিসাব ক্লোজিং ও খতিয়ান প্রস্তুত</h3>
+          <p className="eod-subtitle">সকল কাঁচির টোকা এন্ট্রি সম্পন্ন হলে খতিয়ান ও চালান প্রস্তুত করুন</p>
+        </div>
+        <div className="eod-actions-grid">
+          <div className="eod-action-card" id="eod-kotiyan-card">
+            <div className="eod-card-info">
+              <div className="eod-card-icon">📋</div>
+              <div>
+                <div className="eod-card-name">দৈনিক খতিয়ান (একত্রিত লেজার)</div>
+                <div className="eod-card-desc">সব কাঁচি একত্র করে পার্টি ভিত্তিক সমন্বিত বিক্রয় লেজার</div>
+              </div>
+            </div>
+            <div className="eod-btn-wrap" id="kotiyan-btn-wrap" />
+          </div>
+
+          <div className="eod-action-card" id="eod-paikar-summary-card">
+            <div className="eod-card-info">
+              <div className="eod-card-icon">📊</div>
+              <div>
+                <div className="eod-card-name">পাইকারভিত্তিক মোট টাকার হিসাব</div>
+                <div className="eod-card-desc">মূল পাইকার লিস্টের Serial অনুযায়ী প্রতিটি পাইকারের মোট টাকার তালিকা প্রিন্ট</div>
+              </div>
+            </div>
+            <div className="eod-btn-wrap flex gap-2 flex-wrap" id="toka-paikar-summary-btn-wrap">
+              <Button
+                variant="unstyled"
+                size="none"
+                id="btn-toka-summary-a3"
+                className="btn btn-primary eod-btn flex-1 min-w-[120px] bg-[#15803d] border-[#14532d]"
+                onClick={(e) => callGlobal('handlePaikarTotalSummaryPrint', e.nativeEvent, 'A3', 'toka')}
+              >
+                A3 প্রিন্ট (৩ কলাম)
+              </Button>
+              <Button
+                variant="unstyled"
+                size="none"
+                id="btn-toka-summary-a4"
+                className="btn btn-secondary eod-btn flex-1 min-w-[120px] bg-[#f0fdf4] text-[#14532d] border-[#16a34a]"
+                onClick={(e) => callGlobal('handlePaikarTotalSummaryPrint', e.nativeEvent, 'A4', 'toka')}
+              >
+                A4 প্রিন্ট (২ কলাম)
+              </Button>
+            </div>
+          </div>
+
+          <div className="eod-action-card" id="eod-chalan-card">
+            <div className="eod-card-info">
+              <div className="eod-card-icon">📑</div>
+              <div>
+                <div className="eod-card-name">কাঁচি চালান (বিক্রয় চালান)</div>
+                <div className="eod-card-desc">নির্দিষ্ট কাঁচি নির্বাচন করে ১২% কমিশন সহ পূর্ণাঙ্গ বিক্রয় চালান</div>
+              </div>
+            </div>
+            <div className="eod-btn-wrap">
+              <Button
+                variant="unstyled"
+                size="none"
+                className="btn btn-secondary eod-btn"
+                onClick={() => callGlobal('openChalanSelectorModal')}
+              >
+                চালান প্রস্তুত করুন
+              </Button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="notes-card" id="notes-card">
+        <h3 id="notes-heading">আজকের জরুরি নোট ও মন্তব্য</h3>
+        <textarea
+          id="daily-notes-textarea"
+          className="notes-textarea"
+          placeholder="এখানে আজকের দিনের বিশেষ বিবরণ বা নোট লিখুন..."
+        />
+      </section>
+    </div>
+  );
 }

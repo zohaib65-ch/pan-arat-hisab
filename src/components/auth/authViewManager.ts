@@ -94,7 +94,7 @@ export function renderLoginScreen(): void {
   root.innerHTML = `
     <div class="auth-card" style="max-width: 440px; width: 100%; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 32px; box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);">
       <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid #e2e8f0;">
-        <div style="width: 44px; height: 44px; border-radius: 8px; background: #14532d; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 21px; font-weight: 800; flex-shrink: 0;">পান</div>
+        <div translate="no" class="notranslate w-11 h-11 rounded-lg bg-[#14532d] text-white flex items-center justify-center text-[21px] font-extrabold shrink-0 overflow-hidden whitespace-nowrap select-none">পান</div>
         <div>
           <h1 style="margin: 0; font-size: 20px; font-weight: 800; color: #0f172a; line-height: 1.25;">টোকা হিসাব — আড়ত অ্যাকাউন্টিং</h1>
           <div style="font-size: 13px; font-weight: 600; color: #475569; margin-top: 2px;">মাল্টি-আড়ত নিরাপদ লগইন পোর্টাল</div>
@@ -173,7 +173,7 @@ export function renderFirstRunSetupScreen(primaryArotName: string): void {
   root.innerHTML = `
     <div class="auth-card" style="max-width: 560px; width: 100%; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 28px 32px; box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);">
       <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid #e2e8f0;">
-        <div style="width: 42px; height: 42px; border-radius: 8px; background: #14532d; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; flex-shrink: 0;">পান</div>
+        <div translate="no" class="notranslate w-[42px] h-[42px] rounded-lg bg-[#14532d] text-white flex items-center justify-center text-[20px] font-extrabold shrink-0 overflow-hidden whitespace-nowrap select-none">পান</div>
         <div>
           <h1 style="margin: 0; font-size: 19px; font-weight: 800; color: #0f172a;">সিস্টেম প্রথম সেটআপ — প্ল্যাটফর্ম সুপার অ্যাডমিন</h1>
           <div style="font-size: 13px; font-weight: 600; color: #475569; margin-top: 2px;">নিরাপদ মাল্টি-আড়ত অ্যাক্সেস চালু করতে প্রাথমিক অ্যাকাউন্ট তৈরি করুন</div>

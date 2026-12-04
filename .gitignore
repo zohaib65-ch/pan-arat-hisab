@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local server data (users, password hashes, sessions, backups) - never commit
+/.data/

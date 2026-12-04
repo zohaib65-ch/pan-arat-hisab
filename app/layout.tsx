@@ -19,7 +19,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="bn" className="[&:root]:scheme-light! [&&]:bg-[#ffffff]! [&&]:text-[#1e293b]! [&&]:scheme-light! print:p-0! print:m-0! print:bg-[#ffffff]! print:text-[#000000]! print:min-h-0! print:h-auto! print:font-[Hind_Siliguri,-apple-system,BlinkMacSystemFont,sans-serif]! print:[-webkit-print-color-adjust:exact]! print:[print-color-adjust:exact]! min-h-screen">
+    <html lang="bn" className="[&:root]:scheme-light! [&&]:bg-[#ffffff]! [&&]:text-[#1e293b]! [&&]:scheme-light! print:p-0! print:m-0! print:bg-[#ffffff]! print:text-[#000000]! print:min-h-0! print:h-auto! print:[font-family:Hind_Siliguri,-apple-system,BlinkMacSystemFont,sans-serif]! print:[-webkit-print-color-adjust:exact]! print:[print-color-adjust:exact]! min-h-screen">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -29,7 +29,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="py-5 px-4 font-[Hind_Siliguri,-apple-system,BlinkMacSystemFont,Segoe_UI,Roboto,Noto_Sans_Bengali,sans-serif] leading-normal min-h-screen [&&]:bg-[#ffffff]! [&&]:text-[#1e293b]! [&&]:scheme-light! print:p-0! print:m-0! print:bg-[#ffffff]! print:text-[#000000]! print:min-h-0! print:h-auto! print:font-[Hind_Siliguri,-apple-system,BlinkMacSystemFont,sans-serif]! print:[-webkit-print-color-adjust:exact]! print:[print-color-adjust:exact]! print:[&.is-printing-pos-memo.paper-58mm]:w-[58mm]! print:[&.is-printing-pos-memo.paper-58mm]:max-w-[58mm]! print:[&.is-printing-pos-memo.paper-80mm]:w-[80mm]! print:[&.is-printing-pos-memo.paper-80mm]:max-w-[80mm]!">
+      <body className="py-5 px-4 [font-family:Hind_Siliguri,-apple-system,BlinkMacSystemFont,Segoe_UI,Roboto,Noto_Sans_Bengali,sans-serif] leading-normal min-h-screen [&&]:bg-[#ffffff]! [&&]:text-[#1e293b]! [&&]:scheme-light! print:p-0! print:m-0! print:bg-[#ffffff]! print:text-[#000000]! print:min-h-0! print:h-auto! print:[font-family:Hind_Siliguri,-apple-system,BlinkMacSystemFont,sans-serif]! print:[-webkit-print-color-adjust:exact]! print:[print-color-adjust:exact]! print:[&.is-printing-pos-memo.paper-58mm]:w-[58mm]! print:[&.is-printing-pos-memo.paper-58mm]:max-w-[58mm]! print:[&.is-printing-pos-memo.paper-80mm]:w-[80mm]! print:[&.is-printing-pos-memo.paper-80mm]:max-w-[80mm]!">
         <Script id="queue-switch-view" strategy="beforeInteractive">
           {`if (typeof window.switchView !== 'function') {
   window.__queuedSwitchView = null;

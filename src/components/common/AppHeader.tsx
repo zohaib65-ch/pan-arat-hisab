@@ -40,19 +40,19 @@ export function AppHeader() {
         <div className="brand-area gap-3 flex items-center w-full min-w-0">
           <div
             translate="no"
-            className="brand-logo notranslate w-[42px] h-[42px] rounded-lg bg-[#15803d] text-white flex items-center justify-center text-[20px] font-extrabold shrink-0 overflow-hidden whitespace-nowrap select-none w-9.5 h-9.5 bg-[#14532d] text-[#ffffff] rounded-lg flex items-center justify-center font-extrabold text-[20px] shrink-0"
+            className="brand-logo notranslate rounded-lg text-white flex items-center justify-center text-[20px] font-extrabold shrink-0 overflow-hidden whitespace-nowrap select-none w-9.5 h-9.5 bg-[#14532d] text-[#ffffff] rounded-lg flex items-center justify-center font-extrabold text-[20px] shrink-0"
           >
             পান
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between gap-2 sm:gap-3 flex-wrap">
-              <div className="brand-title text-[16.5px] sm:text-[19px] font-bold sm:font-extrabold text-[#14532d] leading-[1.2] text-[22px] font-extrabold text-[#14532d] tracking-[-0.01em] leading-[1.2]">
+              <div className="brand-title text-[22px] font-extrabold text-[#14532d] tracking-[-0.01em] leading-[1.2]">
                 বিসমিল্লাহ ও খাজা আজমির পান আড়ত
               </div>
 
               <div
                 id="header-save-status-area"
-                className="save-status-container flex-wrap gap-1 sm:gap-1.5 py-1 px-3 gap-2 inline-flex items-center bg-[#ffffff] [border:1.5px_solid_#e2e8f0] [&&]:rounded-[9999px] text-[12px] font-bold [box-shadow:0_1px_3px_rgba(0,0,0,0.04)] cursor-pointer [user-select:none] [transition:background-color_0.15s_ease,border-color_0.15s_ease] align-middle whitespace-nowrap shrink-0 box-border h-8 hover:bg-[#f8fafc] hover:border-[#cbd5e1] hover:[box-shadow:0_2px_6px_rgba(0,0,0,0.08)]"
+                className="save-status-container flex-wrap py-1 px-3 gap-2 inline-flex items-center bg-[#ffffff] [border:1.5px_solid_#e2e8f0] [&&]:rounded-[9999px] text-[12px] font-bold [box-shadow:0_1px_3px_rgba(0,0,0,0.04)] cursor-pointer [user-select:none] [transition:background-color_0.15s_ease,border-color_0.15s_ease] align-middle whitespace-nowrap shrink-0 box-border h-8 hover:bg-[#f8fafc] hover:border-[#cbd5e1] hover:[box-shadow:0_2px_6px_rgba(0,0,0,0.08)]"
                 title="লাইভ সেভ ও সিঙ্ক স্থিতি (বিস্তারিত জানতে ক্লিক করুন)"
                 onClick={() => callGlobal('openSaveStatusModal')}
               >
@@ -77,7 +77,7 @@ export function AppHeader() {
               </div>
             </div>
 
-            <div className="brand-subtitle text-[11.5px] sm:text-[12.5px] text-slate-600 font-medium sm:font-semibold mt-0.5 text-[13px] text-[#166534] font-semibold">
+            <div className="brand-subtitle mt-0.5 text-[13px] text-[#166534] font-semibold">
               প্রোঃ হাজী মোহাম্মদ হারুন সওদাগর • প্রতিষ্ঠাতা: আলহাজ্ব নুরুল ইসলাম সওদাগর
             </div>
             <div
@@ -110,7 +110,7 @@ export function AppHeader() {
                   variant="unstyled"
                   size="none"
                   id={tab.id}
-                  className={`tab-btn text-[12.5px] sm:text-[13.5px] font-semibold sm:font-bold ${tab.defaultActive ? 'active' : ''} py-2 px-3.75 gap-1.75 inline-flex items-center justify-center min-h-10 text-[14px] font-bold font-[inherit] leading-[1.2] text-[#334155] bg-[#ffffff] [border:1px_solid_#e2e8f0] [&&]:rounded-[7px] cursor-pointer [transition:background-color_0.15s_ease,color_0.15s_ease,border-color_0.15s_ease] whitespace-nowrap shrink-0 [touch-action:pan-x] [user-select:none] hover:text-[#14532d] hover:bg-[#f0fdf4] hover:border-[#86efac] [&.active]:bg-[#15803d] [&.active]:text-[#ffffff] [&.active]:border-[#14532d] [&.active]:font-extrabold [&.active]:[box-shadow:0_2px_6px_rgba(21,128,61,0.24)] focus-visible:[outline:2px_solid_#15803d] focus-visible:outline-offset-2 max-md:py-2 max-md:px-3.25 max-md:min-h-10.5 max-md:text-[13.5px]`}
+                  className={`tab-btn ${tab.defaultActive ? 'active' : ''} py-2 px-3.75 gap-1.75 inline-flex items-center justify-center min-h-10 text-[14px] font-bold [font-family:inherit] leading-[1.2] text-[#334155] bg-[#ffffff] [border:1px_solid_#e2e8f0] [&&]:rounded-[7px] cursor-pointer [transition:background-color_0.15s_ease,color_0.15s_ease,border-color_0.15s_ease] whitespace-nowrap shrink-0 [touch-action:pan-x] [user-select:none] hover:text-[#14532d] hover:bg-[#f0fdf4] hover:border-[#86efac] [&.active]:bg-[#15803d] [&.active]:text-[#ffffff] [&.active]:border-[#14532d] [&.active]:font-extrabold [&.active]:[box-shadow:0_2px_6px_rgba(21,128,61,0.24)] focus-visible:[outline:2px_solid_#15803d] focus-visible:outline-offset-2 max-md:py-2 max-md:px-3.25 max-md:min-h-10.5 max-md:text-[13.5px]`}
                   onClick={() => callGlobal('switchView', tab.view)}
                   style={tab.hiddenByDefault ? { display: 'none' } : undefined}
                 >

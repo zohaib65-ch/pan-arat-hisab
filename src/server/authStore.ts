@@ -63,10 +63,21 @@ const globalForAuth = globalThis as typeof globalThis & {
   __tokaHisabAuthStore?: AuthStore;
 };
 
-const SESSION_SECRET: Buffer =
-  process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim()
-    ? Buffer.from(process.env.SESSION_SECRET.trim(), 'utf8')
-    : (globalForAuth.__tokaHisabSessionSecret ??= crypto.randomBytes(32));
+// In production SESSION_SECRET is mandatory: a random per-process secret would log everyone out on
+// every restart. Checked lazily (first sign/verify) so `next build` works without it.
+function sessionSecret(): Buffer {
+  const fromEnv = process.env.SESSION_SECRET?.trim();
+  if (fromEnv) {
+    if (process.env.NODE_ENV === 'production' && fromEnv.length < 32) {
+      throw new Error('SESSION_SECRET must be at least 32 characters in production.');
+    }
+    return Buffer.from(fromEnv, 'utf8');
+  }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('SESSION_SECRET is not set. Add it to the server environment (see .env.example).');
+  }
+  return (globalForAuth.__tokaHisabSessionSecret ??= crypto.randomBytes(32));
+}
 
 const VALID_ID_REGEX = /^[a-zA-Z0-9_-]{3,48}$/;
 const VALID_USERNAME_REGEX = /^[a-zA-Z0-9._@-]{3,40}$/;
@@ -99,6 +110,20 @@ export function verifyPassword(password: string, storedHash: string): boolean {
   }
 }
 
+/** Same check as verifyPassword, but runs scrypt on the libuv thread pool so logins don't block other requests. */
+export function verifyPasswordAsync(password: string, storedHash: string): Promise<boolean> {
+  if (!password || !storedHash || !storedHash.includes(':')) return Promise.resolve(false);
+  const [salt, originalHex] = storedHash.split(':');
+  if (!salt || !originalHex) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    crypto.scrypt(password, salt, 64, (err, derived) => {
+      if (err) return resolve(false);
+      const original = Buffer.from(originalHex, 'hex');
+      resolve(derived.length === original.length && crypto.timingSafeEqual(derived, original));
+    });
+  });
+}
+
 function constantTimeStringEqual(a: string, b: string): boolean {
   const hashA = crypto.createHash('sha256').update(a).digest();
   const hashB = crypto.createHash('sha256').update(b).digest();
@@ -122,7 +147,7 @@ export function sanitizeUser(user: StoredUserRecord): ArotUserPublic {
 
 function signTokenPayload(sessionId: string, userId: string, exp: number): string {
   const payload = Buffer.from(JSON.stringify({ sid: sessionId, uid: userId, exp }), 'utf8').toString('base64url');
-  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  const sig = crypto.createHmac('sha256', sessionSecret()).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
 
@@ -132,7 +157,7 @@ function verifySignedToken(token: string): { sid: string; uid: string; exp: numb
   if (parts.length !== 2) return null;
   const [payloadB64, sigB64] = parts;
   if (!payloadB64 || !sigB64) return null;
-  const expectedSig = crypto.createHmac('sha256', SESSION_SECRET).update(payloadB64).digest('base64url');
+  const expectedSig = crypto.createHmac('sha256', sessionSecret()).update(payloadB64).digest('base64url');
   if (!constantTimeStringEqual(sigB64, expectedSig)) return null;
   try {
     const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
@@ -244,11 +269,34 @@ export class AuthStore {
     if (data.auditLogs.length > 2000) {
       data.auditLogs = data.auditLogs.slice(-2000);
     }
-    writeJsonFileAtomic(this.storageFilePath, JSON.stringify(data, null, 2));
     if (isMongoConfigured()) {
-      const snapshot = structuredClone(data);
-      this.enqueueMongoTask(() => this.syncRegistryToMongo(snapshot));
+      // MongoDB is the source of truth; the local file is only a warm cache -> write it at most every 500 ms.
+      if (!this.registryFileTimer) {
+        this.registryFileTimer = setTimeout(() => {
+          this.registryFileTimer = null;
+          writeJsonFileAtomic(this.storageFilePath, JSON.stringify(this.registry));
+        }, 500);
+      }
+      this.scheduleRegistryMongoSync();
+    } else {
+      writeJsonFileAtomic(this.storageFilePath, JSON.stringify(data, null, 2));
     }
+  }
+
+  private registryFileTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * Coalesced registry sync: while one sync runs, any number of further saves share a single
+   * follow-up sync that snapshots the registry when it starts (so it always includes their changes).
+   */
+  private registrySyncQueued = false;
+  private scheduleRegistryMongoSync(): void {
+    if (this.registrySyncQueued) return;
+    this.registrySyncQueued = true;
+    this.enqueueMongoTask(async () => {
+      this.registrySyncQueued = false;
+      await this.syncRegistryToMongo(structuredClone(this.registry));
+    });
   }
 
   private enqueueMongoTask(task: () => Promise<void>): void {
@@ -263,41 +311,67 @@ export class AuthStore {
     await this.lastMongoSyncPromise;
   }
 
+  /** JSON of each arot/user/session document as last written to MongoDB (so a save only sends what changed). */
+  private mongoWrittenDocs: Map<string, string> | null = null;
+
   private async syncRegistryToMongo(data: AuthRegistryData): Promise<void> {
     const db = await getMongoDb();
     if (!db) return;
 
-    const arotsCol = db.collection('arots');
-    for (const arot of data.arots) {
-      await arotsCol.updateOne({ arotId: arot.arotId }, { $set: arot }, { upsert: true });
-    }
+    const firstSync = this.mongoWrittenDocs === null;
+    const written = this.mongoWrittenDocs ?? new Map<string, string>();
+    const next = new Map<string, string>();
+    const changed = <T>(key: string, doc: T): boolean => {
+      const json = JSON.stringify(doc);
+      next.set(key, json);
+      return written.get(key) !== json;
+    };
 
-    const usersCol = db.collection('users');
-    for (const u of data.users) {
-      await usersCol.updateOne({ userId: u.userId }, { $set: u }, { upsert: true });
-    }
+    try {
+      const arotOps = data.arots
+        .filter((a) => changed(`a:${a.arotId}`, a))
+        .map((a) => ({ updateOne: { filter: { arotId: a.arotId }, update: { $set: a }, upsert: true } }));
+      if (arotOps.length) await db.collection('arots').bulkWrite(arotOps, { ordered: false });
 
-    const sessionsCol = db.collection('sessions');
-    const activeIds = Object.keys(data.sessions);
-    for (const sess of Object.values(data.sessions)) {
-      await sessionsCol.updateOne({ sessionId: sess.sessionId }, { $set: sess }, { upsert: true });
-    }
-    if (activeIds.length > 0) {
-      await sessionsCol.deleteMany({ sessionId: { $nin: activeIds } });
-    } else {
-      await sessionsCol.deleteMany({});
-    }
+      const userOps = data.users
+        .filter((u) => changed(`u:${u.userId}`, u))
+        .map((u) => ({ updateOne: { filter: { userId: u.userId }, update: { $set: u }, upsert: true } }));
+      if (userOps.length) await db.collection('users').bulkWrite(userOps, { ordered: false });
 
-    if (data.auditLogs.length > 0) {
-      const logsCol = db.collection('audit_logs');
-      const ops = data.auditLogs.slice(-50).map((log) => ({
-        updateOne: {
-          filter: { id: log.id },
-          update: { $setOnInsert: log },
-          upsert: true,
-        },
-      }));
-      await logsCol.bulkWrite(ops, { ordered: false });
+      const sessionsCol = db.collection('sessions');
+      const sessions = Object.values(data.sessions);
+      const sessionOps = sessions
+        .filter((sess) => changed(`s:${sess.sessionId}`, sess))
+        .map((sess) => ({ updateOne: { filter: { sessionId: sess.sessionId }, update: { $set: sess }, upsert: true } }));
+      if (sessionOps.length) await sessionsCol.bulkWrite(sessionOps, { ordered: false });
+      const activeIds = sessions.map((sess) => sess.sessionId);
+      if (firstSync) {
+        // First write of this process: also drop sessions that only exist in MongoDB (expired/revoked).
+        await sessionsCol.deleteMany(activeIds.length ? { sessionId: { $nin: activeIds } } : {});
+      } else {
+        const removed = [...written.keys()]
+          .filter((k) => k.startsWith('s:') && !next.has(k))
+          .map((k) => k.slice(2));
+        if (removed.length) await sessionsCol.deleteMany({ sessionId: { $in: removed } });
+      }
+
+      const recentLogs = data.auditLogs.slice(-50);
+      const newLogs = recentLogs.filter((log) => !written.has(`l:${log.id}`));
+      for (const log of recentLogs) next.set(`l:${log.id}`, '1');
+      if (newLogs.length > 0) {
+        const ops = newLogs.map((log) => ({
+          updateOne: {
+            filter: { id: log.id },
+            update: { $setOnInsert: log },
+            upsert: true,
+          },
+        }));
+        await db.collection('audit_logs').bulkWrite(ops, { ordered: false });
+      }
+      this.mongoWrittenDocs = next;
+    } catch (err) {
+      this.mongoWrittenDocs = null; // unknown state -> next save rewrites everything
+      throw err;
     }
   }
 
@@ -514,14 +588,14 @@ export class AuthStore {
     return { ok: true, user: sanitizeUser(superAdminRecord) };
   }
 
-  public login(usernameRaw: string, passwordRaw: string): {
+  public async login(usernameRaw: string, passwordRaw: string): Promise<{
     ok: boolean;
     error?: string;
     token?: string;
     user?: ArotUserPublic;
     arot?: ArotAccount | null;
     expiresAt?: string;
-  } {
+  }> {
     const username = (usernameRaw || '').trim().toLowerCase();
     const password = passwordRaw || '';
 
@@ -565,7 +639,7 @@ export class AuthStore {
 
     // 2. Lookup stored user
     const userRecord = this.registry.users.find((u) => u.username.toLowerCase() === username);
-    if (!userRecord || !verifyPassword(password, userRecord.passwordHash)) {
+    if (!userRecord || !(await verifyPasswordAsync(password, userRecord.passwordHash))) {
       this.appendAuditLog({
         actorUserId: userRecord?.userId || 'unknown',
         actorUsername: username,
@@ -597,8 +671,7 @@ export class AuthStore {
     }
 
     userRecord.lastLoginAt = nowIso();
-    this.persistRegistry();
-
+    // issueSession -> appendAuditLog persists the registry (lastLoginAt included)
     return this.issueSession(sanitizeUser(userRecord), arot);
   }
 
@@ -1443,7 +1516,7 @@ export class AuthStore {
     return false;
   }
 
-  private isOwnershipRestrictedUser(user: ArotUserPublic): boolean {
+  public isOwnershipRestrictedUser(user: ArotUserPublic): boolean {
     return user.role === 'staff' || (user.role === 'moderator' && !user.staffScope?.canViewAllStaff);
   }
 

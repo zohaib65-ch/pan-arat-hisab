@@ -53,6 +53,7 @@ import {
 } from '../../utils/bengali';
 import { indexedDbService, type LocalBackupRecord } from './indexedDbService';
 import { syncService } from '../sync/syncService';
+import { cloudStateSync } from '../sync/cloudStateSync';
 import { saveStatusService } from './saveStatusService';
 import { authService } from '../auth/authService';
 import type { ModuleId, PermissionAction, PersonalDashboardSummary } from '../../types/auth';
@@ -195,6 +196,15 @@ const initialCashExpenses: CashKhataExpense[] = [
     createdAt: new Date().toISOString()
   }
 ];
+
+/** Signature of a record ignoring volatile fields (dates, computed totals) — used to spot untouched demo data. */
+const SAMPLE_VOLATILE_FIELDS = new Set(['date', 'createdAt', 'updatedAt', 'total', 'isCollapsed', 'syncPending', 'syncedToCloud', 'kachiId', 'arotId', 'status', 'version', 'idempotencyKey']);
+/** Content fingerprint used to recognise the built-in demo records (ignores fields the app fills in on load). */
+function sampleSignature(value: unknown): string {
+  return JSON.stringify(value, (k, v) =>
+    SAMPLE_VOLATILE_FIELDS.has(k) || (Array.isArray(v) && v.length === 0 && k !== '') ? undefined : v
+  );
+}
 
 export function getSafeStorage(): Storage | null {
   try {
@@ -566,6 +576,10 @@ export class StorageService {
     this.ensureConsistency(true);
     this.initAuditedSnapshots();
     this.refreshKachiRevisionSnapshots();
+    cloudStateSync.register({
+      getSections: () => this.getCloudSections(),
+      applyChanges: (changes) => this.applyCloudChanges(changes),
+    });
   }
 
   public getActiveArotId(): string {
@@ -4063,6 +4077,224 @@ export class StorageService {
       nextChalanSeq: this.nextChalanSeq,
       moderatorChalanPermissions: this.moderatorChalanPermissions,
     };
+  }
+
+  // ------------------------------------------------------------------
+  // Cloud state sync (see src/services/sync/cloudStateSync.ts)
+  // ------------------------------------------------------------------
+  private sampleSignatures: Set<string> | null = null;
+
+  /** Built-in demo records of the primary arot are never uploaded unless the user changed them. */
+  private isUntouchedSampleRecord(value: unknown): boolean {
+    if (!this.sampleSignatures) {
+      const all: unknown[] = [
+        ...initialKachis,
+        ...initialCustomers,
+        ...initialCashReceipts,
+        ...initialCashExpenses,
+        ...Object.values(initialDueLedgers),
+      ];
+      this.sampleSignatures = new Set(all.map((v) => sampleSignature(v)));
+    }
+    return this.sampleSignatures.has(sampleSignature(value));
+  }
+
+  /** All syncable data of the active arot: section -> record id -> value. */
+  public getCloudSections(): Record<string, Record<string, unknown>> {
+    const isPrimary = !this.activeArotId || this.activeArotId === 'arot_1';
+    const keep = (v: unknown) => !(isPrimary && this.isUntouchedSampleRecord(v));
+    const byId = (arr: unknown[], field: string): Record<string, unknown> => {
+      const out: Record<string, unknown> = {};
+      for (const item of arr || []) {
+        const id = item && typeof item === 'object' ? (item as Record<string, unknown>)[field] : null;
+        if (typeof id === 'string' && id && keep(item)) out[id] = item;
+      }
+      return out;
+    };
+    const mapOf = (obj: Record<string, unknown> | null | undefined): Record<string, unknown> => {
+      const out: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(obj || {})) if (v !== undefined && keep(v)) out[k] = v;
+      return out;
+    };
+    return {
+      kachis: byId(this.kachis, 'id'),
+      customers: byId(this.customers, 'customerId'),
+      dueLedgers: mapOf(this.dueLedgersMap as unknown as Record<string, unknown>),
+      cashReceipts: byId(this.cashReceipts, 'id'),
+      cashExpenses: byId(this.cashExpenses, 'id'),
+      auditLogs: byId(this.auditLogs, 'auditId'),
+      kotiyanBakiPostings: byId(this.kotiyanBakiPostings, 'postingId'),
+      chalanDeductions: mapOf(this.chalanDeductionsMap as unknown as Record<string, unknown>),
+      chalanSupplierInfo: mapOf(this.chalanSupplierInfoMap as unknown as Record<string, unknown>),
+      chalanWorkingRows: mapOf(this.chalanWorkingRowsMap as unknown as Record<string, unknown>),
+      chalanNumbers: mapOf(this.chalanNumbersMap as unknown as Record<string, unknown>),
+      meta: {
+        nextCustomerCodeSeq: this.nextCustomerCodeSeq,
+        nextChalanSeq: this.nextChalanSeq,
+        isKotiyanFinalized: this.isKotiyanFinalized,
+        businessProfile: this.getBusinessProfile(),
+        moderatorChalanPermissions: this.moderatorChalanPermissions,
+      },
+    };
+  }
+
+  /**
+   * Applies records pulled from the cloud (value undefined = deleted) to memory + local storage,
+   * without creating audit entries for them. Returns true if anything changed.
+   */
+  public async applyCloudChanges(
+    changes: Array<{ section: string; id: string; value: unknown }>
+  ): Promise<boolean> {
+    if (changes.length === 0) return false;
+    const touched = new Set<string>();
+    const changedKachiIds = new Set<string>();
+    const deletedKachiIds: Array<{ id: string; rowIds: string[] }> = [];
+    const removedRowIds: string[] = [];
+
+    const upsertArray = <T>(arr: T[], field: string, id: string, value: unknown): T[] => {
+      const idx = arr.findIndex((x) => (x as Record<string, unknown>)?.[field] === id);
+      if (value === undefined) {
+        if (idx >= 0) arr.splice(idx, 1);
+      } else if (idx >= 0) {
+        arr[idx] = value as T;
+      } else {
+        arr.push(value as T);
+      }
+      return arr;
+    };
+    const setMap = (obj: Record<string, unknown>, id: string, value: unknown) => {
+      if (value === undefined) delete obj[id];
+      else obj[id] = value;
+    };
+
+    for (const { section, id, value } of changes) {
+      touched.add(section);
+      switch (section) {
+        case 'kachis': {
+          const local = this.kachis.find((k) => k.id === id);
+          if (value === undefined) {
+            if (local) deletedKachiIds.push({ id, rowIds: (local.rows || []).map((r) => r.id) });
+          } else {
+            const next = value as Kachi;
+            if (!Array.isArray(next.rows)) next.rows = [];
+            if (local && typeof local.isCollapsed === 'boolean') next.isCollapsed = local.isCollapsed;
+            if (local && Array.isArray(local.rows)) {
+              const keep = new Set(next.rows.map((r) => r.id));
+              for (const r of local.rows) if (r?.id && !keep.has(r.id)) removedRowIds.push(r.id);
+            }
+            changedKachiIds.add(id);
+          }
+          upsertArray(this.kachis, 'id', id, value);
+          break;
+        }
+        case 'customers':
+          upsertArray(this.customers, 'customerId', id, value);
+          break;
+        case 'cashReceipts':
+          upsertArray(this.cashReceipts, 'id', id, value);
+          break;
+        case 'cashExpenses':
+          upsertArray(this.cashExpenses, 'id', id, value);
+          break;
+        case 'auditLogs':
+          upsertArray(this.auditLogs, 'auditId', id, value);
+          break;
+        case 'kotiyanBakiPostings':
+          upsertArray(this.kotiyanBakiPostings, 'postingId', id, value);
+          break;
+        case 'dueLedgers':
+          setMap(this.dueLedgersMap as unknown as Record<string, unknown>, id, value);
+          break;
+        case 'chalanDeductions':
+          setMap(this.chalanDeductionsMap as unknown as Record<string, unknown>, id, value);
+          break;
+        case 'chalanSupplierInfo':
+          setMap(this.chalanSupplierInfoMap as unknown as Record<string, unknown>, id, value);
+          break;
+        case 'chalanWorkingRows':
+          setMap(this.chalanWorkingRowsMap as unknown as Record<string, unknown>, id, value);
+          break;
+        case 'chalanNumbers':
+          setMap(this.chalanNumbersMap as unknown as Record<string, unknown>, id, value);
+          break;
+        case 'meta':
+          if (value === undefined) break;
+          if (id === 'nextCustomerCodeSeq' && typeof value === 'number') this.nextCustomerCodeSeq = value;
+          else if (id === 'nextChalanSeq' && typeof value === 'number') this.nextChalanSeq = value;
+          else if (id === 'isKotiyanFinalized' && typeof value === 'boolean') this.isKotiyanFinalized = value;
+          else if (id === 'moderatorChalanPermissions' && value && typeof value === 'object') {
+            this.moderatorChalanPermissions = value as ChalanPermissionConfig;
+          } else if (id === 'businessProfile' && value && typeof value === 'object') {
+            this.saveBusinessProfile(value as Partial<BusinessProfile>);
+          }
+          break;
+        default:
+          break;
+      }
+    }
+
+    // Caches & versions (same as a workspace reload)
+    this.kachiDataVersion++;
+    this.customerDataVersion++;
+    this.dueDataVersion++;
+    this.cashDataVersion++;
+    this.chalanDataVersion++;
+    this.dagSourceVersion++;
+    this.dueSummaryCache.clear();
+    this.overallDueSummaryCache = null;
+    this.summaryCache.clear();
+    this.chalanRecordsCache.clear();
+    if (touched.has('kachis')) this.ensureConsistency(true);
+    // Remote changes are not local edits: do not audit them again
+    this.initAuditedSnapshots();
+    this.refreshKachiRevisionSnapshots();
+    for (const { id } of deletedKachiIds) {
+      this.dirtyKachiIds.delete(id);
+      this.kachiRevisionSnapshots.delete(id);
+    }
+
+    if (authService.isReadOnlyInspection()) return true;
+
+    // Persist locally (IndexedDB + LocalStorage mirror)
+    saveStatusService.notifyLocalSaving();
+    try {
+      if (changedKachiIds.size > 0) {
+        await indexedDbService.saveKachisBatched(this.kachis.filter((k) => changedKachiIds.has(k.id)), 100);
+      }
+      if (removedRowIds.length > 0) await indexedDbService.deleteRowsPermanently(removedRowIds);
+      for (const d of deletedKachiIds) {
+        await indexedDbService.deleteKachiPermanently(d.id, d.rowIds);
+      }
+      if (touched.has('kachis')) this.tryMirrorKachisToLocalStorage();
+      if (touched.has('customers') || touched.has('meta')) await this.saveCustomers();
+      if (touched.has('dueLedgers')) await this.saveDueLedgers();
+      if (touched.has('cashReceipts')) await this.saveCashReceipts();
+      if (touched.has('cashExpenses')) await this.saveCashExpenses();
+      if (touched.has('kotiyanBakiPostings')) await this.saveKotiyanBakiPostings();
+      if (touched.has('auditLogs')) await indexedDbService.saveAuditLogs(this.auditLogs);
+      const chalanTouched = ['chalanDeductions', 'chalanSupplierInfo', 'chalanWorkingRows', 'chalanNumbers', 'meta'].some((s) =>
+        touched.has(s)
+      );
+      if (chalanTouched) {
+        const mirror = (key: string, v: unknown) => this.tryMirrorToLocalStorage(this.scopedKey(key), typeof v === 'string' ? v : JSON.stringify(v));
+        mirror(CHALAN_DEDUCTIONS_KEY, this.chalanDeductionsMap);
+        mirror(CHALAN_SUPPLIER_INFO_KEY, this.chalanSupplierInfoMap);
+        mirror(CHALAN_WORKING_ROWS_KEY, this.chalanWorkingRowsMap);
+        mirror(CHALAN_NUMBERS_KEY, this.chalanNumbersMap);
+        mirror(CHALAN_SEQ_KEY, String(this.nextChalanSeq));
+        mirror(CHALAN_PERMISSIONS_KEY, this.moderatorChalanPermissions);
+        mirror(KOTIYAN_FINALIZED_KEY, String(this.isKotiyanFinalized));
+        await indexedDbService.saveMetaValue('chalan_deductions', this.chalanDeductionsMap);
+        await indexedDbService.saveMetaValue('chalan_supplier_info', this.chalanSupplierInfoMap);
+        await indexedDbService.saveMetaValue('chalan_working_rows', this.chalanWorkingRowsMap);
+        await indexedDbService.saveMetaValue('chalan_numbers', this.chalanNumbersMap);
+        await indexedDbService.saveMetaValue('chalan_seq', this.nextChalanSeq);
+      }
+      saveStatusService.notifyLocalSaved();
+    } catch (err) {
+      saveStatusService.notifyLocalError(err);
+    }
+    return true;
   }
 
   public verifyBackupSnapshot(rawInput: unknown): {

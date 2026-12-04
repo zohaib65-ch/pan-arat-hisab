@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
+import { exportCloudState, getCloudStateRev, restoreCloudState } from './cloudStateStore';
 import { authStore } from './authStore';
 import { ensureSubdir, resolveWritableDataRoot, writeJsonFileAtomic } from './dataDir';
 import { getMongoDb, isMongoConfigured } from './mongodb';
@@ -25,8 +27,15 @@ export interface BackupSnapshotRecord {
   createdAt: string;
   sizeBytes: number;
   moduleKeys: string[];
+  /** true for backups made by the automatic scheduler (pruned by retention) */
+  auto?: boolean;
+  /** cloud-state rev at backup time (lets the scheduler skip arots with no changes) */
+  stateRev?: number;
+  recordCount?: number;
   bundle?: Record<string, unknown>;
 }
+
+const MAX_LOCAL_MANUAL_BACKUPS = 25;
 
 type SyncListener = (event: SyncEventNotification) => void;
 
@@ -229,11 +238,19 @@ export async function applySyncBatch(
 
 export async function createTenantBackup(
   arotId: string,
-  actor: ArotUserPublic,
-  label?: string
+  actor: Pick<ArotUserPublic, 'userId' | 'displayName'>,
+  label?: string,
+  options: { auto?: boolean; autoKeep?: number } = {}
 ): Promise<BackupSnapshotRecord> {
   await authStore.hydrateArotBundleFromMongo(arotId);
-  const bundle = authStore.getArotDataBundle(arotId);
+  // All accounting data (cloud state records), gzip+base64 so large arots stay under MongoDB's 16 MB doc limit
+  const stateRev = await getCloudStateRev(arotId);
+  const cloudState = await exportCloudState(arotId);
+  const bundle: Record<string, unknown> = {
+    ...authStore.getArotDataBundle(arotId),
+    _cloudStateGz: zlib.gzipSync(JSON.stringify(cloudState)).toString('base64'),
+    _cloudStateCount: Object.keys(cloudState).length,
+  };
   const serialized = JSON.stringify(bundle);
   const backupId = `bkp_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
   const createdAt = new Date().toISOString();
@@ -246,6 +263,9 @@ export async function createTenantBackup(
     createdAt,
     sizeBytes: Buffer.byteLength(serialized, 'utf8'),
     moduleKeys: Object.keys(bundle),
+    ...(options.auto ? { auto: true } : {}),
+    stateRev,
+    recordCount: Object.keys(cloudState).length,
     bundle,
   };
 
@@ -253,14 +273,30 @@ export async function createTenantBackup(
     const db = await getMongoDb();
     if (db) {
       await db.collection('backups').insertOne({ ...record });
+      if (options.auto && options.autoKeep) {
+        const stale = await db
+          .collection('backups')
+          .find({ arotId, auto: true }, { projection: { _id: 0, backupId: 1 } })
+          .sort({ createdAt: -1 })
+          .skip(options.autoKeep)
+          .toArray();
+        if (stale.length) {
+          await db.collection('backups').deleteMany({ arotId, auto: true, backupId: { $in: stale.map((b) => b.backupId) } });
+        }
+      }
     }
   }
 
+  // Local copy (the only copy in local-JSON mode; a second copy on the server disk when MongoDB is used).
   const fp = safeArotFile(BACKUP_DIR, arotId, 'backups_');
   if (fp) {
     const list = await listTenantBackupsLocal(fp);
     list.unshift(record);
-    const trimmed = list.slice(0, 25);
+    let autoSeen = 0;
+    let manualSeen = 0;
+    const trimmed = list.filter((b) =>
+      b.auto ? ++autoSeen <= (options.autoKeep || MAX_LOCAL_MANUAL_BACKUPS) : ++manualSeen <= MAX_LOCAL_MANUAL_BACKUPS
+    );
     writeJsonFileAtomic(fp, JSON.stringify(trimmed));
   }
 
@@ -287,7 +323,7 @@ export async function listTenantBackups(arotId: string): Promise<BackupSnapshotR
         .collection<BackupSnapshotRecord>('backups')
         .find({ arotId }, { projection: { _id: 0, bundle: 0 } })
         .sort({ createdAt: -1 })
-        .limit(25)
+        .limit(60)
         .toArray();
       return docs;
     }
@@ -334,7 +370,17 @@ export async function restoreTenantBackup(
     return { ok: false, error: 'নির্বাচিত ব্যাকআপ পাওয়া যায়নি।' };
   }
 
-  const ok = authStore.restoreArotDataBundle(arotId, targetBundle);
+  const { _cloudStateGz, _cloudStateCount, ...plainBundle } = targetBundle as Record<string, unknown>;
+  void _cloudStateCount;
+  if (typeof _cloudStateGz === 'string') {
+    try {
+      const cloudState = JSON.parse(zlib.gunzipSync(Buffer.from(_cloudStateGz, 'base64')).toString('utf8'));
+      await restoreCloudState(arotId, cloudState, 'backup_restore');
+    } catch (err) {
+      return { ok: false, error: `ব্যাকআপ ডেটা পড়া যায়নি: ${err instanceof Error ? err.message : String(err)}` };
+    }
+  }
+  const ok = authStore.restoreArotDataBundle(arotId, plainBundle);
   if (!ok) {
     return { ok: false, error: 'ব্যাকআপ পুনরুদ্ধার ব্যর্থ হয়েছে।' };
   }

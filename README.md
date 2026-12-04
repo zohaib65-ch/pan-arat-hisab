@@ -1,36 +1,60 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Amar Arot — Toka Hisab
 
-## Getting Started
+Bengali accounting system for paan (betel leaf) wholesale **arots**. Staff record daily sales (toka) on
+phones or PCs, and the app builds the daily ledger, supplier chalans, customer dues and cash book. One
+installation serves many arots, with each arot's data kept separate.
 
-First, run the development server:
+## Main features
+
+- Toka / Kachi sales entry with automatic totals
+- Customer directory with Excel/CSV import
+- Kotiyan (daily ledger), Chalan, Dag Somosti, Baki (dues) and Cash modules, with printable views
+- Admin and Staff roles with a per-module permission matrix; platform super admin for managing arots
+- Works offline (IndexedDB) and auto-syncs to the server when online
+- Real-time updates between devices, including the admin's live dashboard
+- Conflict merge and duplicate prevention for accounting records
+- Audit log, deleted-item restore, local backups, automatic server backups
+
+## Technology stack
+
+Next.js 16 (App Router, API routes) · React 19 · TypeScript · Tailwind CSS v4 · Node.js · MongoDB
+(driver v7) · IndexedDB · Server-Sent Events
+
+## Getting started
+
+Requirements: Node.js 20.9+ and npm. MongoDB is optional for local development.
 
 ```bash
+npm ci
+cp .env.example .env   # fill in values; leave MONGODB_URI empty to use local JSON files in ./.data
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000). On a new database, the first-run setup screen
+creates the super admin and the first arot admin.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Other commands:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run build && npm run start   # production build and server
+npm run lint                     # ESLint
+npx tsc --noEmit                 # type-check
+npm run test:integration         # integration test (run a build first; use a dev copy only)
+npm run seed:super-admin         # create the super admin from the command line
+```
 
-## Learn More
+## Project status
 
-To learn more about Next.js, take a look at the following resources:
+The features above are implemented and tested locally (local JSON storage and a local MongoDB replica set).
+**Still pending:** production MongoDB Atlas credentials, a supported hosting plan with access
+(Hostinger Premium does not support Node.js apps; Business, Cloud or VPS is needed), domain/DNS setup,
+and live deployment.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Documentation
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- [Project Overview](docs/PROJECT_OVERVIEW.md): purpose, features, roles, modules, status
+- [Project Structure](docs/PROJECT_STRUCTURE.md): folders, files, and where each concern lives
+- [System Architecture](docs/SYSTEM_ARCHITECTURE.md): frontend/backend, MongoDB, auth, sync, realtime, backups
+- [Development and Deployment](docs/DEVELOPMENT_AND_DEPLOYMENT.md): setup, environment variables, commands, Hostinger, security
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+See also [HOSTINGER_DEPLOY.md](HOSTINGER_DEPLOY.md) for Hostinger-specific notes.

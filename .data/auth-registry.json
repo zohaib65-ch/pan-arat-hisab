@@ -1,0 +1,167 @@
+{
+  "version": 1,
+  "arots": [
+    {
+      "arotId": "arot_1",
+      "code": "AROT-001",
+      "bismillahText": "বিসমিল্লাহির রাহমানির রাহিম",
+      "name": "বিসমিল্লাহ ও খাজা আজমির পান আড়ত",
+      "ownerName": "হাজী মোহাম্মদ হারুন সওদাগর",
+      "phone": "০১৮১৯৬৪২৫২৭, ০১৭৯১৯৮০০০৯",
+      "address": "মুনিরী মার্কেট, শাহ আমানত সেতু সংযোগ, এক কিলোমিটার, রাহাত্তারপুল, চট্টগ্রাম।",
+      "founder": "আলহাজ্ব নুরুল ইসলাম সওদাগর",
+      "marka": "H+N মার্কায় পান বিক্রয় করা হয়",
+      "status": "active",
+      "createdAt": "2026-12-04T15:55:17.577Z",
+      "updatedAt": "2026-12-04T15:55:17.577Z"
+    }
+  ],
+  "users": [
+    {
+      "userId": "usr_sa_1796401827216_c1b728e2",
+      "arotId": null,
+      "username": "hylefudy",
+      "displayName": "Yvette Vaughn",
+      "mobile": "",
+      "role": "platform_super_admin",
+      "status": "active",
+      "permissions": {
+        "dashboard": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": true,
+          "print": true,
+          "restore": true,
+          "manage": true
+        },
+        "toka": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": true,
+          "print": true,
+          "restore": true,
+          "manage": true
+        },
+        "kachi": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": true,
+          "print": true,
+          "restore": true,
+          "manage": true
+        },
+        "customer": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": true,
+          "print": true,
+          "restore": true,
+          "manage": true
+        },
+        "chalan": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": true,
+          "print": true,
+          "restore": true,
+          "manage": true
+        },
+        "kotiyan": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": true,
+          "print": true,
+          "restore": true,
+          "manage": true
+        },
+        "dag_somosti": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": true,
+          "print": true,
+          "restore": true,
+          "manage": true
+        },
+        "baki": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": true,
+          "print": true,
+          "restore": true,
+          "manage": true
+        },
+        "cash": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": true,
+          "print": true,
+          "restore": true,
+          "manage": true
+        },
+        "restore": {
+          "view": true,
+          "create": true,
+          "edit": true,
+          "delete": true,
+          "print": true,
+          "restore": true,
+          "manage": true
+        }
+      },
+      "staffScope": {
+        "canViewAllStaff": true,
+        "allowedStaffNames": []
+      },
+      "assignedKachiIds": [],
+      "passwordHash": "b9127a4e001c24c6cc4c1f199f8aec47:06ed622429bf2c8aded25afb9075c2e13b3e1785c7fc655434f4147ae997c13566a7d793035d240851a0e55bb319e497202fd9afba87311c1873120fd6148228",
+      "createdAt": "2026-12-04T16:30:27.216Z",
+      "updatedAt": "2026-12-04T16:30:27.216Z",
+      "lastLoginAt": "2026-12-04T16:30:27.421Z"
+    }
+  ],
+  "sessions": {
+    "sess_1796401827422_664e6b48": {
+      "sessionId": "sess_1796401827422_664e6b48",
+      "userId": "usr_sa_1796401827216_c1b728e2",
+      "role": "platform_super_admin",
+      "arotId": null,
+      "inspectedArotId": null,
+      "inspectionReadOnly": true,
+      "createdAt": 1796401827422,
+      "expiresAt": 1796445027422
+    }
+  },
+  "auditLogs": [
+    {
+      "id": "sec_audit_1796401827260_40891a54",
+      "timestamp": "2026-12-04T16:30:27.260Z",
+      "actorUserId": "usr_sa_1796401827216_c1b728e2",
+      "actorUsername": "hylefudy",
+      "actorName": "Yvette Vaughn",
+      "actorRole": "platform_super_admin",
+      "targetArotId": null,
+      "action": "BOOTSTRAP_SETUP",
+      "summary": "প্রাথমিক সুপার অ্যাডমিন অ্যাকাউন্ট সেটআপ সম্পন্ন হয়েছে।"
+    },
+    {
+      "id": "sec_audit_1796401827422_185d62e6",
+      "timestamp": "2026-12-04T16:30:27.422Z",
+      "actorUserId": "usr_sa_1796401827216_c1b728e2",
+      "actorUsername": "hylefudy",
+      "actorName": "Yvette Vaughn",
+      "actorRole": "platform_super_admin",
+      "targetArotId": null,
+      "action": "LOGIN_SUCCESS",
+      "summary": "Yvette Vaughn (hylefudy) সফলভাবে লগইন করেছেন।"
+    }
+  ]
+}

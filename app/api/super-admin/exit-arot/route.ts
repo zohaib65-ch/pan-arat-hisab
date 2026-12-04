@@ -1,0 +1,14 @@
+import { NextResponse } from 'next/server';
+import { authStore } from '@/src/server/authStore';
+import { authenticateRequest, requirePlatformSuperAdmin } from '@/src/server/apiAuth';
+
+export async function POST(req: Request) {
+  const authed = authenticateRequest(req);
+  if (!authed.ok) return authed.response;
+  const adminErr = requirePlatformSuperAdmin(authed.auth);
+  if (adminErr) return adminErr;
+
+  return NextResponse.json(
+    authStore.exitArotInspection(authed.auth.session.sessionId, authed.auth.user)
+  );
+}

@@ -1,0 +1,6 @@
+{
+  "name": "বিসমিল্লাহ ও খাজা আজমির পান আড়ত - Toka Hisab",
+  "description": "বিসমিল্লাহ ও খাজা আজমির পান আড়ত - প্রোঃ হাজী মোহাম্মদ হারুন সওদাগর, প্রতিষ্ঠাতা: আলহাজ্ব নুরুল ইসলাম সওদাগর। দৈনিক টোকা ও খতিয়ান হিসাব।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

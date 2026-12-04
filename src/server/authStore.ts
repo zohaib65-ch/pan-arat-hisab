@@ -7,6 +7,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { getMongoDb, isMongoConfigured } from './mongodb';
 import {
   type ArotAccount,
   type ArotUserPublic,
@@ -146,6 +147,10 @@ export class AuthStore {
   private registry: AuthRegistryData;
   private storageFilePath: string;
   private arotDataDir: string;
+  private mongoHydrated = false;
+  private mongoHydrationPromise: Promise<void> | null = null;
+  private hydratedArots = new Set<string>();
+  private lastMongoSyncPromise: Promise<void> = Promise.resolve();
 
   constructor(customDataDir?: string) {
     const baseDir = customDataDir ? path.resolve(customDataDir) : DATA_ROOT_DIR;
@@ -240,6 +245,142 @@ export class AuthStore {
     const tmpPath = `${this.storageFilePath}.tmp`;
     fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
     fs.renameSync(tmpPath, this.storageFilePath);
+    if (isMongoConfigured()) {
+      const snapshot = structuredClone(data);
+      this.enqueueMongoTask(() => this.syncRegistryToMongo(snapshot));
+    }
+  }
+
+  private enqueueMongoTask(task: () => Promise<void>): void {
+    this.lastMongoSyncPromise = this.lastMongoSyncPromise
+      .then(task)
+      .catch((err) => {
+        console.warn('[AuthStore/MongoDB] background sync warning:', err);
+      });
+  }
+
+  public async flushPendingMongoSync(): Promise<void> {
+    await this.lastMongoSyncPromise;
+  }
+
+  private async syncRegistryToMongo(data: AuthRegistryData): Promise<void> {
+    const db = await getMongoDb();
+    if (!db) return;
+
+    const arotsCol = db.collection('arots');
+    for (const arot of data.arots) {
+      await arotsCol.updateOne({ arotId: arot.arotId }, { $set: arot }, { upsert: true });
+    }
+
+    const usersCol = db.collection('users');
+    for (const u of data.users) {
+      await usersCol.updateOne({ userId: u.userId }, { $set: u }, { upsert: true });
+    }
+
+    const sessionsCol = db.collection('sessions');
+    const activeIds = Object.keys(data.sessions);
+    for (const sess of Object.values(data.sessions)) {
+      await sessionsCol.updateOne({ sessionId: sess.sessionId }, { $set: sess }, { upsert: true });
+    }
+    if (activeIds.length > 0) {
+      await sessionsCol.deleteMany({ sessionId: { $nin: activeIds } });
+    } else {
+      await sessionsCol.deleteMany({});
+    }
+
+    if (data.auditLogs.length > 0) {
+      const logsCol = db.collection('audit_logs');
+      const ops = data.auditLogs.slice(-50).map((log) => ({
+        updateOne: {
+          filter: { id: log.id },
+          update: { $setOnInsert: log },
+          upsert: true,
+        },
+      }));
+      await logsCol.bulkWrite(ops, { ordered: false });
+    }
+  }
+
+  public async ensureMongoHydrated(): Promise<void> {
+    if (!isMongoConfigured() || this.mongoHydrated) return;
+    if (this.mongoHydrationPromise) return this.mongoHydrationPromise;
+
+    this.mongoHydrationPromise = (async () => {
+      try {
+        const db = await getMongoDb();
+        if (!db) return;
+
+        const [arots, users, sessionsList, auditLogs] = await Promise.all([
+          db.collection<ArotAccount>('arots').find({}, { projection: { _id: 0 } }).toArray(),
+          db.collection<StoredUserRecord>('users').find({}, { projection: { _id: 0 } }).toArray(),
+          db.collection<ServerSessionRecord>('sessions').find({}, { projection: { _id: 0 } }).toArray(),
+          db
+            .collection<SecurityAuditLogEntry>('audit_logs')
+            .find({}, { projection: { _id: 0 } })
+            .sort({ timestamp: -1 })
+            .limit(2000)
+            .toArray(),
+        ]);
+
+        if (arots.length === 0 && users.length === 0) {
+          // Seed MongoDB from local initial registry
+          await this.syncRegistryToMongo(this.registry);
+        } else {
+          const now = Date.now();
+          const sessionsMap: Record<string, ServerSessionRecord> = {};
+          for (const s of sessionsList) {
+            if (s && s.expiresAt > now) {
+              sessionsMap[s.sessionId] = s;
+            }
+          }
+          this.registry = {
+            version: this.registry.version || 1,
+            arots: arots.length > 0 ? arots : this.registry.arots,
+            users,
+            sessions: sessionsMap,
+            auditLogs: auditLogs.reverse(),
+          };
+          const tmpPath = `${this.storageFilePath}.tmp`;
+          fs.writeFileSync(tmpPath, JSON.stringify(this.registry, null, 2), 'utf8');
+          fs.renameSync(tmpPath, this.storageFilePath);
+        }
+        this.mongoHydrated = true;
+      } catch (err) {
+        console.warn('[AuthStore/MongoDB] hydration warning:', err);
+      } finally {
+        this.mongoHydrationPromise = null;
+      }
+    })();
+
+    return this.mongoHydrationPromise;
+  }
+
+  public async hydrateArotBundleFromMongo(arotId: string): Promise<void> {
+    if (!isMongoConfigured() || this.hydratedArots.has(arotId)) return;
+    const filePath = this.resolveArotDataFilePath(arotId);
+    if (!filePath) return;
+    try {
+      const db = await getMongoDb();
+      if (!db) return;
+      const doc = await db
+        .collection<{ arotId: string; bundle: Record<string, unknown> }>('arot_module_data')
+        .findOne({ arotId }, { projection: { _id: 0 } });
+      if (doc && doc.bundle && typeof doc.bundle === 'object') {
+        const tmp = `${filePath}.tmp`;
+        fs.writeFileSync(tmp, JSON.stringify(doc.bundle), 'utf8');
+        fs.renameSync(tmp, filePath);
+      } else if (fs.existsSync(filePath)) {
+        const localBundle = this.getArotDataBundle(arotId);
+        await db.collection('arot_module_data').updateOne(
+          { arotId },
+          { $set: { arotId, bundle: localBundle, updatedAt: nowIso() } },
+          { upsert: true }
+        );
+      }
+      this.hydratedArots.add(arotId);
+    } catch (err) {
+      console.warn('[AuthStore/MongoDB] bundle hydration warning:', err);
+    }
   }
 
   private getEnvSuperAdminConfig(): { username: string; password: string } | null {
@@ -1177,6 +1318,40 @@ export class AuthStore {
     const tmp = `${filePath}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(bundle), 'utf8');
     fs.renameSync(tmp, filePath);
+    if (isMongoConfigured()) {
+      const bundleClone = structuredClone(bundle);
+      this.enqueueMongoTask(async () => {
+        const db = await getMongoDb();
+        if (!db) return;
+        await db.collection('arot_module_data').updateOne(
+          { arotId },
+          { $set: { arotId, bundle: bundleClone, updatedAt: bundleClone.updatedAt } },
+          { upsert: true }
+        );
+      });
+    }
+    return true;
+  }
+
+  public restoreArotDataBundle(arotId: string, bundle: Record<string, unknown>): boolean {
+    const filePath = this.resolveArotDataFilePath(arotId);
+    if (!filePath || !bundle || typeof bundle !== 'object') return false;
+    const sanitized = { ...bundle, updatedAt: nowIso() };
+    const tmp = `${filePath}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(sanitized), 'utf8');
+    fs.renameSync(tmp, filePath);
+    if (isMongoConfigured()) {
+      const bundleClone = structuredClone(sanitized);
+      this.enqueueMongoTask(async () => {
+        const db = await getMongoDb();
+        if (!db) return;
+        await db.collection('arot_module_data').updateOne(
+          { arotId },
+          { $set: { arotId, bundle: bundleClone, updatedAt: bundleClone.updatedAt } },
+          { upsert: true }
+        );
+      });
+    }
     return true;
   }
 

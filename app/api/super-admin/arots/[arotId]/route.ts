@@ -6,7 +6,7 @@ export async function PATCH(
   req: Request,
   context: { params: Promise<{ arotId: string }> }
 ) {
-  const authed = authenticateRequest(req);
+  const authed = await authenticateRequest(req);
   if (!authed.ok) return authed.response;
   const adminErr = requirePlatformSuperAdmin(authed.auth);
   if (adminErr) return adminErr;

@@ -6,7 +6,7 @@ export async function PATCH(
   req: Request,
   context: { params: Promise<{ arotId: string; userId: string }> }
 ) {
-  const authed = authenticateRequest(req);
+  const authed = await authenticateRequest(req);
   if (!authed.ok) return authed.response;
   const { auth } = authed;
   const { arotId: rawArotId, userId: rawUserId } = await context.params;

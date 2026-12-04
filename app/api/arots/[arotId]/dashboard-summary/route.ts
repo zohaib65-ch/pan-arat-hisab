@@ -10,7 +10,7 @@ export async function GET(
   req: NextRequest,
   context: { params: Promise<{ arotId: string }> }
 ) {
-  const authed = authenticateRequest(req);
+  const authed = await authenticateRequest(req);
   if (!authed.ok) return authed.response;
   const { auth } = authed;
   const { arotId: rawArotId } = await context.params;
@@ -48,6 +48,7 @@ export async function GET(
     }
   }
 
+  await authStore.hydrateArotBundleFromMongo(arotId);
   const summary = authStore.getDashboardSummaryForUser(arotId, auth.user);
   return NextResponse.json({ ok: true, arotId, summary });
 }

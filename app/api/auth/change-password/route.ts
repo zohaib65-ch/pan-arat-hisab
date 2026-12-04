@@ -3,7 +3,7 @@ import { authStore } from '@/src/server/authStore';
 import { authenticateRequest, readJsonBody } from '@/src/server/apiAuth';
 
 export async function POST(req: Request) {
-  const authed = authenticateRequest(req);
+  const authed = await authenticateRequest(req);
   if (!authed.ok) return authed.response;
   const body = await readJsonBody(req);
   const resChange = authStore.changeOwnPassword(

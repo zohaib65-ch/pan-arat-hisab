@@ -6,7 +6,7 @@ export async function GET(
   req: Request,
   context: { params: Promise<{ arotId: string }> }
 ) {
-  const authed = authenticateRequest(req);
+  const authed = await authenticateRequest(req);
   if (!authed.ok) return authed.response;
   const { auth } = authed;
   const { arotId: rawArotId } = await context.params;
@@ -41,7 +41,7 @@ export async function POST(
   req: Request,
   context: { params: Promise<{ arotId: string }> }
 ) {
-  const authed = authenticateRequest(req);
+  const authed = await authenticateRequest(req);
   if (!authed.ok) return authed.response;
   const { auth } = authed;
   const { arotId: rawArotId } = await context.params;

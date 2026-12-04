@@ -3,7 +3,7 @@ import { authStore } from '@/src/server/authStore';
 import { authenticateRequest, readJsonBody, requirePlatformSuperAdmin } from '@/src/server/apiAuth';
 
 export async function GET(req: Request) {
-  const authed = authenticateRequest(req);
+  const authed = await authenticateRequest(req);
   if (!authed.ok) return authed.response;
   const adminErr = requirePlatformSuperAdmin(authed.auth);
   if (adminErr) return adminErr;
@@ -12,7 +12,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const authed = authenticateRequest(req);
+  const authed = await authenticateRequest(req);
   if (!authed.ok) return authed.response;
   const adminErr = requirePlatformSuperAdmin(authed.auth);
   if (adminErr) return adminErr;

@@ -42,9 +42,10 @@ export function extractBearerToken(req: Request): string | null {
   return token || null;
 }
 
-export function authenticateRequest(
+export async function authenticateRequest(
   req: Request
-): { ok: true; auth: AuthContext } | { ok: false; response: NextResponse } {
+): Promise<{ ok: true; auth: AuthContext } | { ok: false; response: NextResponse }> {
+  await authStore.ensureMongoHydrated();
   const token = extractBearerToken(req);
   if (!token) {
     return {

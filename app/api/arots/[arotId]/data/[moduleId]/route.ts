@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { authStore } from '@/src/server/authStore';
+import { getLatestArotSeq, publishArotSyncEvent } from '@/src/server/syncStore';
 import {
   ALLOWED_MODULES,
   authenticateRequest,
@@ -13,7 +14,7 @@ export async function GET(
   req: NextRequest,
   context: { params: Promise<{ arotId: string; moduleId: string }> }
 ) {
-  const authed = authenticateRequest(req);
+  const authed = await authenticateRequest(req);
   if (!authed.ok) return authed.response;
   const { auth } = authed;
   const { arotId: rawArotId, moduleId: rawModuleId } = await context.params;
@@ -56,6 +57,7 @@ export async function GET(
     }
   }
 
+  await authStore.hydrateArotBundleFromMongo(arotId);
   const result = authStore.authorizeAndProcessModuleRead(arotId, mod, auth.user, requestedKachiId);
   if (!result.ok) {
     authStore.recordUnauthorizedAttempt(
@@ -76,7 +78,7 @@ export async function POST(
   req: Request,
   context: { params: Promise<{ arotId: string; moduleId: string }> }
 ) {
-  const authed = authenticateRequest(req);
+  const authed = await authenticateRequest(req);
   if (!authed.ok) return authed.response;
   const { auth } = authed;
   const { arotId: rawArotId, moduleId: rawModuleId } = await context.params;
@@ -127,6 +129,7 @@ export async function POST(
   const permErr = requireModulePermission(auth, mod, action, arotId);
   if (permErr) return permErr;
 
+  await authStore.hydrateArotBundleFromMongo(arotId);
   const result = authStore.authorizeAndSaveModuleWrite(arotId, mod, auth.user, readOnly, body);
   if (!result.ok) {
     if (result.status === 403) {
@@ -141,6 +144,15 @@ export async function POST(
       { status: result.status || 400 }
     );
   }
+
+  publishArotSyncEvent({
+    arotId,
+    seq: getLatestArotSeq(arotId) + 1,
+    updatedAt: new Date().toISOString(),
+    actorUserId: auth.user.userId,
+    entityTypes: [mod],
+    syncedCount: 1,
+  });
 
   return NextResponse.json({ ok: true, arotId, moduleId: mod });
 }

@@ -3,6 +3,7 @@ import { authStore } from '@/src/server/authStore';
 import { readJsonBody } from '@/src/server/apiAuth';
 
 export async function POST(req: Request) {
+  await authStore.ensureMongoHydrated();
   const body = await readJsonBody(req);
   const result = authStore.bootstrapFirstRun({
     superAdminName: String(body.superAdminName || ''),
@@ -18,5 +19,6 @@ export async function POST(req: Request) {
       status: result.error?.includes('ইতিমধ্যেই') ? 403 : 400,
     });
   }
+  await authStore.flushPendingMongoSync();
   return NextResponse.json(result);
 }

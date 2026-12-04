@@ -5,6 +5,7 @@
  */
 
 import type { SyncQueueItem, SyncState } from '../../types/index';
+import { authService } from '../auth/authService';
 import { indexedDbService } from '../storage/indexedDbService';
 
 const LEGACY_SYNC_QUEUE_STORAGE_KEY = 'dainik_toka_sync_queue_v1';
@@ -24,11 +25,100 @@ class SyncService {
   private lastSyncedAt: string | null = null;
   private lastError: string | null = null;
   private listeners: Array<(state: SyncState) => void> = [];
+  private autoSyncTimer: ReturnType<typeof setTimeout> | null = null;
+  private eventSource: EventSource | null = null;
+  private streamArotId: string | null = null;
+  private streamReconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     this.loadQueue();
     this.rebuildIndexesAndCounts();
     this.initNetworkListeners();
+    this.initAuthSubscription();
+  }
+
+  private initAuthSubscription(): void {
+    if (typeof window === 'undefined') return;
+    authService.subscribe((session) => {
+      if (session && session.token) {
+        const arotId = authService.getActiveArotId();
+        if (this.isOnline) {
+          this.connectRealtimeStream(arotId, session.token);
+          if (this.getPendingCount() > 0) {
+            this.processQueue().catch(() => {});
+          }
+        }
+      } else {
+        this.disconnectRealtimeStream();
+      }
+      this.notifyListeners();
+    });
+  }
+
+  private connectRealtimeStream(arotId: string, token: string): void {
+    if (typeof window === 'undefined' || typeof EventSource === 'undefined') return;
+    if (!arotId || !token || !this.isOnline) return;
+    if (this.eventSource && this.streamArotId === arotId) return;
+
+    this.disconnectRealtimeStream();
+    this.streamArotId = arotId;
+    try {
+      const url = `/api/arots/${encodeURIComponent(arotId)}/sync/stream?token=${encodeURIComponent(token)}`;
+      const es = new EventSource(url);
+      this.eventSource = es;
+
+      es.addEventListener('sync_update', (evt) => {
+        try {
+          const parsed = JSON.parse((evt as MessageEvent).data);
+          this.lastSyncedAt = parsed.updatedAt || new Date().toISOString();
+          this.notifyListeners();
+          window.dispatchEvent(new CustomEvent('toka:remote-sync', { detail: parsed }));
+        } catch {
+          // ignore malformed event payload
+        }
+      });
+
+      es.onerror = () => {
+        if (this.eventSource === es) {
+          es.close();
+          this.eventSource = null;
+          this.streamArotId = null;
+          if (this.isOnline && authService.isAuthenticated()) {
+            if (this.streamReconnectTimer) clearTimeout(this.streamReconnectTimer);
+            this.streamReconnectTimer = setTimeout(() => {
+              const s = authService.getSession();
+              if (s?.token && this.isOnline) {
+                this.connectRealtimeStream(authService.getActiveArotId(), s.token);
+              }
+            }, 5000);
+          }
+        }
+      };
+    } catch {
+      // ignore EventSource errors in restricted environments
+    }
+  }
+
+  public disconnectRealtimeStream(): void {
+    if (this.streamReconnectTimer) {
+      clearTimeout(this.streamReconnectTimer);
+      this.streamReconnectTimer = null;
+    }
+    if (this.eventSource) {
+      this.eventSource.close();
+      this.eventSource = null;
+    }
+    this.streamArotId = null;
+  }
+
+  private scheduleAutoSync(): void {
+    if (typeof window === 'undefined') return;
+    if (!this.isOnline || !this.isCloudConfigured()) return;
+    if (this.autoSyncTimer) clearTimeout(this.autoSyncTimer);
+    this.autoSyncTimer = setTimeout(() => {
+      this.autoSyncTimer = null;
+      this.processQueue().catch(() => {});
+    }, 1500);
   }
 
   private getQueueStorageKey(): string {
@@ -86,12 +176,17 @@ class SyncService {
     window.addEventListener('online', () => {
       this.isOnline = true;
       this.notifyListeners();
+      const s = authService.getSession();
+      if (s?.token) {
+        this.connectRealtimeStream(authService.getActiveArotId(), s.token);
+      }
       // Try processing pending queue when back online
       this.processQueue().catch(() => {});
     });
 
     window.addEventListener('offline', () => {
       this.isOnline = false;
+      this.disconnectRealtimeStream();
       this.notifyListeners();
     });
   }
@@ -264,16 +359,15 @@ class SyncService {
     }
     this.saveQueue(newItem);
     this.notifyListeners();
+    this.scheduleAutoSync();
     return newItem;
   }
 
   /**
-   * Returns whether a real remote cloud backend/database is configured.
-   * Under current architecture, no remote cloud database is connected.
-   * Strictly returns false to guarantee transparent status reporting.
+   * Returns whether cloud backend sync is active for the current authenticated session.
    */
   public isCloudConfigured(): boolean {
-    return false;
+    return authService.isAuthenticated();
   }
 
   public getIsOnline(): boolean {
@@ -281,9 +375,7 @@ class SyncService {
   }
 
   /**
-   * Process the sync queue
-   * Clearly marked local-only: No remote cloud backend is configured.
-   * Never reports false cloud sync success.
+   * Process the offline/online sync queue against /api/arots/:arotId/sync
    */
   public async processQueue(): Promise<{
     success: boolean;
@@ -291,13 +383,119 @@ class SyncService {
     pendingCount: number;
     message: string;
   }> {
-    const pendingCount = this.getPendingCount();
-    return {
-      success: false,
-      syncedCount: 0,
-      pendingCount,
-      message: 'লোকাল অফলাইন মোড: কোনো রিমোট ক্লাউড ব্যাকএন্ড সার্ভার সংযুক্ত নেই। সমস্ত হিসাব লোকাল IndexedDB-তে সংরক্ষিত রয়েছে।',
-    };
+    if (!this.isOnline) {
+      return {
+        success: false,
+        syncedCount: 0,
+        pendingCount: this.getPendingCount(),
+        message: 'অফলাইন মোড: ইন্টারনেট সংযোগ ফিরলে অপেক্ষমাণ পরিবর্তনগুলো স্বয়ংক্রিয়ভাবে সিঙ্ক হবে।',
+      };
+    }
+
+    if (!this.isCloudConfigured()) {
+      return {
+        success: false,
+        syncedCount: 0,
+        pendingCount: this.getPendingCount(),
+        message: 'সেশন সক্রিয় নয়: ক্লাউড সিঙ্কের জন্য অনুগ্রহ করে লগইন করুন।',
+      };
+    }
+
+    if (this.isSyncing) {
+      return {
+        success: true,
+        syncedCount: 0,
+        pendingCount: this.getPendingCount(),
+        message: 'ক্লাউড সিঙ্ক ইতিমধ্যেই চলমান রয়েছে।',
+      };
+    }
+
+    const batch = this.queue.filter((i) => i.status === 'pending' || i.status === 'failed');
+    if (batch.length === 0) {
+      this.lastError = null;
+      this.notifyListeners();
+      return {
+        success: true,
+        syncedCount: 0,
+        pendingCount: 0,
+        message: 'সব ডেটা ক্লাউড ডাটাবেজে আপ-টু-ডেট রয়েছে।',
+      };
+    }
+
+    const arotId = authService.getActiveArotId();
+    this.isSyncing = true;
+    this.lastError = null;
+    for (const item of batch) {
+      item.status = 'syncing';
+    }
+    this.rebuildIndexesAndCounts();
+    this.notifyListeners();
+
+    try {
+      const res = await authService.fetchWithAuth(
+        `/api/arots/${encodeURIComponent(arotId)}/sync`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: batch.slice(0, 200) }),
+        }
+      );
+
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        syncedQueueIds?: string[];
+        serverTime?: string;
+      };
+
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || `সিঙ্ক ব্যর্থ (HTTP ${res.status})`);
+      }
+
+      const syncedSet = new Set(json.syncedQueueIds || []);
+      let syncedCount = 0;
+      for (const item of batch) {
+        if (syncedSet.has(item.queueId)) {
+          item.status = 'synced';
+          syncedCount++;
+        } else {
+          item.status = 'pending';
+        }
+      }
+
+      this.lastSyncedAt = json.serverTime || new Date().toISOString();
+      this.lastError = null;
+      this.queue = this.queue.filter((i) => i.status !== 'synced');
+      this.rebuildIndexesAndCounts();
+      this.saveQueue();
+      this.isSyncing = false;
+      this.notifyListeners();
+
+      return {
+        success: true,
+        syncedCount,
+        pendingCount: this.getPendingCount(),
+        message: `${syncedCount} টি পরিবর্তন ক্লাউড ডাটাবেজে সফলভাবে সিঙ্ক হয়েছে।`,
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'ক্লাউড সিঙ্ক ব্যর্থ হয়েছে।';
+      for (const item of batch) {
+        item.status = 'failed';
+        item.retryCount = (item.retryCount || 0) + 1;
+      }
+      this.lastError = msg;
+      this.rebuildIndexesAndCounts();
+      this.saveQueue();
+      this.isSyncing = false;
+      this.notifyListeners();
+
+      return {
+        success: false,
+        syncedCount: 0,
+        pendingCount: this.getPendingCount(),
+        message: msg,
+      };
+    }
   }
 
   public getPendingCount(): number {

@@ -50,7 +50,7 @@ export default function TokaHisabApp() {
       <AuthScreen />
 
       <div id="app-shell-root" style={{ display: 'none' }}>
-        <div className="container">
+        <div className="app-container my-0 mx-auto max-w-7xl w-full min-w-0 print:p-0! print:m-0! print:max-w-full! print:w-full!">
           <AppHeader />
           <SuperAdminView />
           <DashboardView />
@@ -64,7 +64,7 @@ export default function TokaHisabApp() {
           <RestoreView />
           <UsersView />
           <div
-            className="customer-cash-memo-print-container print-only"
+            className="customer-cash-memo-print-container print-only hidden! print:block! print:[body.is-printing-kotiyan_&]:hidden! print:[body.is-printing-kotiyan-summary_&]:hidden! print:[body.is-printing-chalan_&&]:hidden! print:[body.is-printing-pos-memo_&]:p-0! print:[body.is-printing-pos-memo_&]:my-0! print:[body.is-printing-pos-memo_&]:mx-auto! print:[body.is-printing-pos-memo_&&&]:block! print:[body.is-printing-pos-memo_&]:w-full!"
             id="customer-cash-memo-print-container"
           />
         </div>

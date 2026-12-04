@@ -594,16 +594,16 @@ export function buildWholesalerStatementHtml(data: ReturnType<typeof generateSta
   </style>
 </head>
 <body>
-  <div class="toolbar no-print">
+  <div class="toolbar no-print print:hidden!">
     <div style="display: flex; align-items: center; gap: 8px;">
-      <button type="button" class="btn btn-print" onclick="window.print()">
+      <button type="button" class="btn btn-print py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-9 [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10" onclick="window.print()">
         🖨️ প্রিন্ট করুন
       </button>
       <span style="font-size: 12.5px; color: #475569; font-weight: 600;">
         কাগজের সাইজ: A4 Portrait | প্রিন্ট বা সেভ PDF করতে প্রিন্ট বাটনে চাপ দিন
       </span>
     </div>
-    <button type="button" class="btn btn-close" onclick="window.close()">
+    <button type="button" class="btn btn-close py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-9 [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10" onclick="window.close()">
       উইন্ডো বন্ধ করুন
     </button>
   </div>
@@ -622,24 +622,24 @@ export function buildWholesalerStatementHtml(data: ReturnType<typeof generateSta
   <!-- Wholesaler & Date Meta Block -->
   <div class="wholesaler-info-box">
     <div class="info-line">
-      <span class="info-lbl">পাইকারের নাম:</span>
-      <span class="info-val">${escapeHtml(cust.name)}</span>
+      <span class="info-lbl print:[.kotiyan-print-info-cell-date_&]:text-[14.5px]! print:[.kotiyan-print-info-cell-date_&]:font-bold! print:[.kotiyan-print-info-cell-date_&]:text-[#166534]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_.kotiyan-print-info-cell-date_&]:text-[15.5px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_.kotiyan-print-info-cell-date_&]:text-[15.5px]! print:text-[#166534]! print:font-extrabold! print:whitespace-nowrap!">পাইকারের নাম:</span>
+      <span class="info-val print:text-[#0f172a]! print:font-extrabold! print:whitespace-nowrap!">${escapeHtml(cust.name)}</span>
     </div>
     <div class="info-line">
-      <span class="info-lbl">পার্টি কোড:</span>
-      <span class="info-val">${toBengaliNumber(formatCustomerCode(cust.customerCode))}</span>
+      <span class="info-lbl print:[.kotiyan-print-info-cell-date_&]:text-[14.5px]! print:[.kotiyan-print-info-cell-date_&]:font-bold! print:[.kotiyan-print-info-cell-date_&]:text-[#166534]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_.kotiyan-print-info-cell-date_&]:text-[15.5px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_.kotiyan-print-info-cell-date_&]:text-[15.5px]! print:text-[#166534]! print:font-extrabold! print:whitespace-nowrap!">পার্টি কোড:</span>
+      <span class="info-val print:text-[#0f172a]! print:font-extrabold! print:whitespace-nowrap!">${toBengaliNumber(formatCustomerCode(cust.customerCode))}</span>
     </div>
     <div class="info-line">
-      <span class="info-lbl">ঠিকানা:</span>
-      <span class="info-val">${cust.address ? escapeHtml(cust.address) : 'উল্লেখ নেই'}</span>
+      <span class="info-lbl print:[.kotiyan-print-info-cell-date_&]:text-[14.5px]! print:[.kotiyan-print-info-cell-date_&]:font-bold! print:[.kotiyan-print-info-cell-date_&]:text-[#166534]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_.kotiyan-print-info-cell-date_&]:text-[15.5px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_.kotiyan-print-info-cell-date_&]:text-[15.5px]! print:text-[#166534]! print:font-extrabold! print:whitespace-nowrap!">ঠিকানা:</span>
+      <span class="info-val print:text-[#0f172a]! print:font-extrabold! print:whitespace-nowrap!">${cust.address ? escapeHtml(cust.address) : 'উল্লেখ নেই'}</span>
     </div>
     <div class="info-line">
-      <span class="info-lbl">মোবাইল নম্বর:</span>
-      <span class="info-val">${cust.mobile ? toBengaliNumber(escapeHtml(cust.mobile)) : 'উল্লেখ নেই'}</span>
+      <span class="info-lbl print:[.kotiyan-print-info-cell-date_&]:text-[14.5px]! print:[.kotiyan-print-info-cell-date_&]:font-bold! print:[.kotiyan-print-info-cell-date_&]:text-[#166534]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_.kotiyan-print-info-cell-date_&]:text-[15.5px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_.kotiyan-print-info-cell-date_&]:text-[15.5px]! print:text-[#166534]! print:font-extrabold! print:whitespace-nowrap!">মোবাইল নম্বর:</span>
+      <span class="info-val print:text-[#0f172a]! print:font-extrabold! print:whitespace-nowrap!">${cust.mobile ? toBengaliNumber(escapeHtml(cust.mobile)) : 'উল্লেখ নেই'}</span>
     </div>
     <div class="info-line" style="grid-column: span 2; border-top: 1px dashed #bbf7d0; padding-top: 4px; margin-top: 2px;">
-      <span class="info-lbl">স্টেটমেন্টের পরিধি:</span>
-      <span class="info-val" style="color: #14532d;">${escapeHtml(data.statementPeriodText)}</span>
+      <span class="info-lbl print:[.kotiyan-print-info-cell-date_&]:text-[14.5px]! print:[.kotiyan-print-info-cell-date_&]:font-bold! print:[.kotiyan-print-info-cell-date_&]:text-[#166534]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_.kotiyan-print-info-cell-date_&]:text-[15.5px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_.kotiyan-print-info-cell-date_&]:text-[15.5px]! print:text-[#166534]! print:font-extrabold! print:whitespace-nowrap!">স্টেটমেন্টের পরিধি:</span>
+      <span class="info-val print:text-[#0f172a]! print:font-extrabold! print:whitespace-nowrap!" style="color: #14532d;">${escapeHtml(data.statementPeriodText)}</span>
       <span style="margin-left: auto; font-size: 11.5px; color: #64748b;">প্রিন্টের সময়: ${printDateStr}, ${printTimeStr}</span>
     </div>
   </div>

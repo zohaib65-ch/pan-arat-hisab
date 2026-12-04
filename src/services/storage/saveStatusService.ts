@@ -249,18 +249,18 @@ class SaveStatusService {
       if (localBadge && localIcon && localText) {
         if (this.localStatus === 'saving') {
           if (!localBadge.classList.contains('status-saving')) {
-            localBadge.className = 'status-pill status-pill-local status-saving';
+            localBadge.className = 'status-pill status-pill-local status-saving gap-1.25 inline-flex items-center whitespace-nowrap [&.status-pill-local]:min-w-30 [&&.status-pill-cloud]:min-w-33.75 [&.status-saving]:text-[#b45309] [&&.status-saved]:text-[#15803d] [&&&.status-error]:text-[#b91c1c] [&&&&.status-cloud-notconnected]:text-[#64748b] [&&&&.status-cloud-offline]:text-[#c2410c] [&&&&.status-cloud-syncing]:text-[#2563eb] [&&&&&.status-cloud-synced]:text-[#15803d] [&&&&&&.status-cloud-error]:text-[#b91c1c]';
           }
           if (localIcon.getAttribute('data-icon') !== 'spin') {
             localIcon.setAttribute('data-icon', 'spin');
-            localIcon.innerHTML = `<svg class="spin-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`;
+            localIcon.innerHTML = `<svg class="spin-icon animate-[statusSpin_0.9s_linear_infinite]" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`;
           }
           if (localText.textContent !== 'সংরক্ষণ হচ্ছে...') {
             localText.textContent = 'সংরক্ষণ হচ্ছে...';
           }
         } else if (this.localStatus === 'error') {
           if (!localBadge.classList.contains('status-error')) {
-            localBadge.className = 'status-pill status-pill-local status-error';
+            localBadge.className = 'status-pill status-pill-local status-error gap-1.25 inline-flex items-center whitespace-nowrap [&.status-pill-local]:min-w-30 [&&.status-pill-cloud]:min-w-33.75 [&.status-saving]:text-[#b45309] [&&.status-saved]:text-[#15803d] [&&&.status-error]:text-[#b91c1c] [&&&&.status-cloud-notconnected]:text-[#64748b] [&&&&.status-cloud-offline]:text-[#c2410c] [&&&&.status-cloud-syncing]:text-[#2563eb] [&&&&&.status-cloud-synced]:text-[#15803d] [&&&&&&.status-cloud-error]:text-[#b91c1c]';
           }
           if (localIcon.getAttribute('data-icon') !== 'error') {
             localIcon.setAttribute('data-icon', 'error');
@@ -271,7 +271,7 @@ class SaveStatusService {
           }
         } else {
           if (!localBadge.classList.contains('status-saved')) {
-            localBadge.className = 'status-pill status-pill-local status-saved';
+            localBadge.className = 'status-pill status-pill-local status-saved gap-1.25 inline-flex items-center whitespace-nowrap [&.status-pill-local]:min-w-30 [&&.status-pill-cloud]:min-w-33.75 [&.status-saving]:text-[#b45309] [&&.status-saved]:text-[#15803d] [&&&.status-error]:text-[#b91c1c] [&&&&.status-cloud-notconnected]:text-[#64748b] [&&&&.status-cloud-offline]:text-[#c2410c] [&&&&.status-cloud-syncing]:text-[#2563eb] [&&&&&.status-cloud-synced]:text-[#15803d] [&&&&&&.status-cloud-error]:text-[#b91c1c]';
           }
           if (localIcon.getAttribute('data-icon') !== 'saved') {
             localIcon.setAttribute('data-icon', 'saved');
@@ -286,7 +286,7 @@ class SaveStatusService {
       if (cloudBadge && cloudIcon && cloudText) {
         if (!this.isOnline) {
           if (!cloudBadge.classList.contains('status-cloud-offline')) {
-            cloudBadge.className = 'status-pill status-pill-cloud status-cloud-offline';
+            cloudBadge.className = 'status-pill status-pill-cloud status-cloud-offline gap-1.25 inline-flex items-center whitespace-nowrap [&.status-pill-local]:min-w-30 [&&.status-pill-cloud]:min-w-33.75 [&.status-saving]:text-[#b45309] [&&.status-saved]:text-[#15803d] [&&&.status-error]:text-[#b91c1c] [&&&&.status-cloud-notconnected]:text-[#64748b] [&&&&.status-cloud-offline]:text-[#c2410c] [&&&&.status-cloud-syncing]:text-[#2563eb] [&&&&&.status-cloud-synced]:text-[#15803d] [&&&&&&.status-cloud-error]:text-[#b91c1c]';
           }
           if (cloudIcon.getAttribute('data-icon') !== 'offline') {
             cloudIcon.setAttribute('data-icon', 'offline');
@@ -297,7 +297,7 @@ class SaveStatusService {
           }
         } else if (!this.isCloudConnected) {
           if (!cloudBadge.classList.contains('status-cloud-notconnected')) {
-            cloudBadge.className = 'status-pill status-pill-cloud status-cloud-notconnected';
+            cloudBadge.className = 'status-pill status-pill-cloud status-cloud-notconnected gap-1.25 inline-flex items-center whitespace-nowrap [&.status-pill-local]:min-w-30 [&&.status-pill-cloud]:min-w-33.75 [&.status-saving]:text-[#b45309] [&&.status-saved]:text-[#15803d] [&&&.status-error]:text-[#b91c1c] [&&&&.status-cloud-notconnected]:text-[#64748b] [&&&&.status-cloud-offline]:text-[#c2410c] [&&&&.status-cloud-syncing]:text-[#2563eb] [&&&&&.status-cloud-synced]:text-[#15803d] [&&&&&&.status-cloud-error]:text-[#b91c1c]';
           }
           if (cloudIcon.getAttribute('data-icon') !== 'notconnected') {
             cloudIcon.setAttribute('data-icon', 'notconnected');
@@ -308,18 +308,18 @@ class SaveStatusService {
           }
         } else if (this.cloudStatus === 'syncing') {
           if (!cloudBadge.classList.contains('status-cloud-syncing')) {
-            cloudBadge.className = 'status-pill status-pill-cloud status-cloud-syncing';
+            cloudBadge.className = 'status-pill status-pill-cloud status-cloud-syncing gap-1.25 inline-flex items-center whitespace-nowrap [&.status-pill-local]:min-w-30 [&&.status-pill-cloud]:min-w-33.75 [&.status-saving]:text-[#b45309] [&&.status-saved]:text-[#15803d] [&&&.status-error]:text-[#b91c1c] [&&&&.status-cloud-notconnected]:text-[#64748b] [&&&&.status-cloud-offline]:text-[#c2410c] [&&&&.status-cloud-syncing]:text-[#2563eb] [&&&&&.status-cloud-synced]:text-[#15803d] [&&&&&&.status-cloud-error]:text-[#b91c1c]';
           }
           if (cloudIcon.getAttribute('data-icon') !== 'syncing') {
             cloudIcon.setAttribute('data-icon', 'syncing');
-            cloudIcon.innerHTML = `<svg class="spin-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`;
+            cloudIcon.innerHTML = `<svg class="spin-icon animate-[statusSpin_0.9s_linear_infinite]" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`;
           }
           if (cloudText.textContent !== 'Cloud Sync হচ্ছে...') {
             cloudText.textContent = 'Cloud Sync হচ্ছে...';
           }
         } else if (this.cloudStatus === 'error') {
           if (!cloudBadge.classList.contains('status-cloud-error')) {
-            cloudBadge.className = 'status-pill status-pill-cloud status-cloud-error';
+            cloudBadge.className = 'status-pill status-pill-cloud status-cloud-error gap-1.25 inline-flex items-center whitespace-nowrap [&.status-pill-local]:min-w-30 [&&.status-pill-cloud]:min-w-33.75 [&.status-saving]:text-[#b45309] [&&.status-saved]:text-[#15803d] [&&&.status-error]:text-[#b91c1c] [&&&&.status-cloud-notconnected]:text-[#64748b] [&&&&.status-cloud-offline]:text-[#c2410c] [&&&&.status-cloud-syncing]:text-[#2563eb] [&&&&&.status-cloud-synced]:text-[#15803d] [&&&&&&.status-cloud-error]:text-[#b91c1c]';
           }
           if (cloudIcon.getAttribute('data-icon') !== 'error') {
             cloudIcon.setAttribute('data-icon', 'error');
@@ -330,7 +330,7 @@ class SaveStatusService {
           }
         } else {
           if (!cloudBadge.classList.contains('status-cloud-synced')) {
-            cloudBadge.className = 'status-pill status-pill-cloud status-cloud-synced';
+            cloudBadge.className = 'status-pill status-pill-cloud status-cloud-synced gap-1.25 inline-flex items-center whitespace-nowrap [&.status-pill-local]:min-w-30 [&&.status-pill-cloud]:min-w-33.75 [&.status-saving]:text-[#b45309] [&&.status-saved]:text-[#15803d] [&&&.status-error]:text-[#b91c1c] [&&&&.status-cloud-notconnected]:text-[#64748b] [&&&&.status-cloud-offline]:text-[#c2410c] [&&&&.status-cloud-syncing]:text-[#2563eb] [&&&&&.status-cloud-synced]:text-[#15803d] [&&&&&&.status-cloud-error]:text-[#b91c1c]';
           }
           if (cloudIcon.getAttribute('data-icon') !== 'synced') {
             cloudIcon.setAttribute('data-icon', 'synced');

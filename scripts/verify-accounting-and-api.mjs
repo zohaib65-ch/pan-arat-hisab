@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -80,6 +81,8 @@ async function run() {
   console.log('1. Starting Next.js production server for full integration test...');
   const srv = spawn('./node_modules/.bin/next', ['start', '-p', String(PORT), '-H', '127.0.0.1'], {
     stdio: ['ignore', 'pipe', 'pipe'],
+    // Production refuses to issue sessions without a strong SESSION_SECRET; give the test server one.
+    env: { ...process.env, SESSION_SECRET: process.env.SESSION_SECRET || randomBytes(32).toString('hex') },
   });
 
   try {

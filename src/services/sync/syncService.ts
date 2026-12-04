@@ -7,6 +7,7 @@
 import type { SyncQueueItem, SyncState } from '../../types/index';
 import { authService } from '../auth/authService';
 import { indexedDbService } from '../storage/indexedDbService';
+import { cloudStateSync } from './cloudStateSync';
 
 const LEGACY_SYNC_QUEUE_STORAGE_KEY = 'dainik_toka_sync_queue_v1';
 const LEGACY_SYNC_META_STORAGE_KEY = 'dainik_toka_sync_meta_v1';
@@ -35,6 +36,7 @@ class SyncService {
     this.rebuildIndexesAndCounts();
     this.initNetworkListeners();
     this.initAuthSubscription();
+    cloudStateSync.subscribe(() => this.notifyListeners());
   }
 
   private getSyncTargetArotId(): string | null {
@@ -76,7 +78,9 @@ class SyncService {
       const es = new EventSource(url);
       this.eventSource = es;
 
+      es.addEventListener('connected', () => cloudStateSync.notifyRemoteChange());
       es.addEventListener('sync_update', (evt) => {
+        cloudStateSync.notifyRemoteChange();
         try {
           const parsed = JSON.parse((evt as MessageEvent).data);
           this.lastSyncedAt = parsed.updatedAt || new Date().toISOString();
@@ -394,6 +398,8 @@ class SyncService {
     pendingCount: number;
     message: string;
   }> {
+    // Full data sync (all modules) runs alongside the event queue
+    if (this.isOnline) cloudStateSync.syncNow().catch(() => {});
     if (!this.isOnline) {
       return {
         success: false,
@@ -531,12 +537,17 @@ class SyncService {
   }
 
   public getSyncState(): SyncState {
+    const cloud = cloudStateSync.getState();
+    const lastSyncedAt =
+      cloud.lastSyncedAt && (!this.lastSyncedAt || cloud.lastSyncedAt > this.lastSyncedAt)
+        ? cloud.lastSyncedAt
+        : this.lastSyncedAt;
     return {
       isOnline: this.isOnline,
-      pendingCount: this.getPendingCount(),
-      lastSyncedAt: this.lastSyncedAt,
-      isSyncing: this.isSyncing,
-      lastError: this.lastError,
+      pendingCount: this.getPendingCount() + cloud.pendingCount,
+      lastSyncedAt,
+      isSyncing: this.isSyncing || cloud.syncing,
+      lastError: this.lastError || cloud.lastError,
       failedCount: this.getFailedCount(),
     };
   }

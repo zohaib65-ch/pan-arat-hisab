@@ -609,6 +609,32 @@ class IndexedDbService {
     }
   }
 
+  /** Removes rows from the `toka_rows` store (e.g. rows another device deleted) so a reload cannot bring them back. */
+  public async deleteRowsPermanently(rowIds: string[]): Promise<boolean> {
+    const ids = rowIds.filter(Boolean);
+    if (ids.length === 0) return true;
+    try {
+      const db = await this.initDB();
+      if (!db) return false;
+      return await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(['toka_rows'], 'readwrite');
+          const rowStore = tx.objectStore('toka_rows');
+          for (const id of ids) rowStore.delete(id);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+          tx.onabort = () => resolve(false);
+        } catch (err) {
+          console.warn('[IndexedDB] deleteRowsPermanently tx error:', err);
+          resolve(false);
+        }
+      });
+    } catch (e) {
+      console.warn('[IndexedDB] deleteRowsPermanently error:', e);
+      return false;
+    }
+  }
+
   public async deleteRowPermanently(updatedKachi: Kachi, rowId: string): Promise<boolean> {
     try {
       const db = await this.initDB();

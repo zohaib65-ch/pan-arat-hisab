@@ -25,8 +25,10 @@ import {
   initNavScrollListeners,
   updateNavScrollButtonsVisibility,
   applyAuthUIState,
-  getFirstPermittedView
+  getFirstPermittedView,
+  invalidateViewRenderCache
 } from './components/common/navigation';
+import { cloudStateSync } from './services/sync/cloudStateSync';
 import {
   initAuthGate,
   registerAuthReadyCallback,
@@ -873,6 +875,31 @@ export async function startTokaHisabApp(): Promise<void> {
     }
     updateCustomerCountBadge();
     syncStaffSelectorUI();
+    // Upload local data / download other devices' data for this arot (does not block the UI)
+    cloudStateSync.start(arotId).catch((e) => console.warn('[CloudSync] start error:', e));
+  });
+
+  // Re-render the open screen when data from other devices arrives (never while the user is typing)
+  let cloudRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+  const refreshAfterCloudChange = () => {
+    cloudRefreshTimer = null;
+    const ae = document.activeElement as HTMLElement | null;
+    const editing =
+      !!ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable);
+    if (editing) {
+      cloudRefreshTimer = setTimeout(refreshAfterCloudChange, 1500);
+      return;
+    }
+    const view = storageService.getCurrentView();
+    if (!view || !authService.isAuthenticated()) return;
+    const scrollY = window.scrollY;
+    invalidateViewRenderCache();
+    switchView(view);
+    updateCustomerCountBadge();
+    window.scrollTo(0, scrollY);
+  };
+  window.addEventListener('toka:cloud-applied', () => {
+    if (!cloudRefreshTimer) cloudRefreshTimer = setTimeout(refreshAfterCloudChange, 300);
   });
 
   authService.setSessionExpiredHandler((reason) => {

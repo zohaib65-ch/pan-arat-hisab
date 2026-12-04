@@ -9,6 +9,7 @@
 
 import type { LocalSaveStatus, CloudSaveStatus, SaveStatusState, SyncState } from '../../types/index';
 import { syncService } from '../sync/syncService';
+import { cloudStateSync } from '../sync/cloudStateSync';
 import { toBengaliNumber } from '../../utils/bengali';
 
 class SaveStatusService {
@@ -104,6 +105,7 @@ class SaveStatusService {
    * Never displays success while this is active.
    */
   public notifyLocalSaving(): void {
+    cloudStateSync.notifyLocalChange();
     this.activeSaveCount++;
     this.savingStartTime = Date.now();
     this.hasPendingError = false;

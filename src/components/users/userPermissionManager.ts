@@ -38,7 +38,7 @@ export async function renderUsersView(): Promise<void> {
 
   if (!authService.canManageUsers()) {
     container.innerHTML = `
-      <div class="kachi-card" style="padding: 28px; text-align: center; border: 1px solid #fecaca; background: #fef2f2;">
+      <div class="kachi-card bg-[#ffffff] [border:1.5px_solid_#cbd5e1] [&&]:rounded-lg [box-shadow:0_1px_3px_rgba(0,0,0,0.04)] flex flex-col [transition:box-shadow_0.15s_ease,border-color_0.15s_ease] overflow-visible relative min-w-0 max-w-full w-full box-border hover:border-[#166534] hover:[box-shadow:0_4px_12px_-2px_rgba(20,83,45,0.08)] [&.is-horizontally-full]:col-span-full! [&.is-horizontally-full]:w-full [&.is-horizontally-full]:border-[#86efac] [&.is-horizontally-full]:[box-shadow:0_3px_12px_-2px_rgba(20,83,45,0.1)] not-print:max-md:[#view-toka_&.is-horizontally-full]:-mx-1.5 not-print:max-md:[#view-toka_&.is-horizontally-full]:w-[calc(100%+12px)] not-print:max-md:[#view-toka_&.is-horizontally-full]:max-w-[calc(100%+12px)] not-print:max-md:[#view-toka_&.is-horizontally-full]:rounded-md" style="padding: 28px; text-align: center; border: 1px solid #fecaca; background: #fef2f2;">
         <h3 style="color: #991b1b; font-size: 18px; font-weight: 800;">অনুমতি নেই</h3>
         <p style="color: #7f1d1d; margin-top: 6px; font-size: 14px;">
           ব্যবহারকারী ও অনুমতি ব্যবস্থাপনা শুধুমাত্র আড়ত অ্যাডমিন (অথবা অনুমোদিত সম্পাদনা মোডে সুপার অ্যাডমিন) ব্যবহার করতে পারবেন।
@@ -58,7 +58,7 @@ export async function renderUsersView(): Promise<void> {
   const res = await authService.fetchArotUsers(arotId);
   if (!res.ok) {
     container.innerHTML = `
-      <div class="kachi-card" style="padding: 24px; border: 1px solid #fecaca; background: #fef2f2; color: #991b1b;">
+      <div class="kachi-card bg-[#ffffff] [border:1.5px_solid_#cbd5e1] [&&]:rounded-lg [box-shadow:0_1px_3px_rgba(0,0,0,0.04)] flex flex-col [transition:box-shadow_0.15s_ease,border-color_0.15s_ease] overflow-visible relative min-w-0 max-w-full w-full box-border hover:border-[#166534] hover:[box-shadow:0_4px_12px_-2px_rgba(20,83,45,0.08)] [&.is-horizontally-full]:col-span-full! [&.is-horizontally-full]:w-full [&.is-horizontally-full]:border-[#86efac] [&.is-horizontally-full]:[box-shadow:0_3px_12px_-2px_rgba(20,83,45,0.1)] not-print:max-md:[#view-toka_&.is-horizontally-full]:-mx-1.5 not-print:max-md:[#view-toka_&.is-horizontally-full]:w-[calc(100%+12px)] not-print:max-md:[#view-toka_&.is-horizontally-full]:max-w-[calc(100%+12px)] not-print:max-md:[#view-toka_&.is-horizontally-full]:rounded-md" style="padding: 24px; border: 1px solid #fecaca; background: #fef2f2; color: #991b1b;">
         <strong>লোড করা যায়নি:</strong> ${escapeHtml(res.error || 'অজানা ত্রুটি')}
       </div>
     `;
@@ -109,20 +109,20 @@ function drawUsersUi(): void {
   const allCandidateNames = Array.from(staffNameCandidates).filter(Boolean);
 
   container.innerHTML = `
-    <header class="section-header" style="margin-bottom: 16px;">
+    <header class="section-header gap-3 flex flex-col mb-4 sm:flex-row sm:justify-between sm:items-center" style="margin-bottom: 16px;">
       <div class="section-title-wrap">
-        <h2 class="section-title" style="margin: 0; font-size: 22px; font-weight: 800; color: #0f172a;">
+        <h2 class="section-title text-[20px] font-extrabold text-[#0f172a]" style="margin: 0; font-size: 22px; font-weight: 800; color: #0f172a;">
           ব্যবহারকারী ও অনুমতি ব্যবস্থাপনা
         </h2>
         <div style="font-size: 13.5px; color: #475569; margin-top: 3px;">
           আড়ত: <strong>${escapeHtml(activeArot?.name || '')}</strong> · মডারেটর এবং স্টাফ অ্যাকাউন্ট তৈরি ও মডিউলভিত্তিক পূর্ণ নিয়ন্ত্রণ
         </div>
       </div>
-      <div class="section-actions" style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-        <button type="button" class="btn btn-secondary" onclick="renderUsersView()" style="white-space: nowrap;">
+      <div class="section-actions gap-2.5 flex flex-wrap items-center" style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <button type="button" class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]" onclick="renderUsersView()" style="white-space: nowrap;">
           রিফ্রেশ
         </button>
-        <button type="button" class="btn btn-primary" onclick="openCreateUserModal()" style="background: #15803d; border-color: #14532d; white-space: nowrap;">
+        <button type="button" class="btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] font-[inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]" onclick="openCreateUserModal()" style="background: #15803d; border-color: #14532d; white-space: nowrap;">
           + নতুন মডারেটর / স্টাফ
         </button>
       </div>
@@ -130,7 +130,7 @@ function drawUsersUi(): void {
 
     <div style="display: grid; grid-template-columns: minmax(290px, 340px) minmax(0, 1fr); gap: 16px; align-items: start;">
       <!-- LEFT: User Roster -->
-      <div class="kachi-card" style="border: 1px solid #e2e8f0; padding: 14px;">
+      <div class="kachi-card bg-[#ffffff] [border:1.5px_solid_#cbd5e1] [&&]:rounded-lg [box-shadow:0_1px_3px_rgba(0,0,0,0.04)] flex flex-col [transition:box-shadow_0.15s_ease,border-color_0.15s_ease] overflow-visible relative min-w-0 max-w-full w-full box-border hover:border-[#166534] hover:[box-shadow:0_4px_12px_-2px_rgba(20,83,45,0.08)] [&.is-horizontally-full]:col-span-full! [&.is-horizontally-full]:w-full [&.is-horizontally-full]:border-[#86efac] [&.is-horizontally-full]:[box-shadow:0_3px_12px_-2px_rgba(20,83,45,0.1)] not-print:max-md:[#view-toka_&.is-horizontally-full]:-mx-1.5 not-print:max-md:[#view-toka_&.is-horizontally-full]:w-[calc(100%+12px)] not-print:max-md:[#view-toka_&.is-horizontally-full]:max-w-[calc(100%+12px)] not-print:max-md:[#view-toka_&.is-horizontally-full]:rounded-md" style="border: 1px solid #e2e8f0; padding: 14px;">
         <div style="font-size: 13px; font-weight: 800; color: #64748b; margin-bottom: 10px;">
           আড়ত অ্যাডমিন (সর্বোচ্চ নিয়ন্ত্রণ)
         </div>
@@ -185,7 +185,7 @@ function drawUsersUi(): void {
                         <div style="display: flex; gap: 6px; margin-top: 8px;">
                           <button
                             type="button"
-                            class="btn btn-secondary"
+                            class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
                             onclick="event.stopPropagation(); openEditUserModal('${escapeHtml(u.userId)}')"
                             style="padding: 4px 8px; font-size: 11.5px;"
                           >
@@ -193,7 +193,7 @@ function drawUsersUi(): void {
                           </button>
                           <button
                             type="button"
-                            class="btn btn-secondary"
+                            class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
                             onclick="event.stopPropagation(); toggleUserStatus('${escapeHtml(u.userId)}', '${isActive ? 'inactive' : 'active'}')"
                             style="padding: 4px 8px; font-size: 11.5px; color: ${isActive ? '#dc2626' : '#16a34a'};"
                           >
@@ -209,7 +209,7 @@ function drawUsersUi(): void {
       </div>
 
       <!-- RIGHT: Granular Permission Matrix or Audit Log -->
-      <div class="kachi-card" style="border: 1px solid #e2e8f0; padding: 16px;">
+      <div class="kachi-card bg-[#ffffff] [border:1.5px_solid_#cbd5e1] [&&]:rounded-lg [box-shadow:0_1px_3px_rgba(0,0,0,0.04)] flex flex-col [transition:box-shadow_0.15s_ease,border-color_0.15s_ease] overflow-visible relative min-w-0 max-w-full w-full box-border hover:border-[#166534] hover:[box-shadow:0_4px_12px_-2px_rgba(20,83,45,0.08)] [&.is-horizontally-full]:col-span-full! [&.is-horizontally-full]:w-full [&.is-horizontally-full]:border-[#86efac] [&.is-horizontally-full]:[box-shadow:0_3px_12px_-2px_rgba(20,83,45,0.1)] not-print:max-md:[#view-toka_&.is-horizontally-full]:-mx-1.5 not-print:max-md:[#view-toka_&.is-horizontally-full]:w-[calc(100%+12px)] not-print:max-md:[#view-toka_&.is-horizontally-full]:max-w-[calc(100%+12px)] not-print:max-md:[#view-toka_&.is-horizontally-full]:rounded-md" style="border: 1px solid #e2e8f0; padding: 16px;">
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0;">
           <div style="display: inline-flex; gap: 4px; padding: 3px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 7px;">
             <button type="button" onclick="setUsersRightTab('permissions')" style="padding: 6px 12px; font-size: 13px; font-weight: 700; border: none; border-radius: 5px; cursor: pointer; ${usersRightTab === 'permissions' ? 'background: #ffffff; color: #0f172a;' : 'background: transparent; color: #475569;'}">
@@ -221,7 +221,7 @@ function drawUsersUi(): void {
           </div>
           ${
             usersRightTab === 'permissions' && selectedUser
-              ? `<button type="button" class="btn btn-primary" onclick="saveSelectedUserPermissions()" style="background: #15803d; border-color: #14532d; white-space: nowrap;">
+              ? `<button type="button" class="btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] font-[inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]" onclick="saveSelectedUserPermissions()" style="background: #15803d; border-color: #14532d; white-space: nowrap;">
                   অনুমতি ও স্কোপ সংরক্ষণ করুন
                 </button>`
               : ''
@@ -270,7 +270,7 @@ function renderPermissionEditorHtml(
             (p) => `
           <button
             type="button"
-            class="btn btn-secondary"
+            class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
             onclick="applyPermissionPreset('${p.id}')"
             style="padding: 4px 9px; font-size: 12px; font-weight: 700;"
           >
@@ -283,8 +283,8 @@ function renderPermissionEditorHtml(
     </div>
 
     <!-- 10x7 Matrix Table -->
-    <div class="table-wrapper" style="border: 1px solid #e2e8f0; border-radius: 8px; overflow-x: auto;">
-      <table class="cust-table" style="width: 100%; border-collapse: collapse; font-size: 13px;">
+    <div class="table-wrapper w-full max-w-full overflow-y-visible [-webkit-overflow-scrolling:touch] block overflow-x-auto!" style="border: 1px solid #e2e8f0; border-radius: 8px; overflow-x: auto;">
+      <table class="cust-table w-full border-collapse text-left text-[13px] [&_th]:py-1.75 [&_th]:px-1.25 [&_th]:bg-[#f8fafc] [&_th]:text-[#14532d] [&_th]:font-extrabold [&_th]:text-[13.5px] [&_th]:[border-bottom:1.5px_solid_#cbd5e1] [&_th]:whitespace-nowrap [&_th]:leading-[1.35] [&_th]:align-middle! [&&_td]:p-1 [&&_td]:[border-bottom:1px_solid_#f1f5f9] [&_td]:align-middle [&_tr:hover_td]:bg-[#fafbfc]" style="width: 100%; border-collapse: collapse; font-size: 13px;">
         <thead>
           <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
             <th style="padding: 10px 12px; text-align: left; min-width: 210px;">মডিউল</th>
@@ -394,8 +394,8 @@ function renderArotAuditLogHtml(): string {
     return `<div style="padding: 28px; text-align: center; color: #64748b;">এখনও কোনো নিরাপত্তা লগ নেই।</div>`;
   }
   return `
-    <div class="table-wrapper" style="border: 1px solid #e2e8f0; border-radius: 8px; overflow-x: auto;">
-      <table class="cust-table" style="width: 100%; border-collapse: collapse; font-size: 13px;">
+    <div class="table-wrapper w-full max-w-full overflow-y-visible [-webkit-overflow-scrolling:touch] block overflow-x-auto!" style="border: 1px solid #e2e8f0; border-radius: 8px; overflow-x: auto;">
+      <table class="cust-table w-full border-collapse text-left text-[13px] [&_th]:py-1.75 [&_th]:px-1.25 [&_th]:bg-[#f8fafc] [&_th]:text-[#14532d] [&_th]:font-extrabold [&_th]:text-[13.5px] [&_th]:[border-bottom:1.5px_solid_#cbd5e1] [&_th]:whitespace-nowrap [&_th]:leading-[1.35] [&_th]:align-middle! [&&_td]:p-1 [&&_td]:[border-bottom:1px_solid_#f1f5f9] [&_td]:align-middle [&_tr:hover_td]:bg-[#fafbfc]" style="width: 100%; border-collapse: collapse; font-size: 13px;">
         <thead>
           <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
             <th style="padding: 9px 12px; text-align: left;">সময়</th>

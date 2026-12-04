@@ -187,13 +187,13 @@ function renderDashboardDateFilterBarHtml(scope: ReturnType<typeof getDashboardD
     : `প্রদর্শন: ${scope.displayDate}`;
 
   return `
-    <div class="dashboard-date-filter-bar no-print" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #ffffff; border: 1.5px solid #dcfce7; border-radius: 8px; padding: 10px 16px; margin-bottom: 18px; flex-wrap: wrap; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
+    <div class="dashboard-date-filter-bar no-print print:hidden!" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #ffffff; border: 1.5px solid #dcfce7; border-radius: 8px; padding: 10px 16px; margin-bottom: 18px; flex-wrap: wrap; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
       <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
         <span style="font-size: 14px; font-weight: 800; color: #166534;">📅 তারিখ ফিল্টার:</span>
         <button
           type="button"
           id="dash-filter-btn-today"
-          class="btn-date-filter${isToday ? ' active' : ''}"
+          class="btn-date-filter${isToday ? ' active' : ''} not-print:[#view-toka_&]:py-1.5! not-print:[#view-toka_&]:px-3.5! not-print:[#view-toka_&]:text-[14.5px]! not-print:[#view-toka_&]:font-bold!"
           onclick="window.setDashboardDateFilter('today')"
           style="border: 1.5px solid #16a34a; border-radius: 6px; background: ${isToday ? '#15803d' : '#ffffff'}; color: ${isToday ? '#ffffff' : '#166534'}; padding: 6px 14px; font-size: 13.5px; font-weight: 700; cursor: pointer;"
         >
@@ -207,7 +207,7 @@ function renderDashboardDateFilterBarHtml(scope: ReturnType<typeof getDashboardD
           <input
             type="date"
             id="dash-from-date-input"
-            class="input-text"
+            class="input-text py-1 px-1.5 w-full text-[13.5px] font-[inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
             value="${escapeHtml(scope.fromDate)}"
             max="${escapeHtml(scope.toDate)}"
             onchange="window.applyDashboardDateRange('from')"
@@ -219,7 +219,7 @@ function renderDashboardDateFilterBarHtml(scope: ReturnType<typeof getDashboardD
           <input
             type="date"
             id="dash-to-date-input"
-            class="input-text"
+            class="input-text py-1 px-1.5 w-full text-[13.5px] font-[inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
             value="${escapeHtml(scope.toDate)}"
             onchange="window.applyDashboardDateRange('to')"
             title="শেষ তারিখ নির্বাচন করুন"
@@ -323,7 +323,7 @@ export function updateKachiSelectionUI(): void {
         </span>
         <button
           type="button"
-          class="btn btn-link btn-sm"
+          class="btn btn-link btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-7 [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10"
           onclick="window.clearSelectedKachisForKotiyan()"
           style="font-size: 12px; color: #dc2626; text-decoration: underline; cursor: pointer; border: none; background: transparent; padding: 0;"
         >
@@ -578,12 +578,12 @@ function renderStaffPersonalDashboard(container: HTMLElement): void {
   container.innerHTML = `
     <div class="dashboard-content" id="staff-dashboard-content" style="max-width: 1300px; margin: 0 auto; padding-bottom: 50px;">
       <!-- Staff Personal Dashboard Top Header -->
-      <header class="section-header" style="margin-bottom: 16px; background: #ffffff; padding: 16px 20px; border-radius: 8px; border: 1.5px solid #86efac; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+      <header class="section-header gap-3 flex flex-col mb-4 sm:flex-row sm:justify-between sm:items-center" style="margin-bottom: 16px; background: #ffffff; padding: 16px 20px; border-radius: 8px; border: 1.5px solid #86efac; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
         <div class="section-title-wrap">
           <div style="display: flex; align-items: center; gap: 10px;">
             <span style="font-size: 26px;">📊</span>
             <div>
-              <h2 class="section-title" style="margin: 0; font-size: 22px; font-weight: 800; color: #14532d;">
+              <h2 class="section-title text-[20px] font-extrabold text-[#0f172a]" style="margin: 0; font-size: 22px; font-weight: 800; color: #14532d;">
                 স্টাফ ড্যাশবোর্ড
               </h2>
               <div style="font-size: 13px; font-weight: 700; color: #15803d; margin-top: 3px;">
@@ -592,13 +592,13 @@ function renderStaffPersonalDashboard(container: HTMLElement): void {
             </div>
           </div>
         </div>
-        <div class="section-actions" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-          <div class="date-badge" style="background: #f0fdf4; border: 1.5px solid #86efac; color: #166534; font-weight: 800;">
+        <div class="section-actions gap-2.5 flex flex-wrap items-center" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+          <div class="date-badge py-1.75 px-3 gap-1.5 inline-flex items-center bg-[#f0fdf4] [border:1px_solid_#bbf7d0] [&&]:rounded-md text-[13.5px] font-semibold text-[#166534] not-print:[#view-toka_&]:py-2! not-print:[#view-toka_&]:px-3.5! not-print:[#view-toka_&]:text-[15px]! not-print:[#view-toka_&]:font-bold!" style="background: #f0fdf4; border: 1.5px solid #86efac; color: #166534; font-weight: 800;">
             <span>আজকের তারিখ: ${todayDate}</span>
           </div>
           <button
             type="button"
-            class="btn btn-primary"
+            class="btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] font-[inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]"
             onclick="window.switchView('toka')"
             style="background-color: #15803d; border-color: #14532d; font-weight: 700;"
           >
@@ -667,7 +667,7 @@ export function renderAdminDashboard(): void {
         <p style="font-size: 14px; color: #64748b; margin-top: 6px;">
           লাইভ ড্যাশবোর্ড অ্যাক্সেস করার অনুমতি আপনার অ্যাকাউন্টে নেই।
         </p>
-        <button type="button" class="btn btn-primary" onclick="window.switchView('toka')" style="margin-top: 16px;">
+        <button type="button" class="btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] font-[inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]" onclick="window.switchView('toka')" style="margin-top: 16px;">
           দৈনিক টোকায় ফিরুন
         </button>
       </div>
@@ -764,12 +764,12 @@ export function renderAdminDashboard(): void {
   container.innerHTML = `
     <div class="dashboard-content" style="max-width: 1300px; margin: 0 auto; padding-bottom: 50px;">
       <!-- Dashboard Top Header -->
-      <header class="section-header" style="margin-bottom: 20px; background: #ffffff; padding: 16px 20px; border-radius: 8px; border: 1.5px solid #86efac; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+      <header class="section-header gap-3 flex flex-col mb-4 sm:flex-row sm:justify-between sm:items-center" style="margin-bottom: 20px; background: #ffffff; padding: 16px 20px; border-radius: 8px; border: 1.5px solid #86efac; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
         <div class="section-title-wrap">
           <div style="display: flex; align-items: center; gap: 10px;">
             <span style="font-size: 26px;">📊</span>
             <div>
-              <h2 class="section-title" style="margin: 0; font-size: 22px; font-weight: 800; color: #14532d;">
+              <h2 class="section-title text-[20px] font-extrabold text-[#0f172a]" style="margin: 0; font-size: 22px; font-weight: 800; color: #14532d;">
                 অ্যাডমিন লাইভ ড্যাশবোর্ড ও স্টাফ মনিটরিং
               </h2>
               <div style="font-size: 13px; font-weight: 700; color: #15803d; margin-top: 3px;">
@@ -778,13 +778,13 @@ export function renderAdminDashboard(): void {
             </div>
           </div>
         </div>
-        <div class="section-actions" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-          <div class="date-badge" style="background: ${syncState.isOnline ? '#f0fdf4' : '#fef2f2'}; border: 1.5px solid ${syncState.isOnline ? '#86efac' : '#fca5a5'}; color: ${syncState.isOnline ? '#166534' : '#b91c1c'}; font-weight: 800;">
+        <div class="section-actions gap-2.5 flex flex-wrap items-center" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+          <div class="date-badge py-1.75 px-3 gap-1.5 inline-flex items-center bg-[#f0fdf4] [border:1px_solid_#bbf7d0] [&&]:rounded-md text-[13.5px] font-semibold text-[#166534] not-print:[#view-toka_&]:py-2! not-print:[#view-toka_&]:px-3.5! not-print:[#view-toka_&]:text-[15px]! not-print:[#view-toka_&]:font-bold!" style="background: ${syncState.isOnline ? '#f0fdf4' : '#fef2f2'}; border: 1.5px solid ${syncState.isOnline ? '#86efac' : '#fca5a5'}; color: ${syncState.isOnline ? '#166534' : '#b91c1c'}; font-weight: 800;">
             <span>${syncState.isOnline ? '🟢 অনলাইন (Online)' : '🔴 অফলাইন (Offline)'}</span>
           </div>
           <button
             type="button"
-            class="btn btn-secondary"
+            class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
             onclick="window.handleTriggerSyncQueue()"
             style="background: #ffffff; border: 1.5px solid #16a34a; color: #166534; font-weight: 700; font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px;"
             title="সিঙ্ক কিউতে থাকা পরিবর্তনসমূহ প্রসেস করুন"
@@ -793,7 +793,7 @@ export function renderAdminDashboard(): void {
           </button>
           <button
             type="button"
-            class="btn btn-primary"
+            class="btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] font-[inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]"
             onclick="window.switchView('toka')"
             style="background-color: #15803d; border-color: #14532d; font-weight: 700;"
           >
@@ -948,7 +948,7 @@ export function renderAdminDashboard(): void {
             </div>
             <button
               type="button"
-              class="btn btn-primary"
+              class="btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] font-[inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]"
               onclick="window.clearKotiyanKachiFilter && window.clearKotiyanKachiFilter(); window.switchView('kotiyan');"
               style="background: #15803d; border-color: #14532d; font-size: 13.5px; font-weight: 800; padding: 9px 16px; box-shadow: 0 2px 4px rgba(0,0,0,0.12);"
               title="সকল স্টাফের কাঁচি সমন্বিত চূড়ান্ত কোটিয়ান দেখুন ও অনুমোদন করুন"
@@ -974,7 +974,7 @@ export function renderAdminDashboard(): void {
           <div>
             <button
               type="button"
-              class="btn btn-secondary btn-sm"
+              class="btn btn-secondary btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-7 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
               onclick="window.openAssignStaffModal()"
               style="font-size: 12.5px; font-weight: 700; border-color: #86efac; color: #166534; background: #f0fdf4;"
             >
@@ -983,8 +983,8 @@ export function renderAdminDashboard(): void {
           </div>
         </div>
 
-        <div class="table-wrapper" style="overflow-x: auto;">
-          <table class="cust-table" style="width: 100%; border-collapse: collapse;">
+        <div class="table-wrapper w-full max-w-full overflow-y-visible [-webkit-overflow-scrolling:touch] block overflow-x-auto!" style="overflow-x: auto;">
+          <table class="cust-table w-full border-collapse text-left text-[13px] [&_th]:py-1.75 [&_th]:px-1.25 [&_th]:bg-[#f8fafc] [&_th]:text-[#14532d] [&_th]:font-extrabold [&_th]:text-[13.5px] [&_th]:[border-bottom:1.5px_solid_#cbd5e1] [&_th]:whitespace-nowrap [&_th]:leading-[1.35] [&_th]:align-middle! [&&_td]:p-1 [&&_td]:[border-bottom:1px_solid_#f1f5f9] [&_td]:align-middle [&_tr:hover_td]:bg-[#fafbfc]" style="width: 100%; border-collapse: collapse;">
             <thead>
               <tr style="background: #f8fafc; color: #14532d;">
                 <th style="width: 45px; text-align: center;">ক্রঃ</th>
@@ -1038,7 +1038,7 @@ export function renderAdminDashboard(): void {
                       <td style="text-align: center;">
                         <button
                           type="button"
-                          class="btn btn-secondary btn-sm"
+                          class="btn btn-secondary btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-7 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
                           onclick="window.filterAdminDashboardKachis('${escapeHtml(s.staffName)}')"
                           style="font-size: 11.5px; padding: 3px 8px;"
                           title="এই স্টাফের কাঁচি ফিল্টার করুন"
@@ -1069,7 +1069,7 @@ export function renderAdminDashboard(): void {
           </div>
           <button
             type="button"
-            class="btn btn-primary btn-sm"
+            class="btn btn-primary btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-bold rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] font-[inherit] whitespace-nowrap min-h-7 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]"
             onclick="window.openAddKachiModal()"
             style="font-size: 12.5px; font-weight: 700;"
           >
@@ -1082,7 +1082,7 @@ export function renderAdminDashboard(): void {
           <span style="font-size: 12.5px; font-weight: 700; color: #166534;">স্টাফ ফিল্টার:</span>
           <button
             type="button"
-            class="btn btn-sm"
+            class="btn btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-7 [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10"
             onclick="window.filterAdminDashboardKachis('all')"
             style="font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 4px; ${adminKachiStaffFilter === 'all' ? 'background: #15803d; color: #ffffff; border: 1px solid #14532d;' : 'background: #ffffff; color: #166534; border: 1px solid #cbd5e1;'}"
           >
@@ -1096,7 +1096,7 @@ export function renderAdminDashboard(): void {
               return `
                 <button
                   type="button"
-                  class="btn btn-sm"
+                  class="btn btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-7 [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10"
                   onclick="window.filterAdminDashboardKachis('${escapeHtml(name)}')"
                   style="font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 4px; ${isSelected ? 'background: #15803d; color: #ffffff; border: 1px solid #14532d;' : 'background: #ffffff; color: #166534; border: 1px solid #cbd5e1;'}"
                 >
@@ -1136,7 +1136,7 @@ export function renderAdminDashboard(): void {
                       </span>
                       <button
                         type="button"
-                        class="btn btn-link btn-sm"
+                        class="btn btn-link btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-7 [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10"
                         onclick="window.clearSelectedKachisForKotiyan()"
                         style="font-size: 12px; color: #dc2626; text-decoration: underline; cursor: pointer; border: none; background: transparent; padding: 0;"
                       >
@@ -1152,7 +1152,7 @@ export function renderAdminDashboard(): void {
                 <div style="display: flex; align-items: center; gap: 8px;">
                   <button
                     type="button"
-                    class="btn btn-primary"
+                    class="btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] font-[inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]"
                     id="btn-multi-kachi-kotiyan"
                     ${count === 0 ? 'disabled' : ''}
                     onclick="window.openMultiKachiKotiyanModal()"
@@ -1201,7 +1201,7 @@ export function renderAdminDashboard(): void {
                 const isSelected = selectedKachiIdsForKotiyan.has(kachi.id);
 
               return `
-                <div class="admin-kachi-card" id="admin-kachi-card-${kachi.id}" style="background: ${isSelected ? '#fcfdfc' : '#ffffff'}; border: ${isSelected ? '2px solid #15803d' : '1.5px solid #86efac'}; border-radius: 8px; padding: 14px 16px; box-shadow: ${isSelected ? '0 0 0 2px #15803d, 0 4px 10px rgba(21,128,61,0.12)' : '0 2px 4px rgba(0,0,0,0.03)'};">
+                <div class="admin-kachi-card not-print:contain-[layout_style] not-print:[content-visibility:auto] not-print:[contain-intrinsic-size:260px]" id="admin-kachi-card-${kachi.id}" style="background: ${isSelected ? '#fcfdfc' : '#ffffff'}; border: ${isSelected ? '2px solid #15803d' : '1.5px solid #86efac'}; border-radius: 8px; padding: 14px 16px; box-shadow: ${isSelected ? '0 0 0 2px #15803d, 0 4px 10px rgba(21,128,61,0.12)' : '0 2px 4px rgba(0,0,0,0.03)'};">
                   <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; border-bottom: 1px solid #dcfce7; padding-bottom: 8px; margin-bottom: 10px;">
                     <div style="display: flex; align-items: flex-start; gap: 8px;">
                       <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; background: ${isSelected ? '#dcfce7' : '#f8fafc'}; border: 1.5px solid ${isSelected ? '#15803d' : '#cbd5e1'}; padding: 3px 8px; border-radius: 6px; margin-top: 1px;">
@@ -1288,7 +1288,7 @@ export function renderAdminDashboard(): void {
                   <div style="display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap;">
                     <button
                       type="button"
-                      class="btn btn-outline btn-sm"
+                      class="btn btn-outline btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-7 [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10"
                       onclick="window.openSingleKachiKotiyan('${kachi.id}')"
                       style="font-size: 11.5px; padding: 3px 8px; font-weight: 700; color: #166534; border: 1.5px solid #86efac; background: #f0fdf4;"
                       title="শুধুমাত্র এই কাঁচির খতিয়ান তৈরি করুন"
@@ -1297,7 +1297,7 @@ export function renderAdminDashboard(): void {
                     </button>
                     <button
                       type="button"
-                      class="btn btn-secondary btn-sm"
+                      class="btn btn-secondary btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-7 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
                       onclick="window.switchView('chalan', '${kachi.id}')"
                       style="font-size: 11.5px; padding: 3px 8px;"
                     >
@@ -1305,7 +1305,7 @@ export function renderAdminDashboard(): void {
                     </button>
                     <button
                       type="button"
-                      class="btn btn-primary btn-sm"
+                      class="btn btn-primary btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-bold rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] font-[inherit] whitespace-nowrap min-h-7 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]"
                       onclick="window.switchView('toka'); window.scrollToKachiCard('${kachi.id}');"
                       style="font-size: 11.5px; padding: 3px 8px; background: #15803d;"
                     >
@@ -1320,7 +1320,7 @@ export function renderAdminDashboard(): void {
               <div style="grid-column: 1 / -1; text-align: center; padding: 10px 0;">
                 <button
                   type="button"
-                  class="btn btn-secondary btn-sm"
+                  class="btn btn-secondary btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-7 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
                   onclick="window.loadMoreDashboardKachis()"
                   style="font-weight: 700; color: #166534; background: #f0fdf4; border: 1.5px solid #86efac; padding: 7px 20px;"
                 >
@@ -1352,7 +1352,7 @@ export function renderAdminDashboard(): void {
             auditLogs.length === 0
               ? '<div style="font-size: 13px; color: #94a3b8; text-align: center; padding: 24px;">কোনো অডিট রেকর্ড নেই।</div>'
               : `
-                <table class="cust-table" style="width: 100%; font-size: 12px; border-collapse: collapse;">
+                <table class="cust-table w-full border-collapse text-left text-[13px] [&_th]:py-1.75 [&_th]:px-1.25 [&_th]:bg-[#f8fafc] [&_th]:text-[#14532d] [&_th]:font-extrabold [&_th]:text-[13.5px] [&_th]:[border-bottom:1.5px_solid_#cbd5e1] [&_th]:whitespace-nowrap [&_th]:leading-[1.35] [&_th]:align-middle! [&&_td]:p-1 [&&_td]:[border-bottom:1px_solid_#f1f5f9] [&_td]:align-middle [&_tr:hover_td]:bg-[#fafbfc]" style="width: 100%; font-size: 12px; border-collapse: collapse;">
                   <thead>
                     <tr style="background: #f8fafc; color: #475569;">
                       <th style="width: 130px; text-align: left;">সময়</th>

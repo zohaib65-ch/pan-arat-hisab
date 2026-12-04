@@ -752,7 +752,7 @@ function renderSingleDagCardHtml(item: ConsolidatedWholesalerDag): string {
   }
 
   return `
-    <div class="dag-wholesaler-card" data-customer-id="${escapedCid}" style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); overflow: hidden; transition: border-color 0.15s ease;">
+    <div class="dag-wholesaler-card [content-visibility:auto] [contain-intrinsic-size:1px_132px] print:[content-visibility:visible]! print:[contain-intrinsic-size:none]!" data-customer-id="${escapedCid}" style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); overflow: hidden; transition: border-color 0.15s ease;">
       <!-- Header Bar of Wholesaler Card -->
       <div
         style="padding: 14px 18px; background: #fafafa; border-bottom: 1.5px solid ${isExpanded ? '#86efac' : '#e2e8f0'}; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; cursor: pointer;"
@@ -794,7 +794,7 @@ function renderSingleDagCardHtml(item: ConsolidatedWholesalerDag): string {
           <div style="display: flex; gap: 8px; align-items: center;" onclick="event.stopPropagation();">
             <button
               type="button"
-              class="btn btn-primary"
+              class="btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] font-[inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]"
               onclick="window.printDagCustomerCashMemo('${escapedCid}')"
               style="font-size: 12.5px; font-weight: 700; padding: 6px 12px; display: inline-flex; align-items: center; gap: 6px;"
               title="এই পাইকারের দাগ সমষ্টি ক্যাশ মেমো প্রিন্ট করুন"
@@ -803,7 +803,7 @@ function renderSingleDagCardHtml(item: ConsolidatedWholesalerDag): string {
             </button>
             <button
               type="button"
-              class="btn btn-secondary"
+              class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
               onclick="window.toggleDagCustomerExpand('${escapedCid}')"
               style="font-size: 12.5px; font-weight: 700; padding: 6px 10px;"
             >
@@ -832,7 +832,7 @@ function renderDagLoadMoreFooterHtml(remainingCount: number): string {
       <div id="dag-scroll-sentinel" style="height: 2px; width: 100%;"></div>
       <button
         type="button"
-        class="btn btn-secondary"
+        class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
         onclick="window.loadMoreDagWholesalers ? window.loadMoreDagWholesalers() : null"
         style="width: 100%; padding: 10px 16px; font-weight: 700; color: #166534; background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 8px; cursor: pointer; font-size: 14px;"
       >
@@ -854,7 +854,7 @@ function renderDagWholesalersListHtml(allConsolidated: ConsolidatedWholesalerDag
           <div style="font-size: 13.5px; margin-top: 6px; color: #64748b;">পাইকারের সঠিক নাম, কোড বা মোবাইল নম্বর দিয়ে পুনরায় খুঁজুন।</div>
           <button
             type="button"
-            class="btn btn-secondary btn-sm"
+            class="btn btn-secondary btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-7 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
             onclick="window.setDagSearchQuery('')"
             style="margin-top: 12px; padding: 6px 14px; font-size: 13px; font-weight: 700;"
           >
@@ -976,7 +976,7 @@ function updateDagSearchResultsDom(): void {
       ? `
       <button
         type="button"
-        class="btn btn-secondary btn-sm"
+        class="btn btn-secondary btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-7 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
         onclick="window.setDagSearchQuery('')"
         style="padding: 6px 12px; font-size: 12px; font-weight: 700;"
       >
@@ -1023,14 +1023,14 @@ export function renderDagSomostiView(): void {
   const arotBannerLine = storageService.getFormattedArotBannerLine();
 
   container.innerHTML = `
-    <div class="ledger-paper-card no-print" style="margin-bottom: 24px; padding: 22px;">
+    <div class="ledger-paper-card no-print p-6 bg-[#ffffff] [border:1px_solid_#cbd5e1] [&&]:rounded-lg mb-6 [box-shadow:0_1px_4px_rgba(0,0,0,0.05)] print:hidden!" style="margin-bottom: 24px; padding: 22px;">
       <!-- Section Header -->
-      <div class="ledger-paper-header" style="border-bottom: 2px solid #86efac; padding-bottom: 16px; margin-bottom: 20px;">
+      <div class="ledger-paper-header gap-3 flex flex-col pb-4 [border-bottom:1px_solid_#e2e8f0] mb-4.5 sm:flex-row sm:justify-between sm:items-center" style="border-bottom: 2px solid #86efac; padding-bottom: 16px; margin-bottom: 20px;">
         <div>
           <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap;">
-            <span class="eod-badge" style="background: #15803d; color: #ffffff;">আড়ত কেন্দ্রীয় সমন্বিত হিসাব</span>
-            <span class="role-badge badge-admin">সকল স্টাফের কাঁচি একত্রীকরণ</span>
-            <span id="dag-selected-date-badge" class="role-badge" style="background: ${isTodaySelected ? '#dcfce7' : '#e0f2fe'}; color: ${isTodaySelected ? '#14532d' : '#0369a1'}; border: 1px solid ${isTodaySelected ? '#86efac' : '#7dd3fc'}; font-weight: 800;">
+            <span class="eod-badge py-0.5 px-2 inline-block text-[11.5px] font-bold text-[#0369a1] bg-[#f0f9ff] [border:1px_solid_#bae6fd] [&&]:rounded-sm mb-1.5 print:hidden! not-print:[#view-toka_#end-of-day-actions_&]:py-0.75 not-print:[#view-toka_#end-of-day-actions_&]:px-2.5 not-print:[#view-toka_#end-of-day-actions_&]:text-[13px]" style="background: #15803d; color: #ffffff;">আড়ত কেন্দ্রীয় সমন্বিত হিসাব</span>
+            <span class="role-badge badge-admin py-0.5 px-1.5 text-[11px] font-bold rounded-sm bg-[#f1f5f9] text-[#334155] [&.badge-admin]:bg-[#fef3c7] [&.badge-admin]:text-[#92400e] [&.badge-admin]:[border:1px_solid_#fde68a] [&.badge-employee]:bg-[#e0f2fe] [&.badge-employee]:text-[#0369a1] [&.badge-employee]:[border:1px_solid_#bae6fd] print:hidden!">সকল স্টাফের কাঁচি একত্রীকরণ</span>
+            <span id="dag-selected-date-badge" class="role-badge py-0.5 px-1.5 text-[11px] font-bold rounded-sm bg-[#f1f5f9] text-[#334155] [&.badge-admin]:bg-[#fef3c7] [&.badge-admin]:text-[#92400e] [&.badge-admin]:[border:1px_solid_#fde68a] [&.badge-employee]:bg-[#e0f2fe] [&.badge-employee]:text-[#0369a1] [&.badge-employee]:[border:1px_solid_#bae6fd] print:hidden!" style="background: ${isTodaySelected ? '#dcfce7' : '#e0f2fe'}; color: ${isTodaySelected ? '#14532d' : '#0369a1'}; border: 1px solid ${isTodaySelected ? '#86efac' : '#7dd3fc'}; font-weight: 800;">
               📅 ${escapeHtml(dateStatusBadgeText)}: ${escapeHtml(selectedDateDisplay)}${selectedWeekday ? ` (${escapeHtml(selectedWeekday)})` : ''}
             </span>
           </div>
@@ -1039,15 +1039,15 @@ export function renderDagSomostiView(): void {
               ${escapeHtml(arotBannerLine)}
             </div>
           ` : ''}
-          <h2 class="ledger-paper-title" style="color: #14532d; font-size: 24px;">পানের দাগ সমষ্টি (পাইকার ভিত্তিক সমন্বিত বিক্রয়)</h2>
-          <p class="ledger-paper-subtitle" style="font-size: 13.5px; color: #475569;">
+          <h2 class="ledger-paper-title text-[22px] font-bold text-[#0f172a]" style="color: #14532d; font-size: 24px;">পানের দাগ সমষ্টি (পাইকার ভিত্তিক সমন্বিত বিক্রয়)</h2>
+          <p class="ledger-paper-subtitle text-[13.5px] text-[#64748b]" style="font-size: 13.5px; color: #475569;">
             নির্বাচিত দিন বা তারিখ সীমার সকল স্টাফ/লেখকের পৃথক কাঁচি থেকে একই পাইকারের সকল ক্রয় স্বয়ংক্রিয়ভাবে একটি চূড়ান্ত হিসাবে সমন্বিত
           </p>
         </div>
         <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
           <button
             type="button"
-            class="btn btn-secondary"
+            class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
             onclick="window.switchView('toka')"
             style="font-weight: 700; font-size: 13px;"
           >
@@ -1055,7 +1055,7 @@ export function renderDagSomostiView(): void {
           </button>
           <button
             type="button"
-            class="btn btn-primary"
+            class="btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] font-[inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]"
             onclick="window.expandAllDagCustomers(true)"
             style="font-weight: 700; font-size: 13px;"
           >
@@ -1063,7 +1063,7 @@ export function renderDagSomostiView(): void {
           </button>
           <button
             type="button"
-            class="btn btn-secondary"
+            class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
             onclick="window.expandAllDagCustomers(false)"
             style="font-weight: 600; font-size: 13px;"
           >
@@ -1078,7 +1078,7 @@ export function renderDagSomostiView(): void {
           <button
             type="button"
             id="dag-today-reset-btn"
-            class="btn ${isTodaySelected ? 'btn-primary' : 'btn-secondary'}"
+            class="btn ${isTodaySelected ? 'btn-primary bg-[#166534] text-[#ffffff] [border:1px_solid_#14532d] font-bold hover:bg-[#14532d] hover:border-[#14532d]' : 'btn-secondary bg-[#ffffff] text-[#334155] border-[#cbd5e1] hover:bg-[#f8fafc] hover:border-[#94a3b8]'} py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-9 [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10"
             onclick="window.resetDagDateToToday && window.resetDagDateToToday()"
             style="padding: 6px 14px; font-size: 13px; font-weight: 700; min-height: 36px;"
           >
@@ -1089,7 +1089,7 @@ export function renderDagSomostiView(): void {
             <input
               type="date"
               id="dag-date-picker"
-              class="input-text"
+              class="input-text py-1 px-1.5 w-full text-[13.5px] font-[inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
               value="${escapeHtml(dateState.selectedDateKey)}"
               onchange="window.setDagDateFilter && window.setDagDateFilter(this.value)"
               style="padding: 6px 10px; font-size: 13px; font-weight: 700; border: 1.5px solid ${dateState.mode === 'single' ? '#15803d' : '#86efac'}; border-radius: 6px; background: #ffffff; color: #0f172a; min-height: 36px; cursor: pointer;"
@@ -1100,7 +1100,7 @@ export function renderDagSomostiView(): void {
             <input
               type="date"
               id="dag-from-date-picker"
-              class="input-text"
+              class="input-text py-1 px-1.5 w-full text-[13.5px] font-[inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
               value="${escapeHtml(dateState.fromDateKey)}"
               onchange="window.applyDagDateRange && window.applyDagDateRange()"
               style="padding: 4px 8px; font-size: 12.5px; font-weight: 700; border: 1px solid #cbd5e1; border-radius: 4px; height: 30px; cursor: pointer;"
@@ -1109,7 +1109,7 @@ export function renderDagSomostiView(): void {
             <input
               type="date"
               id="dag-to-date-picker"
-              class="input-text"
+              class="input-text py-1 px-1.5 w-full text-[13.5px] font-[inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
               value="${escapeHtml(dateState.toDateKey)}"
               onchange="window.applyDagDateRange && window.applyDagDateRange()"
               style="padding: 4px 8px; font-size: 12.5px; font-weight: 700; border: 1px solid #cbd5e1; border-radius: 4px; height: 30px; cursor: pointer;"
@@ -1122,22 +1122,22 @@ export function renderDagSomostiView(): void {
       </div>
 
       <!-- Stats Bar -->
-      <div class="ledger-stats-bar" style="background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 8px; padding: 16px 20px; margin-bottom: 22px;">
-        <div class="ledger-stat-box">
-          <span class="ledger-stat-label" style="color: #166534; font-weight: 700;">মোট সক্রিয় পাইকার</span>
-          <span class="ledger-stat-val" style="color: #0f172a; font-size: 22px;">${toBengaliNumber(totalWholesalers)} জন</span>
+      <div class="ledger-stats-bar py-3.5 px-4 gap-3 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] bg-[#f8fafc] [border:1px_solid_#e2e8f0] [&&]:rounded-md mb-5 print:hidden!" style="background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 8px; padding: 16px 20px; margin-bottom: 22px;">
+        <div class="ledger-stat-box gap-0.5 flex flex-col">
+          <span class="ledger-stat-label text-[12px] text-[#64748b] font-medium" style="color: #166534; font-weight: 700;">মোট সক্রিয় পাইকার</span>
+          <span class="ledger-stat-val text-[17px] font-bold text-[#0f172a]" style="color: #0f172a; font-size: 22px;">${toBengaliNumber(totalWholesalers)} জন</span>
         </div>
-        <div class="ledger-stat-box">
-          <span class="ledger-stat-label" style="color: #166534; font-weight: 700;">সক্রিয় কাঁচি সংখ্যা</span>
-          <span class="ledger-stat-val" style="color: #0f172a; font-size: 22px;">${toBengaliNumber(cache.activeKachiCount)} টি</span>
+        <div class="ledger-stat-box gap-0.5 flex flex-col">
+          <span class="ledger-stat-label text-[12px] text-[#64748b] font-medium" style="color: #166534; font-weight: 700;">সক্রিয় কাঁচি সংখ্যা</span>
+          <span class="ledger-stat-val text-[17px] font-bold text-[#0f172a]" style="color: #0f172a; font-size: 22px;">${toBengaliNumber(cache.activeKachiCount)} টি</span>
         </div>
-        <div class="ledger-stat-box">
-          <span class="ledger-stat-label" style="color: #166534; font-weight: 700;">সর্বমোট বিক্রিত বিরা</span>
-          <span class="ledger-stat-val" style="color: #0284c7; font-size: 24px; font-weight: 800;">${toBengaliNumber(totalArotBira)} বীরা</span>
+        <div class="ledger-stat-box gap-0.5 flex flex-col">
+          <span class="ledger-stat-label text-[12px] text-[#64748b] font-medium" style="color: #166534; font-weight: 700;">সর্বমোট বিক্রিত বিরা</span>
+          <span class="ledger-stat-val text-[17px] font-bold text-[#0f172a]" style="color: #0284c7; font-size: 24px; font-weight: 800;">${toBengaliNumber(totalArotBira)} বীরা</span>
         </div>
-        <div class="ledger-stat-box">
-          <span class="ledger-stat-label" style="color: #166534; font-weight: 700;">সর্বমোট বিক্রয় মূল্য</span>
-          <span class="ledger-stat-val" style="color: #15803d; font-size: 24px; font-weight: 800;">৳ ${formatPrintNumberBengali(totalArotAmount)}</span>
+        <div class="ledger-stat-box gap-0.5 flex flex-col">
+          <span class="ledger-stat-label text-[12px] text-[#64748b] font-medium" style="color: #166534; font-weight: 700;">সর্বমোট বিক্রয় মূল্য</span>
+          <span class="ledger-stat-val text-[17px] font-bold text-[#0f172a]" style="color: #15803d; font-size: 24px; font-weight: 800;">৳ ${formatPrintNumberBengali(totalArotAmount)}</span>
         </div>
       </div>
 
@@ -1148,7 +1148,7 @@ export function renderDagSomostiView(): void {
             <input
               type="text"
               id="dag-search-input"
-              class="input-text"
+              class="input-text py-1 px-1.5 w-full text-[13.5px] font-[inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
               placeholder="🔍 পাইকারের নাম, কোড বা মোবাইল দিয়ে খুঁজুন..."
               value="${escapeHtml(dagSearchQuery)}"
               oninput="window.handleDagSearchInput ? window.handleDagSearchInput(this.value) : window.setDagSearchQuery(this.value)"
@@ -1163,7 +1163,7 @@ export function renderDagSomostiView(): void {
             ${dagSearchQuery ? `
               <button
                 type="button"
-                class="btn btn-secondary btn-sm"
+                class="btn btn-secondary btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-7 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
                 onclick="window.setDagSearchQuery('')"
                 style="padding: 6px 12px; font-size: 12px; font-weight: 700;"
               >
@@ -1176,7 +1176,7 @@ export function renderDagSomostiView(): void {
           <span style="font-size: 13px; font-weight: 700; color: #166534;">লেখক/স্টাফ ফিল্টার:</span>
           <select
             id="dag-staff-filter"
-            class="input-text"
+            class="input-text py-1 px-1.5 w-full text-[13.5px] font-[inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
             onchange="window.setDagStaffFilter(this.value)"
             style="padding: 6px 12px; font-size: 13px; font-weight: 700; cursor: pointer; min-width: 140px;"
           >

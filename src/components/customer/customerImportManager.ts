@@ -630,7 +630,7 @@ export function renderCustomerPreviewTable(): void {
       <td style="padding: 6px 8px; text-align: center;">
         <button
           type="button"
-          class="btn-sm"
+          class="btn-sm py-1 px-2 text-[12px] min-h-7 rounded-sm"
           style="background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; padding: 2px 7px; border-radius: 4px; cursor: pointer;"
           onclick="removeCustomerImportRow('${row.id}')"
           title="এই রেকর্ডটি বাদ দিন"

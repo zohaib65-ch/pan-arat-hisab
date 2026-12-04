@@ -153,7 +153,7 @@ function syncMemoDateFilterUI(): void {
   ];
   btnMap.forEach(({ el, active }) => {
     if (!el) return;
-    el.className = `btn ${active ? 'btn-primary' : 'btn-secondary'} btn-sm`;
+    el.className = `btn ${active ? 'btn-primary bg-[#166534] text-[#ffffff] [border:1px_solid_#14532d] font-bold hover:bg-[#14532d] hover:border-[#14532d]' : 'btn-secondary bg-[#ffffff] text-[#334155] border-[#cbd5e1] hover:bg-[#f8fafc] hover:border-[#94a3b8]'} btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-7 [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10`;
   });
 
   if (singleWrap) singleWrap.style.display = state.mode === 'single' ? 'flex' : 'none';
@@ -709,7 +709,7 @@ function renderMemoCustomerList(): void {
 
       return `
         <div
-          class="memo-cust-item ${isSelected ? 'selected' : ''}"
+          class="memo-cust-item ${isSelected ? 'selected' : ''} not-print:[#customer-cash-memo-modal_&]:py-2.5! not-print:[#customer-cash-memo-modal_&]:px-3! not-print:[#customer-cash-memo-modal_&>div:first-child>span:first-child]:text-[16px]! not-print:[#customer-cash-memo-modal_&>div:first-child>span:last-child]:text-[13px]! not-print:[#customer-cash-memo-modal_&>div:last-child>span]:text-[13px]!"
           onclick="window.selectCustomerForCashMemo('${escapeHtml(c.customerId)}')"
           style="
             display: flex;
@@ -1032,56 +1032,56 @@ export function renderCustomerCashMemoPrintContainer(
         : (tx.recordedBy ? escapeHtml(tx.recordedBy) : tx.kachiName);
       return `
         <tr class="pos-row">
-          <td class="pos-col-dag">${writerDisplay}</td>
-          <td class="pos-col-qty">${toBengaliNumber(tx.quantity)}</td>
-          <td class="pos-col-rate">${toBengaliNumber(tx.rate)}</td>
-          <td class="pos-col-total">${formatPrintNumberBengali(tx.total)}</td>
+          <td class="pos-col-dag text-left w-[44%] [word-break:break-word]">${writerDisplay}</td>
+          <td class="pos-col-qty text-right w-[16%] font-bold">${toBengaliNumber(tx.quantity)}</td>
+          <td class="pos-col-rate text-right w-[18%] font-semibold">${toBengaliNumber(tx.rate)}</td>
+          <td class="pos-col-total text-right w-[22%] font-extrabold">${formatPrintNumberBengali(tx.total)}</td>
         </tr>
       `;
     })
     .join('');
 
   container.innerHTML = `
-    <div class="pos-thermal-receipt pos-${paperSize}">
+    <div class="pos-thermal-receipt pos-${paperSize} my-0 mx-auto bg-[#ffffff] text-[#000000] font-[Hind_Siliguri,SolaimanLipi,monospace,sans-serif] box-border text-left [&.pos-80mm]:py-[4mm] [&.pos-80mm]:px-[3mm] [&.pos-80mm]:w-[76mm] [&.pos-80mm]:[max-width:320px] [&.pos-80mm]:text-[13px] [&.pos-80mm]:leading-[1.35] [&&.pos-58mm]:py-[2mm] [&&.pos-58mm]:px-[1.5mm] [&&.pos-58mm]:w-[52mm] [&&.pos-58mm]:max-w-55 [&&.pos-58mm]:text-[11px] [&&.pos-58mm]:leading-tight print:[body.is-printing-pos-memo.paper-58mm_&]:py-[2mm]! print:[body.is-printing-pos-memo.paper-58mm_&]:px-[1mm]! print:[body.is-printing-pos-memo.paper-58mm_&]:w-[54mm]! print:[body.is-printing-pos-memo.paper-58mm_&]:max-w-[54mm]! print:[body.is-printing-pos-memo.paper-58mm_&]:text-[11px]! print:[body.is-printing-pos-memo.paper-80mm_&]:py-[3mm]! print:[body.is-printing-pos-memo.paper-80mm_&]:px-[2mm]! print:[body.is-printing-pos-memo.paper-80mm_&]:w-[76mm]! print:[body.is-printing-pos-memo.paper-80mm_&]:max-w-[76mm]! print:[body.is-printing-pos-memo.paper-80mm_&]:text-[13px]! print:[body.is-printing-pos-memo_&]:[box-shadow:none]! print:[body.is-printing-pos-memo_&]:[border:none]! print:[body.is-printing-pos-memo_&]:bg-[#ffffff]! print:[body.is-printing-pos-memo_&]:text-[#000000]!">
       <!-- Header -->
-      <div class="pos-header">
-        <div class="pos-shop-title">${escapeHtml((profile.ownerName || profile.aratName || '').replace(/^প্রোঃ\s*/, ''))}</div>
+      <div class="pos-header text-center mb-0.5">
+        <div class="pos-shop-title text-[15px] font-black leading-[1.2] [.pos-thermal-receipt.pos-58mm_&]:text-[12.5px]">${escapeHtml((profile.ownerName || profile.aratName || '').replace(/^প্রোঃ\s*/, ''))}</div>
       </div>
 
-      <div class="pos-divider"></div>
+      <div class="pos-divider my-1 mx-0 [border-top:1px_dashed_#000000] print:[body.is-printing-pos-memo_&]:border-[#000000]! print:[body.is-printing-pos-memo_&]:text-[#000000]!"></div>
 
       <!-- Wholesaler & Date Info -->
-      <div class="pos-info-block">
-        <div class="pos-info-row">
-          <span class="pos-lbl">পাইকার:</span>
-          <span class="pos-val-strong">${escapeHtml(data.customer.name)}</span>
+      <div class="pos-info-block text-[11.5px] leading-[1.35] [.pos-thermal-receipt.pos-58mm_&]:text-[10px] [.pos-thermal-receipt.pos-58mm_&]:leading-tight">
+        <div class="pos-info-row gap-1 flex justify-start items-baseline flex-wrap">
+          <span class="pos-lbl font-bold">পাইকার:</span>
+          <span class="pos-val-strong font-black text-[1.05em]">${escapeHtml(data.customer.name)}</span>
         </div>
-        <div class="pos-info-row">
-          <span class="pos-lbl">কোড:</span>
-          <span class="pos-val">${codeDisplay || '-'}</span>
-          <span class="pos-lbl-spacer">|</span>
-          <span class="pos-lbl">মোবাইল:</span>
-          <span class="pos-val">${toBengaliNumber(data.customer.mobile || '') || '-'}</span>
+        <div class="pos-info-row gap-1 flex justify-start items-baseline flex-wrap">
+          <span class="pos-lbl font-bold">কোড:</span>
+          <span class="pos-val font-semibold">${codeDisplay || '-'}</span>
+          <span class="pos-lbl-spacer my-0 mx-px text-[#555555] text-[10px]">|</span>
+          <span class="pos-lbl font-bold">মোবাইল:</span>
+          <span class="pos-val font-semibold">${toBengaliNumber(data.customer.mobile || '') || '-'}</span>
         </div>
-        <div class="pos-info-row">
-          <span class="pos-lbl">তারিখ:</span>
-          <span class="pos-val">${data.formattedDate}</span>
-          <span class="pos-lbl-spacer">|</span>
-          <span class="pos-lbl">সময়:</span>
-          <span class="pos-val">${data.formattedTime}</span>
+        <div class="pos-info-row gap-1 flex justify-start items-baseline flex-wrap">
+          <span class="pos-lbl font-bold">তারিখ:</span>
+          <span class="pos-val font-semibold">${data.formattedDate}</span>
+          <span class="pos-lbl-spacer my-0 mx-px text-[#555555] text-[10px]">|</span>
+          <span class="pos-lbl font-bold">সময়:</span>
+          <span class="pos-val font-semibold">${data.formattedTime}</span>
         </div>
       </div>
 
-      <div class="pos-divider"></div>
+      <div class="pos-divider my-1 mx-0 [border-top:1px_dashed_#000000] print:[body.is-printing-pos-memo_&]:border-[#000000]! print:[body.is-printing-pos-memo_&]:text-[#000000]!"></div>
 
       <!-- Itemized Toka Table -->
-      <table class="pos-table">
+      <table class="pos-table my-0.5 mx-0 w-full border-collapse [&_th]:py-0.75 [&_th]:px-0.5 [&_th]:text-[11.5px] [&_th]:font-extrabold [&_th]:[border-bottom:1px_dashed_#000000] [.pos-thermal-receipt.pos-58mm_&_th]:py-0.5 [.pos-thermal-receipt.pos-58mm_&_th]:px-px [.pos-thermal-receipt.pos-58mm_&_th]:text-[10px] [&&_td]:py-0.75 [&&_td]:px-0.5 [&&_td]:text-[11.5px] [&_td]:align-top [.pos-thermal-receipt.pos-58mm_&&_td]:py-0.5 [.pos-thermal-receipt.pos-58mm_&&_td]:px-px [.pos-thermal-receipt.pos-58mm_&&_td]:text-[10px] print:[body.is-printing-pos-memo_&_th]:border-[#000000]! print:[body.is-printing-pos-memo_&_th]:text-[#000000]! print:[body.is-printing-pos-memo_&&_td]:border-[#000000]! print:[body.is-printing-pos-memo_&&_td]:text-[#000000]!">
         <thead>
           <tr>
-            <th class="pos-col-dag">দাগ/লেখক</th>
-            <th class="pos-col-qty">বিরা</th>
-            <th class="pos-col-rate">দর</th>
-            <th class="pos-col-total">টাকা</th>
+            <th class="pos-col-dag text-left w-[44%] [word-break:break-word]">দাগ/লেখক</th>
+            <th class="pos-col-qty text-right w-[16%] font-bold">বিরা</th>
+            <th class="pos-col-rate text-right w-[18%] font-semibold">দর</th>
+            <th class="pos-col-total text-right w-[22%] font-extrabold">টাকা</th>
           </tr>
         </thead>
         <tbody>
@@ -1089,35 +1089,35 @@ export function renderCustomerCashMemoPrintContainer(
         </tbody>
       </table>
 
-      <div class="pos-divider"></div>
+      <div class="pos-divider my-1 mx-0 [border-top:1px_dashed_#000000] print:[body.is-printing-pos-memo_&]:border-[#000000]! print:[body.is-printing-pos-memo_&]:text-[#000000]!"></div>
 
       <!-- Totals -->
-      <div class="pos-totals-block">
-        <div class="pos-totals-row">
+      <div class="pos-totals-block leading-[1.4]">
+        <div class="pos-totals-row flex justify-between items-baseline text-[11.5px] [.pos-thermal-receipt.pos-58mm_&]:text-[10px]">
           <span>মোট বিরা:</span>
-          <span class="pos-val-strong">${toBengaliNumber(data.totalQuantity)} বিরা (${toBengaliNumber(data.transactions.length)}টি এন্ট্রি)</span>
+          <span class="pos-val-strong font-black text-[1.05em]">${toBengaliNumber(data.totalQuantity)} বিরা (${toBengaliNumber(data.transactions.length)}টি এন্ট্রি)</span>
         </div>
-        <div class="pos-grand-row">
-          <span class="pos-grand-label">সর্বমোট টাকা:</span>
-          <span class="pos-grand-value">৳ ${formatPrintNumberBengali(data.totalAmount)}</span>
+        <div class="pos-grand-row flex justify-between items-baseline mt-0.5">
+          <span class="pos-grand-label text-[13.5px] font-black [.pos-thermal-receipt.pos-58mm_&]:text-[12px]">সর্বমোট টাকা:</span>
+          <span class="pos-grand-value text-[16.5px] font-black [.pos-thermal-receipt.pos-58mm_&]:text-[14.5px]">৳ ${formatPrintNumberBengali(data.totalAmount)}</span>
         </div>
       </div>
 
-      <div class="pos-divider"></div>
+      <div class="pos-divider my-1 mx-0 [border-top:1px_dashed_#000000] print:[body.is-printing-pos-memo_&]:border-[#000000]! print:[body.is-printing-pos-memo_&]:text-[#000000]!"></div>
 
       <!-- Signatures & Footer -->
-      <div class="pos-signatures">
-        <div class="pos-sig-box">
-          <div class="pos-sig-line"></div>
+      <div class="pos-signatures flex justify-between mt-3.5 pt-0.5 text-[10.5px] font-bold [.pos-thermal-receipt.pos-58mm_&]:mt-2.5 [.pos-thermal-receipt.pos-58mm_&]:text-[9.5px]">
+        <div class="pos-sig-box text-center w-[42%]">
+          <div class="pos-sig-line [border-top:1px_dashed_#000000] mb-0.5 print:[body.is-printing-pos-memo_&]:border-[#000000]! print:[body.is-printing-pos-memo_&]:text-[#000000]!"></div>
           <span>ক্রেতার স্বাক্ষর</span>
         </div>
-        <div class="pos-sig-box">
-          <div class="pos-sig-line"></div>
+        <div class="pos-sig-box text-center w-[42%]">
+          <div class="pos-sig-line [border-top:1px_dashed_#000000] mb-0.5 print:[body.is-printing-pos-memo_&]:border-[#000000]! print:[body.is-printing-pos-memo_&]:text-[#000000]!"></div>
           <span>আড়ত স্বাক্ষর</span>
         </div>
       </div>
 
-      <div class="pos-footer" style="text-align: center; margin-top: 5px; padding-top: 3px; border-top: 1px dashed #cbd5e1;">
+      <div class="pos-footer text-center mt-2 text-[10.5px] [.pos-thermal-receipt.pos-58mm_&]:mt-1.25 [.pos-thermal-receipt.pos-58mm_&]:text-[9.5px]" style="text-align: center; margin-top: 5px; padding-top: 3px; border-top: 1px dashed #cbd5e1;">
         <div class="memo-footer-line" style="font-size: ${paperSize === '58mm' ? '9.5px' : '10.5px'}; font-weight: 600; color: #334155; line-height: 1.35; text-align: center; margin: 1px 0;">হিসাব যাচাই করে মূল্য পরিশোধ করুন • ধন্যবাদ, আবার আসবেন</div>
         <div class="memo-footer-line memo-footer-branding" style="font-size: ${paperSize === '58mm' ? '9.5px' : '10.5px'}; font-weight: 700; color: #334155; line-height: 1.35; text-align: center; letter-spacing: 0.3px; margin: 1px 0;">Powered by amararot</div>
       </div>
@@ -1437,7 +1437,7 @@ export function buildCustomerCashMemoHtml(
   </style>
 </head>
 <body>
-  <div class="memo-screen-toolbar no-print">
+  <div class="memo-screen-toolbar no-print print:hidden!">
     <button type="button" class="memo-tool-btn memo-tool-btn-primary" onclick="window.print()">
       🖨️ প্রিন্ট করুন (${paperSize})
     </button>

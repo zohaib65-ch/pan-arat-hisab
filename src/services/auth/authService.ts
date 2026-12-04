@@ -1,7 +1,8 @@
 /**
  * Client-Side Auth, Multi-Arot Tenant Session & Granular Permission Service
- * Holds the server-verified Bearer token strictly in JavaScript memory
- * (never in localStorage or sessionStorage).
+ * Holds the server-verified Bearer token in memory and mirrors it to localStorage
+ * so a page refresh keeps the user signed in. On startup the stored session is
+ * re-validated with /api/auth/me; an expired or revoked session is discarded.
  */
 
 import type {
@@ -54,6 +55,32 @@ export interface ArotUsersResponse {
   auditLogs?: SecurityAuditLogEntry[];
 }
 
+const SESSION_STORAGE_KEY = 'amararot_auth_session_v1';
+
+function readStoredSession(): AuthSession | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AuthSession;
+    if (!parsed?.token || !parsed.user) return null;
+    if (parsed.expiresAt && Date.parse(parsed.expiresAt) <= Date.now()) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredSession(session: AuthSession | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (session?.token) window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+    else window.localStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    // storage unavailable (private mode / quota): session stays memory-only
+  }
+}
+
 class AuthService {
   private session: AuthSession | null = null;
   private listeners: Array<(session: AuthSession | null) => void> = [];
@@ -68,6 +95,7 @@ class AuthService {
   }
 
   private notifyListeners(): void {
+    writeStoredSession(this.session);
     const snap = this.session ? { ...this.session } : null;
     for (const listener of this.listeners) {
       try {
@@ -374,6 +402,44 @@ class AuthService {
       return { ok: true, session: nextSession };
     } catch {
       return { ok: false, error: 'সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি।' };
+    }
+  }
+
+  /**
+   * Restore a session saved before a page refresh. Validates it with the server
+   * and re-opens the arot workspace. Returns true when the user is signed in again.
+   */
+  public async restoreSession(): Promise<boolean> {
+    if (this.session) return true;
+    const stored = readStoredSession();
+    if (!stored) {
+      writeStoredSession(null);
+      return false;
+    }
+    try {
+      const res = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${stored.token}` } });
+      const data = res.ok ? await res.json() : null;
+      if (!data?.ok || !data.user) {
+        if (res.status === 401 || res.status === 403) writeStoredSession(null);
+        return false;
+      }
+      const restored: AuthSession = {
+        token: stored.token,
+        user: data.user,
+        arot: data.arot || null,
+        inspectedArot: data.inspectedArot || null,
+        inspectionReadOnly: Boolean(data.inspectionReadOnly),
+        expiresAt: data.expiresAt || stored.expiresAt,
+      };
+      this.session = restored;
+      const workspace = restored.user.role === 'platform_super_admin' ? restored.inspectedArot : restored.arot;
+      if (workspace && this.workspaceSwitchHandler) {
+        await this.workspaceSwitchHandler(workspace.arotId, workspace, restored.user.role === 'platform_super_admin' ? restored.inspectionReadOnly : false);
+      }
+      this.notifyListeners();
+      return true;
+    } catch {
+      return false;
     }
   }
 

@@ -110,13 +110,13 @@ export function renderCustomerTable(): void {
     const tok = getCustomerSearchTokens(cust);
     const statusHtml =
       cust.status === 'active'
-        ? '<span class="status-badge status-active">সক্রিয়</span>'
-        : '<span class="status-badge status-inactive">নিষ্ক্রিয়</span>';
+        ? '<span class="status-badge status-active py-0.75 px-2 gap-1.25 inline-flex items-center rounded-xl text-[12px] font-semibold bg-[#ecfdf5] text-[#059669] [border:1px_solid_#a7f3d0]">সক্রিয়</span>'
+        : '<span class="status-badge status-inactive py-0.75 px-2 gap-1.25 inline-flex items-center rounded-xl text-[12px] font-semibold bg-[#f1f5f9] text-[#64748b] [border:1px_solid_#cbd5e1]">নিষ্ক্রিয়</span>';
 
     rowsHtml[i] = `
       <tr id="cust-row-${cust.customerId}">
         <td>
-          <span class="code-badge">${tok.formattedCodeBn}</span>
+          <span class="code-badge py-0.5 px-1.5 font-[ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace] text-[12.5px] font-bold text-[#0284c7] bg-[#f0f9ff] [border:1px_solid_#bae6fd] [&&]:rounded-sm">${tok.formattedCodeBn}</span>
         </td>
         <td style="font-weight: 600; color: #0f172a;">
           ${escapeHtml(cust.name)}
@@ -129,14 +129,14 @@ export function renderCustomerTable(): void {
         </td>
         <td>${statusHtml}</td>
         <td style="text-align: right;">
-          <div class="action-btn-group" style="justify-content: flex-end; gap: 4px;">
-            <button type="button" class="btn btn-secondary btn-sm" onclick="viewCustomerDetails('${cust.customerId}')" title="বিবরণ দেখুন">
+          <div class="action-btn-group gap-1.5 flex items-center" style="justify-content: flex-end; gap: 4px;">
+            <button type="button" class="btn btn-secondary btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-7 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]" onclick="viewCustomerDetails('${cust.customerId}')" title="বিবরণ দেখুন">
               বিবরণ
             </button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="openEditCustomerModal('${cust.customerId}')" title="তথ্য সম্পাদনা করুন">
+            <button type="button" class="btn btn-secondary btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-7 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]" onclick="openEditCustomerModal('${cust.customerId}')" title="তথ্য সম্পাদনা করুন">
               সম্পাদনা
             </button>
-            <button type="button" class="btn btn-sm" style="background-color: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; font-weight: 700;" onclick="openDeleteCustomerModal('${cust.customerId}')" title="পাইকার মুছে ফেলুন">
+            <button type="button" class="btn btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-7 [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10" style="background-color: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; font-weight: 700;" onclick="openDeleteCustomerModal('${cust.customerId}')" title="পাইকার মুছে ফেলুন">
               ডিলিট
             </button>
           </div>
@@ -153,7 +153,7 @@ export function renderCustomerTable(): void {
         <td colspan="6" style="text-align: center; padding: 12px; background: #f8fafc;">
           <button
             type="button"
-            class="btn btn-secondary"
+            class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] font-[inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
             onclick="window.loadMoreCustomers()"
             style="font-weight: 700; color: #166534; background: #f0fdf4; border: 1.5px solid #86efac; padding: 7px 18px;"
           >

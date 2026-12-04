@@ -37,11 +37,20 @@ class SyncService {
     this.initAuthSubscription();
   }
 
+  private getSyncTargetArotId(): string | null {
+    const session = authService.getSession();
+    if (!session || !session.token) return null;
+    if (session.user.role === 'platform_super_admin') {
+      return session.inspectedArot?.arotId || null;
+    }
+    return session.user.arotId || session.arot?.arotId || null;
+  }
+
   private initAuthSubscription(): void {
     if (typeof window === 'undefined') return;
     authService.subscribe((session) => {
-      if (session && session.token) {
-        const arotId = authService.getActiveArotId();
+      const arotId = this.getSyncTargetArotId();
+      if (session && session.token && arotId) {
         if (this.isOnline) {
           this.connectRealtimeStream(arotId, session.token);
           if (this.getPendingCount() > 0) {
@@ -87,8 +96,9 @@ class SyncService {
             if (this.streamReconnectTimer) clearTimeout(this.streamReconnectTimer);
             this.streamReconnectTimer = setTimeout(() => {
               const s = authService.getSession();
-              if (s?.token && this.isOnline) {
-                this.connectRealtimeStream(authService.getActiveArotId(), s.token);
+              const targetArotId = this.getSyncTargetArotId();
+              if (s?.token && targetArotId && this.isOnline) {
+                this.connectRealtimeStream(targetArotId, s.token);
               }
             }, 5000);
           }
@@ -177,8 +187,9 @@ class SyncService {
       this.isOnline = true;
       this.notifyListeners();
       const s = authService.getSession();
-      if (s?.token) {
-        this.connectRealtimeStream(authService.getActiveArotId(), s.token);
+      const targetArotId = this.getSyncTargetArotId();
+      if (s?.token && targetArotId) {
+        this.connectRealtimeStream(targetArotId, s.token);
       }
       // Try processing pending queue when back online
       this.processQueue().catch(() => {});
@@ -410,6 +421,16 @@ class SyncService {
       };
     }
 
+    const arotId = this.getSyncTargetArotId();
+    if (!arotId) {
+      return {
+        success: false,
+        syncedCount: 0,
+        pendingCount: this.getPendingCount(),
+        message: 'ক্লাউড সিঙ্কের জন্য অনুগ্রহ করে একটি আড়তে প্রবেশ করুন।',
+      };
+    }
+
     const batch = this.queue.filter((i) => i.status === 'pending' || i.status === 'failed');
     if (batch.length === 0) {
       this.lastError = null;
@@ -422,7 +443,6 @@ class SyncService {
       };
     }
 
-    const arotId = authService.getActiveArotId();
     this.isSyncing = true;
     this.lastError = null;
     for (const item of batch) {

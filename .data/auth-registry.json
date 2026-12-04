@@ -162,6 +162,17 @@
       "targetArotId": null,
       "action": "LOGIN_SUCCESS",
       "summary": "Yvette Vaughn (hylefudy) সফলভাবে লগইন করেছেন।"
+    },
+    {
+      "id": "sec_audit_1796402130044_7473ac10",
+      "timestamp": "2026-12-04T16:35:30.044Z",
+      "actorUserId": "unknown",
+      "actorUsername": "nizejefix",
+      "actorName": "nizejefix",
+      "actorRole": "staff",
+      "targetArotId": null,
+      "action": "LOGIN_FAILED",
+      "summary": "অবৈধ লগইন চেষ্টা: nizejefix"
     }
   ]
 }

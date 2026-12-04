@@ -1,9 +1,27 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { TOKA_HISAB_SHELL_HTML } from './tokaHisabShellHtml';
-
-const SHELL_MARKUP = { __html: TOKA_HISAB_SHELL_HTML };
+import { AuthScreen } from './auth/AuthScreen';
+import { AuthAndAdminModals } from './auth/AuthAndAdminModals';
+import { BakiModals } from './baki/BakiModals';
+import { BakiView } from './baki/BakiView';
+import { CashModals } from './cash/CashModals';
+import { CashView } from './cash/CashView';
+import { ChalanModals } from './chalan/ChalanModals';
+import { ChalanView } from './chalan/ChalanView';
+import { AppHeader } from './common/AppHeader';
+import { CustomerModals } from './customer/CustomerModals';
+import { CustomerView } from './customer/CustomerView';
+import { DagSomostiView } from './dagSomosti/DagSomostiView';
+import { DashboardView } from './dashboard/DashboardView';
+import { KotiyanModals } from './kotiyan/KotiyanModals';
+import { KotiyanView } from './kotiyan/KotiyanView';
+import { RestoreModals } from './restore/RestoreModals';
+import { RestoreView } from './restore/RestoreView';
+import { SuperAdminView } from './superAdmin/SuperAdminView';
+import { TokaModals } from './toka/TokaModals';
+import { TokaView } from './toka/TokaView';
+import { UsersView } from './users/UsersView';
 
 export default function TokaHisabApp() {
   const initializedRef = useRef(false);
@@ -28,10 +46,38 @@ export default function TokaHisabApp() {
   }, []);
 
   return (
-    <div
-      id="toka-hisab-next-root"
-      suppressHydrationWarning
-      dangerouslySetInnerHTML={SHELL_MARKUP}
-    />
+    <div id="toka-hisab-next-root">
+      <AuthScreen />
+
+      <div id="app-shell-root" style={{ display: 'none' }}>
+        <div className="container">
+          <AppHeader />
+          <SuperAdminView />
+          <DashboardView />
+          <TokaView />
+          <KotiyanView />
+          <ChalanView />
+          <DagSomostiView />
+          <CustomerView />
+          <BakiView />
+          <CashView />
+          <RestoreView />
+          <UsersView />
+          <div
+            className="customer-cash-memo-print-container print-only"
+            id="customer-cash-memo-print-container"
+          />
+        </div>
+
+        <TokaModals />
+        <CustomerModals />
+        <ChalanModals />
+        <KotiyanModals />
+        <BakiModals />
+        <CashModals />
+        <RestoreModals />
+        <AuthAndAdminModals />
+      </div>
+    </div>
   );
 }

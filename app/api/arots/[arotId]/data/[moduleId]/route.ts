@@ -145,6 +145,8 @@ export async function POST(
     );
   }
 
+  await authStore.flushPendingMongoSync();
+
   publishArotSyncEvent({
     arotId,
     seq: getLatestArotSeq(arotId) + 1,

@@ -14,5 +14,6 @@ export async function POST(req: Request) {
   if (!resChange.ok) {
     return NextResponse.json(resChange, { status: 400 });
   }
+  await authStore.flushPendingMongoSync();
   return NextResponse.json(resChange);
 }

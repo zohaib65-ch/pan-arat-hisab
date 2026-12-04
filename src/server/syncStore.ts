@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { authStore } from './authStore';
+import { ensureSubdir, resolveWritableDataRoot, writeJsonFileAtomic } from './dataDir';
 import { getMongoDb, isMongoConfigured } from './mongodb';
 import type { ArotUserPublic } from '../types/auth';
 import type { SyncQueueItem } from '../types/index';
@@ -38,12 +39,9 @@ const listenersMap: Map<string, Set<SyncListener>> = (globalForSync.__tokaHisabS
   new Map());
 const seqMap: Map<string, number> = (globalForSync.__tokaHisabArotSeq ??= new Map());
 
-const DATA_ROOT = path.resolve(process.cwd(), '.data');
-const SYNC_DIR = path.resolve(DATA_ROOT, 'sync-events');
-const BACKUP_DIR = path.resolve(DATA_ROOT, 'backups');
-
-fs.mkdirSync(SYNC_DIR, { recursive: true });
-fs.mkdirSync(BACKUP_DIR, { recursive: true });
+const DATA_ROOT = resolveWritableDataRoot();
+const SYNC_DIR = ensureSubdir(DATA_ROOT, 'sync-events');
+const BACKUP_DIR = ensureSubdir(DATA_ROOT, 'backups');
 
 function safeArotFile(dir: string, arotId: string, prefix: string): string | null {
   if (!/^[a-zA-Z0-9_-]{3,48}$/.test(arotId)) return null;
@@ -109,9 +107,7 @@ function saveLocalSyncLog(arotId: string, log: LocalSyncLog): void {
     seq: log.seq,
     processedKeys: log.processedKeys.slice(-5000),
   };
-  const tmp = `${fp}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(trimmed), 'utf8');
-  fs.renameSync(tmp, fp);
+  writeJsonFileAtomic(fp, JSON.stringify(trimmed));
 }
 
 export async function applySyncBatch(
@@ -204,6 +200,7 @@ export async function applySyncBatch(
 
   if (existingEvents.length > 0 && syncedQueueIds.length > skippedDuplicateIds.length) {
     authStore.saveArotModuleData(arotId, syncLogKey, existingEvents.slice(-1000));
+    await authStore.flushPendingMongoSync();
   }
 
   seqMap.set(arotId, seq);
@@ -264,9 +261,7 @@ export async function createTenantBackup(
     const list = await listTenantBackupsLocal(fp);
     list.unshift(record);
     const trimmed = list.slice(0, 25);
-    const tmp = `${fp}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(trimmed), 'utf8');
-    fs.renameSync(tmp, fp);
+    writeJsonFileAtomic(fp, JSON.stringify(trimmed));
   }
 
   const { bundle: _omit, ...meta } = record;
@@ -343,6 +338,7 @@ export async function restoreTenantBackup(
   if (!ok) {
     return { ok: false, error: 'ব্যাকআপ পুনরুদ্ধার ব্যর্থ হয়েছে।' };
   }
+  await authStore.flushPendingMongoSync();
 
   return { ok: true, restoredKeys: Object.keys(targetBundle) };
 }

@@ -7,6 +7,12 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  ensureSubdir,
+  isServerlessRuntime,
+  resolveWritableDataRoot,
+  writeJsonFileAtomic,
+} from './dataDir';
 import { getMongoDb, isMongoConfigured } from './mongodb';
 import {
   type ArotAccount,
@@ -49,9 +55,6 @@ interface AuthRegistryData {
   auditLogs: SecurityAuditLogEntry[];
 }
 
-const DATA_ROOT_DIR = path.resolve(process.cwd(), '.data');
-const REGISTRY_FILE_PATH = path.resolve(DATA_ROOT_DIR, 'auth-registry.json');
-const AROT_DATA_DIR = path.resolve(DATA_ROOT_DIR, 'arot-data');
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 
 // Session signing secret from env with ephemeral secure fallback (shared across Next.js route chunks)
@@ -150,14 +153,13 @@ export class AuthStore {
   private mongoHydrated = false;
   private mongoHydrationPromise: Promise<void> | null = null;
   private hydratedArots = new Set<string>();
+  private arotBundlesCache = new Map<string, Record<string, unknown>>();
   private lastMongoSyncPromise: Promise<void> = Promise.resolve();
 
   constructor(customDataDir?: string) {
-    const baseDir = customDataDir ? path.resolve(customDataDir) : DATA_ROOT_DIR;
+    const baseDir = resolveWritableDataRoot(customDataDir);
     this.storageFilePath = path.resolve(baseDir, 'auth-registry.json');
-    this.arotDataDir = path.resolve(baseDir, 'arot-data');
-    fs.mkdirSync(baseDir, { recursive: true });
-    fs.mkdirSync(this.arotDataDir, { recursive: true });
+    this.arotDataDir = ensureSubdir(baseDir, 'arot-data');
     this.registry = this.loadOrInitRegistry();
   }
 
@@ -242,9 +244,7 @@ export class AuthStore {
     if (data.auditLogs.length > 2000) {
       data.auditLogs = data.auditLogs.slice(-2000);
     }
-    const tmpPath = `${this.storageFilePath}.tmp`;
-    fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
-    fs.renameSync(tmpPath, this.storageFilePath);
+    writeJsonFileAtomic(this.storageFilePath, JSON.stringify(data, null, 2));
     if (isMongoConfigured()) {
       const snapshot = structuredClone(data);
       this.enqueueMongoTask(() => this.syncRegistryToMongo(snapshot));
@@ -302,11 +302,13 @@ export class AuthStore {
   }
 
   public async ensureMongoHydrated(): Promise<void> {
-    if (!isMongoConfigured() || this.mongoHydrated) return;
+    if (!isMongoConfigured()) return;
+    if (!isServerlessRuntime() && this.mongoHydrated) return;
     if (this.mongoHydrationPromise) return this.mongoHydrationPromise;
 
     this.mongoHydrationPromise = (async () => {
       try {
+        await this.lastMongoSyncPromise;
         const db = await getMongoDb();
         if (!db) return;
 
@@ -340,9 +342,7 @@ export class AuthStore {
             sessions: sessionsMap,
             auditLogs: auditLogs.reverse(),
           };
-          const tmpPath = `${this.storageFilePath}.tmp`;
-          fs.writeFileSync(tmpPath, JSON.stringify(this.registry, null, 2), 'utf8');
-          fs.renameSync(tmpPath, this.storageFilePath);
+          writeJsonFileAtomic(this.storageFilePath, JSON.stringify(this.registry, null, 2));
         }
         this.mongoHydrated = true;
       } catch (err) {
@@ -356,21 +356,23 @@ export class AuthStore {
   }
 
   public async hydrateArotBundleFromMongo(arotId: string): Promise<void> {
-    if (!isMongoConfigured() || this.hydratedArots.has(arotId)) return;
+    if (!isMongoConfigured()) return;
+    if (!isServerlessRuntime() && this.hydratedArots.has(arotId)) return;
     const filePath = this.resolveArotDataFilePath(arotId);
     if (!filePath) return;
     try {
+      await this.lastMongoSyncPromise;
       const db = await getMongoDb();
       if (!db) return;
       const doc = await db
         .collection<{ arotId: string; bundle: Record<string, unknown> }>('arot_module_data')
         .findOne({ arotId }, { projection: { _id: 0 } });
       if (doc && doc.bundle && typeof doc.bundle === 'object') {
-        const tmp = `${filePath}.tmp`;
-        fs.writeFileSync(tmp, JSON.stringify(doc.bundle), 'utf8');
-        fs.renameSync(tmp, filePath);
+        this.arotBundlesCache.set(arotId, doc.bundle);
+        writeJsonFileAtomic(filePath, JSON.stringify(doc.bundle));
       } else if (fs.existsSync(filePath)) {
         const localBundle = this.getArotDataBundle(arotId);
+        this.arotBundlesCache.set(arotId, localBundle);
         await db.collection('arot_module_data').updateOne(
           { arotId },
           { $set: { arotId, bundle: localBundle, updatedAt: nowIso() } },
@@ -1296,13 +1298,18 @@ export class AuthStore {
 
   public getArotDataBundle(arotId: string): Record<string, unknown> {
     const filePath = this.resolveArotDataFilePath(arotId);
-    if (!filePath || !fs.existsSync(filePath)) return {};
-    try {
-      const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-      return parsed && typeof parsed === 'object' ? parsed : {};
-    } catch {
-      return {};
+    if (!filePath) return {};
+    if (fs.existsSync(filePath)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+        const bundle = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {};
+        this.arotBundlesCache.set(arotId, bundle);
+        return bundle;
+      } catch {
+        return this.arotBundlesCache.get(arotId) ?? {};
+      }
     }
+    return this.arotBundlesCache.get(arotId) ?? {};
   }
 
   public saveArotModuleData(
@@ -1312,12 +1319,11 @@ export class AuthStore {
   ): boolean {
     const filePath = this.resolveArotDataFilePath(arotId);
     if (!filePath) return false;
-    const bundle = this.getArotDataBundle(arotId);
+    const bundle = { ...this.getArotDataBundle(arotId) };
     bundle[moduleKey] = payload;
     bundle.updatedAt = nowIso();
-    const tmp = `${filePath}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(bundle), 'utf8');
-    fs.renameSync(tmp, filePath);
+    this.arotBundlesCache.set(arotId, bundle);
+    writeJsonFileAtomic(filePath, JSON.stringify(bundle));
     if (isMongoConfigured()) {
       const bundleClone = structuredClone(bundle);
       this.enqueueMongoTask(async () => {
@@ -1337,9 +1343,8 @@ export class AuthStore {
     const filePath = this.resolveArotDataFilePath(arotId);
     if (!filePath || !bundle || typeof bundle !== 'object') return false;
     const sanitized = { ...bundle, updatedAt: nowIso() };
-    const tmp = `${filePath}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(sanitized), 'utf8');
-    fs.renameSync(tmp, filePath);
+    this.arotBundlesCache.set(arotId, sanitized);
+    writeJsonFileAtomic(filePath, JSON.stringify(sanitized));
     if (isMongoConfigured()) {
       const bundleClone = structuredClone(sanitized);
       this.enqueueMongoTask(async () => {

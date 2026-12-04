@@ -23,5 +23,6 @@ export async function POST(
   if (!result.ok) {
     return NextResponse.json(result, { status: 400 });
   }
+  await authStore.flushPendingMongoSync();
   return NextResponse.json(result);
 }

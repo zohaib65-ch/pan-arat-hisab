@@ -7,5 +7,6 @@ export async function POST(req: Request) {
   if (!authed.ok) return authed.response;
   const { auth } = authed;
   authStore.logout(auth.session.sessionId, auth.user);
+  await authStore.flushPendingMongoSync();
   return NextResponse.json({ ok: true });
 }

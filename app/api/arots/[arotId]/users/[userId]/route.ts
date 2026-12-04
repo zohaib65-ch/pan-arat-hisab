@@ -31,5 +31,6 @@ export async function PATCH(
       status: result.error?.includes('শুধুমাত্র আড়ত অ্যাডমিন') ? 403 : 400,
     });
   }
+  await authStore.flushPendingMongoSync();
   return NextResponse.json(result);
 }

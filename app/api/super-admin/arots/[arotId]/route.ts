@@ -35,5 +35,6 @@ export async function PATCH(
   if (!result.ok) {
     return NextResponse.json(result, { status: 400 });
   }
+  await authStore.flushPendingMongoSync();
   return NextResponse.json(result);
 }

@@ -8,7 +8,7 @@ export async function POST(req: Request) {
   const adminErr = requirePlatformSuperAdmin(authed.auth);
   if (adminErr) return adminErr;
 
-  return NextResponse.json(
-    authStore.exitArotInspection(authed.auth.session.sessionId, authed.auth.user)
-  );
+  const result = authStore.exitArotInspection(authed.auth.session.sessionId, authed.auth.user);
+  await authStore.flushPendingMongoSync();
+  return NextResponse.json(result);
 }

@@ -65,8 +65,12 @@ function readFormValue(form: HTMLFormElement | null, name: string): string {
 }
 
 function formFromEvent(e: Event): HTMLFormElement | null {
-  const t = (e.currentTarget || e.target) as HTMLElement | null;
-  return t instanceof HTMLFormElement ? t : (t?.closest('form') ?? null);
+  // React passes the native event, whose currentTarget is the React root, not the form.
+  for (const c of [e.target, e.currentTarget]) {
+    if (c instanceof HTMLFormElement) return c;
+    if (c instanceof HTMLElement && c.closest('form')) return c.closest('form');
+  }
+  return document.getElementById('auth-login-form') as HTMLFormElement | null;
 }
 
 export function registerAuthReadyCallback(cb: AuthReadyCallback): void {

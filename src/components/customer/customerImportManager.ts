@@ -13,6 +13,7 @@
  * - Persistent saves to both LocalStorage and IndexedDB
  */
 
+import { icon } from '@/src/lib/icons';
 import { storageService } from '../../services/storage/storageService';
 import {
   toBengaliNumber,
@@ -132,7 +133,7 @@ export function handleCustomerImportFileSelect(event: Event): void {
 
   const fileNameEl = document.getElementById('cust-import-file-name');
   if (fileNameEl) {
-    fileNameEl.textContent = `📄 ${file.name} (${Math.round(file.size / 1024)} KB)`;
+    fileNameEl.textContent = `${file.name} (${Math.round(file.size / 1024)} KB)`;
   }
 
   const reader = new FileReader();
@@ -635,7 +636,7 @@ export function renderCustomerPreviewTable(): void {
           onclick="removeCustomerImportRow('${row.id}')"
           title="এই রেকর্ডটি বাদ দিন"
         >
-          ✕
+          ${icon('x')}
         </button>
       </td>
     `;
@@ -824,7 +825,7 @@ export function openCustomerImportResultModal(stats: {
 
   body.innerHTML = `
     <div style="text-align: center; margin-bottom: 16px;">
-      <div style="font-size: 38px; line-height: 1; margin-bottom: 6px;">🎉</div>
+      <div style="font-size: 38px; line-height: 1; margin-bottom: 6px;">${icon('party')}</div>
       <h3 style="font-size: 18px; font-weight: 800; color: #15803d; margin-bottom: 4px;">পাইকার ইমপোর্ট সফল হয়েছে!</h3>
       <p style="font-size: 13px; color: #64748b;">সকল নতুন পাইকার অবিলম্বে দৈনিক টোকা কোড সার্চ ও তালিকায় অন্তর্ভুক্ত হয়েছে।</p>
     </div>
@@ -834,12 +835,12 @@ export function openCustomerImportResultModal(stats: {
         <strong style="color: #0f172a;">${toBengaliNumber(stats.total)} টি</strong>
       </div>
       <div style="display: flex; justify-content: space-between; font-size: 13.5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
-        <span style="color: #166534; font-weight: 700;">✅ সফলভাবে নতুন সংযোজিত:</span>
+        <span style="color: #166534; font-weight: 700;">${icon('circleCheck')} সফলভাবে নতুন সংযোজিত:</span>
         <strong style="color: #15803d; font-weight: 800; font-size: 15px;">${toBengaliNumber(stats.imported)} জন</strong>
       </div>
       ${stats.updated > 0 ? `
         <div style="display: flex; justify-content: space-between; font-size: 13.5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
-          <span style="color: #1d4ed8;">🔄 তথ্য আপডেট করা হয়েছে:</span>
+          <span style="color: #1d4ed8;">${icon('refresh')} তথ্য আপডেট করা হয়েছে:</span>
           <strong style="color: #1d4ed8;">${toBengaliNumber(stats.updated)} জন</strong>
         </div>
       ` : ''}
@@ -849,13 +850,13 @@ export function openCustomerImportResultModal(stats: {
       </div>
       ${stats.duplicatesInFile > 0 ? `
         <div style="display: flex; justify-content: space-between; font-size: 13.5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
-          <span style="color: #b45309;">⚠️ ফাইলে ডুপ্লিকেট বাদ:</span>
+          <span style="color: #b45309;">${icon('alert')} ফাইলে ডুপ্লিকেট বাদ:</span>
           <strong style="color: #b45309;">${toBengaliNumber(stats.duplicatesInFile)} টি</strong>
         </div>
       ` : ''}
       ${stats.invalid > 0 ? `
         <div style="display: flex; justify-content: space-between; font-size: 13.5px;">
-          <span style="color: #b91c1c;">❌ ত্রুটিপূর্ণ / নামহীন বাদ:</span>
+          <span style="color: #b91c1c;">${icon('circleX')} ত্রুটিপূর্ণ / নামহীন বাদ:</span>
           <strong style="color: #b91c1c;">${toBengaliNumber(stats.invalid)} টি</strong>
         </div>
       ` : ''}

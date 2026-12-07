@@ -13,6 +13,8 @@
  * 5. Single master Kotiyan transfer support
  */
 
+import { toast } from 'sonner';
+import { icon } from '@/src/lib/icons';
 import { storageService } from '../../services/storage/storageService';
 import {
   toBengaliNumber,
@@ -136,77 +138,10 @@ function filterEntriesByDate<T extends { date: string; createdAt?: string }>(ent
 }
 
 /**
- * Toast Notification Helper
+ * Toast Notification Helper (sonner). The <Toaster /> is mounted in app/layout.tsx.
  */
 export function showToast(message: string, type: 'success' | 'warning' | 'error' | 'info' = 'success'): void {
-  let toastContainer = document.getElementById('baki-toast-container');
-  if (!toastContainer) {
-    toastContainer = document.createElement('div');
-    toastContainer.id = 'baki-toast-container';
-    toastContainer.style.position = 'fixed';
-    toastContainer.style.top = '20px';
-    toastContainer.style.right = '20px';
-    toastContainer.style.zIndex = '99999';
-    toastContainer.style.display = 'flex';
-    toastContainer.style.flexDirection = 'column';
-    toastContainer.style.gap = '8px';
-    toastContainer.style.maxWidth = '420px';
-    toastContainer.style.pointerEvents = 'none';
-    document.body.appendChild(toastContainer);
-  }
-
-  const toast = document.createElement('div');
-  toast.style.pointerEvents = 'auto';
-  toast.style.padding = '12px 16px';
-  toast.style.borderRadius = '8px';
-  toast.style.boxShadow = '0 10px 25px -5px rgba(0, 0, 0, 0.2)';
-  toast.style.fontSize = '14px';
-  toast.style.fontWeight = '700';
-  toast.style.display = 'flex';
-  toast.style.alignItems = 'center';
-  toast.style.gap = '10px';
-  toast.style.transition = 'all 0.3s ease';
-  toast.style.transform = 'translateY(-10px)';
-  toast.style.opacity = '0';
-
-  if (type === 'success') {
-    toast.style.backgroundColor = '#14532d';
-    toast.style.color = '#ffffff';
-    toast.style.border = '1px solid #16a34a';
-    toast.innerHTML = `<span style="font-size: 18px;">✓</span> <span>${escapeHtml(message)}</span>`;
-  } else if (type === 'warning') {
-    toast.style.backgroundColor = '#78350f';
-    toast.style.color = '#ffffff';
-    toast.style.border = '1px solid #f59e0b';
-    toast.innerHTML = `<span style="font-size: 18px;">⚠️</span> <span>${escapeHtml(message)}</span>`;
-  } else if (type === 'error') {
-    toast.style.backgroundColor = '#7f1d1d';
-    toast.style.color = '#ffffff';
-    toast.style.border = '1px solid #ef4444';
-    toast.innerHTML = `<span style="font-size: 18px;">✕</span> <span>${escapeHtml(message)}</span>`;
-  } else {
-    toast.style.backgroundColor = '#0f172a';
-    toast.style.color = '#ffffff';
-    toast.style.border = '1px solid #334155';
-    toast.innerHTML = `<span style="font-size: 18px;">ℹ</span> <span>${escapeHtml(message)}</span>`;
-  }
-
-  toastContainer.appendChild(toast);
-
-  // Animate in
-  requestAnimationFrame(() => {
-    toast.style.transform = 'translateY(0)';
-    toast.style.opacity = '1';
-  });
-
-  // Remove after 3.5s
-  setTimeout(() => {
-    toast.style.transform = 'translateY(-10px)';
-    toast.style.opacity = '0';
-    setTimeout(() => {
-      if (toast.parentNode) toast.parentNode.removeChild(toast);
-    }, 300);
-  }, 3500);
+  toast[type](message);
 }
 
 interface CustomerSearchTokens {
@@ -355,7 +290,7 @@ export function renderBakiView(): void {
       </div>
       <div class="section-actions gap-2.5 flex flex-wrap items-center" style="gap: 10px; flex-wrap: wrap;">
         <div class="date-badge py-1.75 px-3 gap-1.5 inline-flex items-center bg-[#f0fdf4] [border:1px_solid_#bbf7d0] [&&]:rounded-md text-[13.5px] font-semibold text-[#166534] not-print:[#view-toka_&]:py-2! not-print:[#view-toka_&]:px-3.5! not-print:[#view-toka_&]:text-[15px]! not-print:[#view-toka_&]:font-bold!" style="background: #f0fdf4; border: 1.5px solid #86efac; color: #14532d; font-weight: 700;">
-          <span>📅 ${formattedToday}</span>
+          <span>${icon('calendar')} ${formattedToday}</span>
         </div>
         <button
           type="button"
@@ -364,7 +299,7 @@ export function renderBakiView(): void {
           style="background-color: #ecfdf5; border: 1.5px solid #6ee7b7; color: #047857; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);"
           title="amararot.com থেকে কপি করা বাকি বা জমা হিসাব পেস্ট করে এক ক্লিকে ইমপোর্ট করুন"
         >
-          <span>📥 পুরোনো বাকি/জমা ইমপোর্ট (Copy-Paste)</span>
+          <span>${icon('inbox')} পুরোনো বাকি/জমা ইমপোর্ট (Copy-Paste)</span>
         </button>
         <button
           type="button"
@@ -447,7 +382,7 @@ export function renderBakiView(): void {
           onclick="clearBakiSearch()"
           style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; font-size: 14px; color: #94a3b8; cursor: pointer; padding: 4px; display: ${searchQuery ? 'block' : 'none'};"
           title="সার্চ মুছুন"
-        >✕</button>
+        >${icon('x')}</button>
       </div>
       <div class="cust-filter-tabs gap-1.5 inline-flex">
         <button type="button" class="filter-chip ${activeStatusFilter === 'all' ? 'active' : ''} py-1.5 px-3 text-[13px] font-medium [font-family:inherit] bg-[#ffffff] [border:1px_solid_#cbd5e1] [&&]:rounded-md text-[#475569] cursor-pointer [&.active]:bg-[#0f172a] [&.active]:text-[#ffffff] [&.active]:border-[#0f172a]" onclick="handleBakiStatusFilter('all')">
@@ -543,7 +478,7 @@ function renderWholesalerCardsList(customers: Customer[], selectedId: string | n
   if (customers.length === 0) {
     return `
       <div style="background: #ffffff; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 36px 16px; text-align: center; color: #64748b;">
-        <div style="font-size: 32px; margin-bottom: 8px;">🔍</div>
+        <div style="font-size: 32px; margin-bottom: 8px;">${icon('search')}</div>
         <div style="font-weight: 800; font-size: 15px; color: #0f172a;">কোনো পাইকার পাওয়া যায়নি</div>
         <div style="font-size: 12.5px; color: #64748b; margin-top: 4px;">ভিন্ন নাম, কোড বা মোবাইল নম্বর দিয়ে খুঁজুন</div>
       </div>
@@ -625,7 +560,7 @@ function renderWholesalerCardsList(customers: Customer[], selectedId: string | n
         class="btn btn-secondary btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-7 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
         style="width: 100%; padding: 8px 12px; font-weight: 700; color: #166534; background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 6px; cursor: pointer; font-size: 13px;"
       >
-        ⬇️ আরও ${toBengaliNumber(remainingCount)} জন পাইকার দেখুন
+        ${icon('arrowDown')} আরও ${toBengaliNumber(remainingCount)} জন পাইকার দেখুন
       </button>
     </div>
   ` : '';
@@ -645,7 +580,7 @@ function renderSelectedWholesalerPanel(
   if (!cust || !summ || !ledger) {
     return `
       <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 40px 20px; text-align: center; color: #64748b;">
-        <div style="font-size: 32px; margin-bottom: 8px;">📋</div>
+        <div style="font-size: 32px; margin-bottom: 8px;">${icon('clipboard')}</div>
         <div style="font-weight: 700; font-size: 16px;">পাইকার নির্বাচন করুন</div>
         <div style="font-size: 13px; color: #94a3b8; margin-top: 4px;">বিস্তারিত হিসাব দেখতে বামের তালিকা থেকে যেকোনো পাইকার নির্বাচন করুন</div>
       </div>
@@ -686,8 +621,8 @@ function renderSelectedWholesalerPanel(
               </span>
             </div>
             <div style="font-size: 13px; color: #475569; margin-top: 4px; display: flex; gap: 12px; flex-wrap: wrap;">
-              <span>📍 ঠিকানা: <strong>${cust.address ? escapeHtml(cust.address) : 'উল্লেখ নেই'}</strong></span>
-              <span>📞 মোবাইল: <strong>${cust.mobile ? toBengaliNumber(escapeHtml(cust.mobile)) : 'উল্লেখ নেই'}</strong></span>
+              <span>${icon('mapPin')} ঠিকানা: <strong>${cust.address ? escapeHtml(cust.address) : 'উল্লেখ নেই'}</strong></span>
+              <span>${icon('phone')} মোবাইল: <strong>${cust.mobile ? toBengaliNumber(escapeHtml(cust.mobile)) : 'উল্লেখ নেই'}</strong></span>
             </div>
           </div>
           <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
@@ -709,7 +644,7 @@ function renderSelectedWholesalerPanel(
               "
               title="এই পাইকারের জন্য amararot.com থেকে কপি করা বাকি বা জমা হিসাব ইমপোর্ট করুন"
             >
-              <span>📥 ইমপোর্ট</span>
+              <span>${icon('inbox')} ইমপোর্ট</span>
             </button>
             <button
               type="button"
@@ -730,7 +665,7 @@ function renderSelectedWholesalerPanel(
               "
               title="পাইকারের পূর্ণাঙ্গ লেজার বা নির্দিষ্ট দিনের হিসাব স্টেটমেন্ট প্রিন্ট করুন"
             >
-              <span>🖨️ স্টেটমেন্ট প্রিন্ট</span>
+              <span>${icon('printer')} স্টেটমেন্ট প্রিন্ট</span>
             </button>
             <button
               type="button"
@@ -749,7 +684,7 @@ function renderSelectedWholesalerPanel(
               "
               title="সম্পূর্ণ বাকি ও জমা ছক দেখুন ও সম্পাদনা করুন"
             >
-              <span>👁️ হিসাব দেখুন</span>
+              <span>${icon('eye')} হিসাব দেখুন</span>
             </button>
           </div>
         </div>
@@ -796,7 +731,7 @@ function renderSelectedWholesalerPanel(
         <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px;">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: ${currentBakiDateRangeOption === 'custom' ? '10px' : '0'};">
             <div style="font-size: 12.5px; font-weight: 700; color: #334155; display: flex; align-items: center; gap: 6px;">
-              <span>📅 লেজার সময়কাল নির্বাচন:</span>
+              <span>${icon('calendar')} লেজার সময়কাল নির্বাচন:</span>
               <span style="color: #166534; font-weight: 800;">${dateOptionLabel}</span>
             </div>
             <div style="display: inline-flex; gap: 6px; background: #e2e8f0; padding: 3px; border-radius: 6px;">
@@ -1273,7 +1208,7 @@ function renderBakiModalContent(cust: Customer): void {
                 title="মুছে ফেলুন"
                 style="color: #ef4444;"
               >
-                ✕
+                ${icon('x')}
               </button>
             </td>
           </tr>
@@ -1341,7 +1276,7 @@ function renderBakiModalContent(cust: Customer): void {
                 title="মুছে ফেলুন"
                 style="color: #ef4444;"
               >
-                ✕
+                ${icon('x')}
               </button>
             </td>
           </tr>
@@ -1715,14 +1650,14 @@ export function confirmAddManualDue(): void {
 
   const customerId = select ? select.value : '';
   if (!customerId) {
-    alert('অনুগ্রহ করে পাইকার নির্বাচন করুন!');
+    toast.warning('অনুগ্রহ করে পাইকার নির্বাচন করুন!');
     return;
   }
 
   const rawAmount = amountInput ? amountInput.value.trim() : '';
   const amount = Number(parseBengaliOrEnglishNumber(rawAmount)) || 0;
   if (amount <= 0) {
-    alert('সঠিক টাকার অঙ্ক লিখুন!');
+    toast.warning('সঠিক টাকার অঙ্ক লিখুন!');
     if (amountInput) amountInput.focus();
     return;
   }
@@ -1807,14 +1742,14 @@ export function confirmAddPayment(): void {
 
   const customerId = select ? select.value : '';
   if (!customerId) {
-    alert('অনুগ্রহ করে পাইকার নির্বাচন করুন!');
+    toast.warning('অনুগ্রহ করে পাইকার নির্বাচন করুন!');
     return;
   }
 
   const rawAmount = amountInput ? amountInput.value.trim() : '';
   const amount = Number(parseBengaliOrEnglishNumber(rawAmount)) || 0;
   if (amount <= 0) {
-    alert('সঠিক জমার টাকার অঙ্ক লিখুন!');
+    toast.warning('সঠিক জমার টাকার অঙ্ক লিখুন!');
     if (amountInput) amountInput.focus();
     return;
   }

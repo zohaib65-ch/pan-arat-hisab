@@ -7,6 +7,7 @@
  * Guarantees zero false successes and reflects real physical write confirmations.
  */
 
+import { icon } from '@/src/lib/icons';
 import type { LocalSaveStatus, CloudSaveStatus, SaveStatusState, SyncState } from '../../types/index';
 import { syncService } from '../sync/syncService';
 import { cloudStateSync } from '../sync/cloudStateSync';
@@ -91,11 +92,11 @@ class SaveStatusService {
       this.cloudText = 'Cloud Sync হচ্ছে...';
     } else if (syncState.lastError) {
       this.cloudStatus = 'error';
-      this.cloudText = 'Cloud Sync ব্যর্থ হয়েছে ✕';
+      this.cloudText = 'Cloud Sync ব্যর্থ হয়েছে ';
       this.cloudError = syncState.lastError;
     } else {
       this.cloudStatus = 'synced';
-      this.cloudText = 'Cloud Save সফল হয়েছে ✓';
+      this.cloudText = 'Cloud Save সফল হয়েছে ';
       this.cloudLastSyncedTime = syncState.lastSyncedAt ? this.formatTime(new Date(syncState.lastSyncedAt)) : null;
     }
   }
@@ -152,7 +153,7 @@ class SaveStatusService {
         return;
       }
       this.localStatus = 'saved';
-      this.localText = 'Local Save সফল হয়েছে ✓';
+      this.localText = 'Local Save সফল হয়েছে ';
       this.localLastSavedTime = this.formatTime(new Date());
       this.localError = null;
       this.render();
@@ -178,7 +179,7 @@ class SaveStatusService {
       rawMsg.toLowerCase().includes('quota');
 
     this.localStatus = 'error';
-    this.localText = isQuota ? 'স্টোরেজ পূর্ণ! সেভ ব্যর্থ ✕' : 'Local Save ব্যর্থ হয়েছে ✕';
+    this.localText = isQuota ? 'স্টোরেজ পূর্ণ! সেভ ব্যর্থ' : 'Local Save ব্যর্থ হয়েছে ';
     this.localError = isQuota
       ? `ব্রাউজার স্টোরেজ পূর্ণ হয়ে গেছে (${rawMsg})। দয়া করে JSON Backup এক্সপোর্ট করে নিন।`
       : rawMsg;
@@ -327,8 +328,8 @@ class SaveStatusService {
             cloudIcon.setAttribute('data-icon', 'error');
             cloudIcon.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>`;
           }
-          if (cloudText.textContent !== 'Cloud Sync ব্যর্থ হয়েছে ✕') {
-            cloudText.textContent = 'Cloud Sync ব্যর্থ হয়েছে ✕';
+          if (cloudText.textContent !== 'Cloud Sync ব্যর্থ হয়েছে ') {
+            cloudText.textContent = 'Cloud Sync ব্যর্থ হয়েছে ';
           }
         } else {
           if (!cloudBadge.classList.contains('status-cloud-synced')) {
@@ -356,19 +357,19 @@ class SaveStatusService {
         tokaInd.style.backgroundColor = '#fffbeb';
         tokaInd.style.borderColor = '#fde68a';
         tokaInd.style.color = '#b45309';
-        tokaIcon.textContent = '⏳';
+        tokaIcon.innerHTML = icon('hourglass');
         tokaText.textContent = 'সংরক্ষণ হচ্ছে...';
       } else if (this.localStatus === 'error') {
         tokaInd.style.backgroundColor = '#fef2f2';
         tokaInd.style.borderColor = '#fca5a5';
         tokaInd.style.color = '#b91c1c';
-        tokaIcon.textContent = '⚠️';
+        tokaIcon.innerHTML = icon('alert');
         tokaText.textContent = this.localError ? `সেভ ব্যর্থ: ${this.localError}` : 'সংরক্ষণ ব্যর্থ! পুনরায় চেষ্টা করুন';
       } else {
         tokaInd.style.backgroundColor = '#f0fdf4';
         tokaInd.style.borderColor = '#86efac';
         tokaInd.style.color = '#166534';
-        tokaIcon.textContent = '✓';
+        tokaIcon.innerHTML = icon('check');
         tokaText.textContent = 'অটো-সেভ সক্রিয় (Local Storage + IndexedDB)';
       }
     }
@@ -412,20 +413,20 @@ class SaveStatusService {
 
     const localStatusLabel =
       this.localStatus === 'saved'
-        ? '<span style="color: #15803d; font-weight: 800;">✓ সফলভাবে সংরক্ষিত ও সক্রিয়</span>'
+        ? '<span style="color: #15803d; font-weight: 800;">' + icon('check') + ' সফলভাবে সংরক্ষিত ও সক্রিয়</span>'
         : this.localStatus === 'saving'
-        ? '<span style="color: #b45309; font-weight: 800;">⏳ সংরক্ষণ প্রক্রিয়া চলমান...</span>'
-        : '<span style="color: #b91c1c; font-weight: 800;">✕ সংরক্ষণ ব্যর্থ হয়েছে</span>';
+        ? '<span style="color: #b45309; font-weight: 800;">' + icon('hourglass') + ' সংরক্ষণ প্রক্রিয়া চলমান...</span>'
+        : '<span style="color: #b91c1c; font-weight: 800;">' + icon('x') + ' সংরক্ষণ ব্যর্থ হয়েছে</span>';
 
     const cloudStatusLabel = !this.isOnline
       ? '<span style="color: #ea580c; font-weight: 700;">অফলাইন — ক্লাউড সিঙ্ক অপেক্ষমাণ</span>'
       : !this.isCloudConnected
       ? '<span style="color: #64748b; font-weight: 700;">Cloud Not Connected (কোনো রিমোট ক্লাউড সার্ভার সংযুক্ত নেই)</span>'
       : this.cloudStatus === 'synced'
-      ? '<span style="color: #15803d; font-weight: 800;">✓ Cloud Save সফল</span>'
+      ? '<span style="color: #15803d; font-weight: 800;">' + icon('check') + ' Cloud Save সফল</span>'
       : this.cloudStatus === 'syncing'
-      ? '<span style="color: #2563eb; font-weight: 800;">🔄 সিঙ্ক হচ্ছে...</span>'
-      : '<span style="color: #b91c1c; font-weight: 800;">✕ ক্লাউড সিঙ্ক ব্যর্থ</span>';
+      ? '<span style="color: #2563eb; font-weight: 800;">' + icon('refresh') + ' সিঙ্ক হচ্ছে...</span>'
+      : '<span style="color: #b91c1c; font-weight: 800;">' + icon('x') + ' ক্লাউড সিঙ্ক ব্যর্থ</span>';
 
     return `
       <div style="display: flex; flex-direction: column; gap: 14px; font-size: 13.5px; line-height: 1.6;">
@@ -433,7 +434,7 @@ class SaveStatusService {
         <div style="background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 8px; padding: 12px 14px;">
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
             <div style="font-weight: 800; color: #0f172a; font-size: 14.5px; display: flex; align-items: center; gap: 6px;">
-              <span>💾</span> Local Storage & IndexedDB
+              <span>${icon('save')}</span> Local Storage & IndexedDB
             </div>
             <div>${localStatusLabel}</div>
           </div>
@@ -458,7 +459,7 @@ class SaveStatusService {
         <div style="background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 8px; padding: 12px 14px;">
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
             <div style="font-weight: 800; color: #0f172a; font-size: 14.5px; display: flex; align-items: center; gap: 6px;">
-              <span>☁️</span> Cloud Database Sync
+              <span>${icon('cloud')}</span> Cloud Database Sync
             </div>
             <div>${cloudStatusLabel}</div>
           </div>

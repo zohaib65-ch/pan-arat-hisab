@@ -6,6 +6,7 @@
  * isolated within internal cash flow.
  */
 
+import { icon } from '@/src/lib/icons';
 import { storageService } from '../../services/storage/storageService';
 import {
   toBengaliNumber,
@@ -210,7 +211,7 @@ export function renderCashKhataView(): void {
       <header class="section-header gap-3 flex flex-col mb-4 sm:flex-row sm:justify-between sm:items-center" style="margin-bottom: 16px; background: #ffffff; padding: 14px 20px; border-radius: 8px; border: 1.5px solid #86efac; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
         <div class="section-title-wrap">
           <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="font-size: 24px;">💵</span>
+            <span style="font-size: 24px;">${icon('banknote')}</span>
             <div>
               <h2 class="section-title text-[20px] font-extrabold text-[#0f172a]" style="margin: 0; font-size: 22px; font-weight: 800; color: #14532d;">
                 ক্যাশ খাতা (দৈনিক নগদ লেনদেন)
@@ -378,7 +379,7 @@ export function renderCashKhataView(): void {
         <div style="background: #ffffff; border: 1.5px solid #86efac; border-radius: 8px; padding: 16px 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1.5px solid #dcfce7; padding-bottom: 8px;">
             <div style="display: flex; align-items: center; gap: 8px;">
-              <span style="font-size: 18px;">📥</span>
+              <span style="font-size: 18px;">${icon('inbox')}</span>
               <div>
                 <h3 style="margin: 0; font-size: 16.5px; font-weight: 800; color: #14532d;">
                   পার্ট ক: পাইকারের জমা (নগদ আদায়)
@@ -446,17 +447,18 @@ export function renderCashKhataView(): void {
                               }; color: ${isReceived ? '#15803d' : '#b45309'};"
                               title="ক্লিক করে স্ট্যাটাস পরিবর্তন করুন"
                             >
-                              ${isReceived ? '✓ আদায়কৃত' : '⏳ অপেক্ষমাণ'}
+                              ${isReceived ? '' + icon('check') + ' আদায়কৃত' : '' + icon('hourglass') + ' অপেক্ষমাণ'}
                             </button>
                           </td>
                           <td style="text-align: center;">
                             ${
                               r.isTransferredToDue
-                                ? `<span style="font-size: 11px; font-weight: 700; color: #166534; background: #eefdf2; padding: 2px 6px; border-radius: 4px; border: 1px solid #86efac;" title="বাকি লেজারে যোগ হয়েছে">✓ পাঠানো হয়েছে</span>`
+                                ? `<span style="font-size: 11px; font-weight: 700; color: #166534; background: #eefdf2; padding: 2px 6px; border-radius: 4px; border: 1px solid #86efac;" title="বাকি লেজারে যোগ হয়েছে">${icon('check')} পাঠানো হয়েছে</span>`
                                 : `<span style="font-size: 11px; font-weight: 700; color: #d97706; background: #fffbeb; padding: 2px 6px; border-radius: 4px; border: 1px solid #fde68a;" title="বাকি লেজারে এখনো পাঠানো হয়নি">অপেক্ষমাণ</span>`
                             }
                           </td>
                           <td style="text-align: center; white-space: nowrap;">
+<div style="display: inline-flex; align-items: center; gap: 6px;">
                             <button
                               type="button"
                               class="btn-row-action"
@@ -464,7 +466,7 @@ export function renderCashKhataView(): void {
                               style="border: none; background: transparent; cursor: pointer; color: #166534; font-size: 13px; padding: 2px 4px;"
                               title="সম্পাদনা"
                             >
-                              ✏️
+                              ${icon('pencil')}
                             </button>
                             <button
                               type="button"
@@ -473,8 +475,9 @@ export function renderCashKhataView(): void {
                               style="border: none; background: transparent; cursor: pointer; color: #ef4444; font-size: 13px; padding: 2px 4px;"
                               title="মুছে ফেলুন"
                             >
-                              🗑️
+                              ${icon('trash')}
                             </button>
+</div>
                           </td>
                         </tr>
                       `;
@@ -518,7 +521,7 @@ export function renderCashKhataView(): void {
         <div style="background: #ffffff; border: 1.5px solid #fecdd3; border-radius: 8px; padding: 16px 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
           <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; border-bottom: 1.5px solid #ffe4e6; padding-bottom: 8px; flex-wrap: wrap; gap: 8px;">
             <div style="display: flex; align-items: center; gap: 8px;">
-              <span style="font-size: 18px;">📤</span>
+              <span style="font-size: 18px;">${icon('upload')}</span>
               <div>
                 <h3 style="margin: 0; font-size: 16.5px; font-weight: 800; color: #9f1239;">
                   পার্ট খ: দৈনিক আড়ত খরচ (৩টি বিভাগ)
@@ -648,6 +651,7 @@ export function renderCashKhataView(): void {
                             ৳ ${toBengaliNumber(e.amount.toLocaleString('en-US'))}
                           </td>
                           <td style="text-align: center; white-space: nowrap;">
+<div style="display: inline-flex; align-items: center; gap: 6px;">
                             <button
                               type="button"
                               class="btn-row-action"
@@ -655,7 +659,7 @@ export function renderCashKhataView(): void {
                               style="border: none; background: transparent; cursor: pointer; color: #166534; font-size: 13px; padding: 2px 4px;"
                               title="সম্পাদনা"
                             >
-                              ✏️
+                              ${icon('pencil')}
                             </button>
                             <button
                               type="button"
@@ -664,8 +668,9 @@ export function renderCashKhataView(): void {
                               style="border: none; background: transparent; cursor: pointer; color: #ef4444; font-size: 13px; padding: 2px 4px;"
                               title="মুছে ফেলুন"
                             >
-                              🗑️
+                              ${icon('trash')}
                             </button>
+</div>
                           </td>
                         </tr>
                       `;
@@ -848,8 +853,8 @@ export function handleCashReceiptCustSearch(keyword: string): void {
             ${escapeHtml(c.name)}
           </div>
           <div style="font-size: 11.5px; color: #64748b; margin-top: 2px;">
-            ${c.address ? `<span>📍 ${escapeHtml(c.address)}</span>` : ''}
-            ${c.mobile ? `<span style="margin-left: 6px;">📞 ${toBengaliNumber(c.mobile)}</span>` : ''}
+            ${c.address ? `<span>${icon('mapPin')} ${escapeHtml(c.address)}</span>` : ''}
+            ${c.mobile ? `<span style="margin-left: 6px;">${icon('phone')} ${toBengaliNumber(c.mobile)}</span>` : ''}
           </div>
         </div>
         <span style="font-size: 11.5px; font-weight: 800; background: #e0f2fe; color: #0369a1; padding: 2px 7px; border-radius: 4px; border: 1px solid #bae6fd;">
@@ -892,7 +897,7 @@ export function selectCashReceiptCustomer(customerId: string): void {
     displayBox.style.display = 'flex';
     displayBox.innerHTML = `
       <div style="display: flex; align-items: center; gap: 8px;">
-        <span style="font-size: 18px;">👤</span>
+        <span style="font-size: 18px;">${icon('user')}</span>
         <div>
           <div style="font-weight: 800; font-size: 14px; color: #14532d;">
             ${escapeHtml(customer.name)}

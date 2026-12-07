@@ -1,5 +1,6 @@
 'use client';
 
+import { Inbox } from 'lucide-react';
 import { callGlobal } from '../../lib/globalActions';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -51,7 +52,7 @@ export function CustomerView() {
             id="btn-import-customer"
             onClick={() => callGlobal('openCustomerImportModal')}
           >
-            📥 পাইকার Import
+            <Inbox size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /> পাইকার Import
           </Button>
           <Button
             variant="unstyled"

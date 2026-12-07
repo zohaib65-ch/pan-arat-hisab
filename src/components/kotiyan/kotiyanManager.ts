@@ -5,6 +5,8 @@
  * Supports both A4 and A3 paper size selection.
  */
 
+import { toast } from 'sonner';
+import { icon } from '@/src/lib/icons';
 import { storageService } from '../../services/storage/storageService';
 import { authService } from '../../services/auth/authService';
 import { indexedDbService } from '../../services/storage/indexedDbService';
@@ -1936,7 +1938,7 @@ function applyKotiyanDynamicPageStyle(size: KotiyanPaperSize): void {
 
 export function openKotiyanView(): void {
   if (!storageService.canPerformAction('kotiyan', 'view')) {
-    alert('আপনার অ্যাকাউন্টে খতিয়ান দেখার অনুমতি নেই');
+    toast.warning('আপনার অ্যাকাউন্টে খতিয়ান দেখার অনুমতি নেই');
     return;
   }
   switchView('kotiyan');
@@ -1944,7 +1946,7 @@ export function openKotiyanView(): void {
 
 export function openConfirmKotiyanModal(): void {
   if (!storageService.canPerformAction('kotiyan', 'manage')) {
-    alert('খতিয়ান চূড়ান্ত (ফাইনাল) করার অনুমতি নেই');
+    toast.warning('খতিয়ান চূড়ান্ত (ফাইনাল) করার অনুমতি নেই');
     return;
   }
 
@@ -1992,7 +1994,7 @@ export function finalizeKotiyan(): {
   message: string;
 } {
   if (!storageService.canPerformAction('kotiyan', 'manage')) {
-    alert('অনুমতি নেই');
+    toast.warning('অনুমতি নেই');
     closeConfirmKotiyanModal();
     return { success: false, addedCount: 0, skippedDuplicateCount: 0, scopeKey: '', message: 'অনুমতি নেই' };
   }
@@ -2097,8 +2099,8 @@ export function finalizeKotiyan(): {
   storageService.setIsKotiyanFinalized(true);
 
   const successMsg = skippedIds.length > 0
-    ? `✓ ${compiled.formattedDate} তারিখের নতুন ${toBengaliNumber(newKachis.length)}টি কাঁচি Official খতিয়ানে সংরক্ষিত হয়েছে (ইতিমধ্যে চূড়ান্ত ${toBengaliNumber(skippedIds.length)}টি কাঁচি বাদ দেওয়া হয়েছে)`
-    : `✓ ${compiled.formattedDate} তারিখের ${toBengaliNumber(newKachis.length)}টি কাঁচির Official খতিয়ান সফলভাবে সংরক্ষিত হয়েছে`;
+    ? `${icon('check')} ${compiled.formattedDate} তারিখের নতুন ${toBengaliNumber(newKachis.length)}টি কাঁচি Official খতিয়ানে সংরক্ষিত হয়েছে (ইতিমধ্যে চূড়ান্ত ${toBengaliNumber(skippedIds.length)}টি কাঁচি বাদ দেওয়া হয়েছে)`
+    : `${icon('check')} ${compiled.formattedDate} তারিখের ${toBengaliNumber(newKachis.length)}টি কাঁচির Official খতিয়ান সফলভাবে সংরক্ষিত হয়েছে`;
   showToast(successMsg, 'success');
 
   closeConfirmKotiyanModal();
@@ -2134,10 +2136,10 @@ function renderDateWiseKachisBar(
 
   const titleText =
     scope.mode === 'today'
-      ? `📅 আজকের তারিখের কাঁচি (${formattedDate})`
+      ? `${icon('calendar')} আজকের তারিখের কাঁচি (${formattedDate})`
       : scope.isMultiDay
-      ? `📅 নির্বাচিত তারিখের কাঁচি (${formattedDate} • ${toBengaliNumber(scope.selectedDates.length)} দিন)`
-      : `📅 নির্বাচিত তারিখের কাঁচি (${formattedDate})`;
+      ? `${icon('calendar')} নির্বাচিত তারিখের কাঁচি (${formattedDate} • ${toBengaliNumber(scope.selectedDates.length)} দিন)`
+      : `${icon('calendar')} নির্বাচিত তারিখের কাঁচি (${formattedDate})`;
 
   if (dateMatchedKachis.length === 0) {
     bar.innerHTML = `
@@ -2192,7 +2194,7 @@ function renderDateWiseKachisBar(
           <span style="font-weight: 800; color: #0f172a;">${escapeHtml(k.name)}</span>
           <span style="color: #475569; font-weight: 600;">(${toBengaliNumber(activeRows.length)} এন্ট্রি • ৳${formatPrintNumberBengali(kachiTotal)}${kachiDateBadge})</span>
           ${isIncomplete ? `<span style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a; padding: 0 5px; border-radius: 4px; font-size: 10.5px; font-weight: 700;">চলমান/খালি</span>` : ''}
-          ${isOfficial ? `<span style="background: #dcfce7; color: #166534; border: 1px solid #86efac; padding: 0 5px; border-radius: 4px; font-size: 10.5px; font-weight: 700;">✓ Official</span>` : ''}
+          ${isOfficial ? `<span style="background: #dcfce7; color: #166534; border: 1px solid #86efac; padding: 0 5px; border-radius: 4px; font-size: 10.5px; font-weight: 700;">${icon('check')} Official</span>` : ''}
         </label>
       `;
     })
@@ -2279,7 +2281,7 @@ export function renderKotiyanView(): void {
       filterBanner.innerHTML = `
         <div style="background: linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%); border: 2px solid #86efac; border-radius: 8px; padding: 12px 18px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.03);">
           <div style="display: flex; align-items: center; gap: 10px;">
-            <span style="font-size: 24px;">📑</span>
+            <span style="font-size: 24px;">${icon('fileText')}</span>
             <div>
               <div style="font-size: 15px; font-weight: 800; color: #14532d;">
                 নির্বাচিত কাঁচি সমন্বিত খতিয়ান: <span style="color: #047857;">${escapeHtml(kachiListText)}</span>
@@ -2296,7 +2298,7 @@ export function renderKotiyanView(): void {
             style="font-size: 12.5px; font-weight: 700; background: #ffffff; color: #14532d; border: 1.5px solid #86efac; padding: 6px 14px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); cursor: pointer;"
             title="ফিল্টার মুছে সকল কাঁচির মূল কেন্দ্রীয় খতিয়ান দেখুন"
           >
-            ✕ সকল কাঁচির মূল খতিয়ান দেখুন
+            ${icon('x')} সকল কাঁচির মূল খতিয়ান দেখুন
           </button>
         </div>
       `;
@@ -2459,7 +2461,7 @@ export function renderKotiyanView(): void {
             style="font-size: 13px; font-weight: 800; color: #166534; background: #f0fdf4; border: 1.5px solid #86efac; padding: 7px 14px; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; opacity: 0.92; cursor: not-allowed;"
             title="${postedTitle}"
           >
-            <span>✓</span> বাকি এন্ট্রি সম্পন্ন (পুনরায় পাঠানো যাবে না)
+            <span>${icon('check')}</span> বাকি এন্ট্রি সম্পন্ন (পুনরায় পাঠানো যাবে না)
           </button>
           <button
             type="button"
@@ -2508,7 +2510,7 @@ export function renderKotiyanView(): void {
             style="background-color: #15803d; border-color: #14532d; font-weight: 800; font-size: 13.5px; padding: 7px 16px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); ${isTransferBusy ? 'opacity: 0.7; cursor: wait;' : ''}"
             title="সকল পাইকারের খতিয়ান মোট টাকা এক ক্লিকে বাকি হিসাবে এন্ট্রি করুন"
           >
-            <span>${isTransferBusy ? '⏳ বাকি হিসাবে পাঠানো হচ্ছে...' : 'বাকি হিসাবে এন্ট্রি করুন'}</span>
+            <span>${isTransferBusy ? '' + icon('hourglass') + ' বাকি হিসাবে পাঠানো হচ্ছে...' : 'বাকি হিসাবে এন্ট্রি করুন'}</span>
           </button>
         </div>
       `;
@@ -2525,7 +2527,7 @@ export function renderKotiyanView(): void {
           <div style="display: flex; gap: 10px; justify-content: flex-end; align-items: center; flex-wrap: wrap;">
             ${transferBtnHtml}
             <span style="font-size: 13px; font-weight: 700; color: #166534; background: #f0fdf4; border: 1px solid #86efac; padding: 6px 12px; border-radius: 6px;">
-              ✓ Official খতিয়ান চূড়ান্ত করা হয়েছে
+              ${icon('check')} Official খতিয়ান চূড়ান্ত করা হয়েছে
             </span>
           </div>
         `;
@@ -2534,7 +2536,7 @@ export function renderKotiyanView(): void {
           <div style="display: flex; gap: 10px; justify-content: flex-end; align-items: center; flex-wrap: wrap;">
             ${transferBtnHtml}
             <span style="font-size: 13px; font-weight: 700; color: #166534; background: #f0fdf4; border: 1px solid #86efac; padding: 6px 12px; border-radius: 6px;">
-              ✓ আংশিক চূড়ান্ত
+              ${icon('check')} আংশিক চূড়ান্ত
             </span>
             <button type="button" class="btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]" onclick="openConfirmKotiyanModal()" style="padding: 8px 14px; font-size: 13.5px; font-weight: 700; background-color: #0f172a; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
               নতুন কাঁচি Official খতিয়ানে যোগ করুন
@@ -2695,7 +2697,7 @@ function renderOnScreenTxList(transactions: KotiyanTransaction[], startSerial: n
             <span>${formatPrintNumberBengali(tx.total)}</span>
             ${
               isAdmin && tx.rowId
-                ? `<button type="button" class="btn-kotiyan-row-edit" title="খতিয়ান এন্ট্রি সম্পাদনা করুন" onclick="window.openEditKotiyanRowModal('${tx.kachiId}', '${tx.rowId}')" style="background: transparent; border: none; cursor: pointer; font-size: 11px; padding: 1px 3px; line-height: 1; border-radius: 3px; color: #15803d; opacity: 0.75; transition: opacity 0.15s ease;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.75'">✏️</button>`
+                ? `<button type="button" class="btn-kotiyan-row-edit" title="খতিয়ান এন্ট্রি সম্পাদনা করুন" onclick="window.openEditKotiyanRowModal('${tx.kachiId}', '${tx.rowId}')" style="background: transparent; border: none; cursor: pointer; font-size: 11px; padding: 1px 3px; line-height: 1; border-radius: 3px; color: #15803d; opacity: 0.75; transition: opacity 0.15s ease;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.75'">${icon('pencil')}</button>`
                 : ''
             }
           </div>
@@ -3331,7 +3333,7 @@ export function renderKotiyanPrintSheetsHtml(params: KotiyanPrintDocumentParams)
         ? renderKotiyanFinalSummaryHtml(grandTotal, normalizedSize === 'A3')
         : `
           <div class="kotiyan-intermediate-footer print:[#view-kotiyan.active_&]:[page-break-before:avoid]! print:[#view-kotiyan.active_&]:break-before-avoid! print:[#view-kotiyan.active_&]:[page-break-inside:avoid]! print:[#view-kotiyan.active_&]:break-inside-avoid! print:[#view-kotiyan.active_&]:leading-[1.2]! print:[body.is-printing-kotiyan_&]:[page-break-before:avoid]! print:[body.is-printing-kotiyan_&]:break-before-avoid! print:[body.is-printing-kotiyan_&]:[page-break-inside:avoid]! print:[body.is-printing-kotiyan_&]:break-inside-avoid! print:[body.is-printing-kotiyan_&]:leading-[1.2]!" style="margin-top: 1mm; padding-top: 2.5px; border-top: 1px dashed #86efac; display: flex; justify-content: flex-end; align-items: center; font-size: 11px; color: #166534; font-weight: 600; line-height: 1.2; page-break-before: avoid; break-before: avoid; page-break-inside: avoid; break-inside: avoid;">
-            <span>চলমান (পৃষ্ঠা ${toBengaliNumber(pIdx + 1)} / ${toBengaliNumber(totalPages)}) ➔</span>
+            <span>চলমান (পৃষ্ঠা ${toBengaliNumber(pIdx + 1)} / ${toBengaliNumber(totalPages)}) ${icon('arrowRight')}</span>
           </div>
         `;
 
@@ -4437,7 +4439,7 @@ export function handleKotiyanPrint(e?: Event, requestedSize?: KotiyanPaperSize):
   const origBtnContent = printBtn ? printBtn.innerHTML : '';
   if (printBtn) {
     printBtn.disabled = true;
-    printBtn.innerHTML = `<span>🖨️ প্রস্তুত হচ্ছে...</span>`;
+    printBtn.innerHTML = `<span>${icon('printer')} প্রস্তুত হচ্ছে...</span>`;
   }
 
   const requestedNormalized: KotiyanPaperSize | undefined =
@@ -5716,7 +5718,7 @@ let editingKotiyanRowId: string | null = null;
 
 export function openEditKotiyanRowModal(kachiId: string, rowId: string): void {
   if (!storageService.canPerformAction('kotiyan', 'edit')) {
-    alert('অননুমোদিত: আপনার অ্যাকাউন্টে খতিয়ান এন্ট্রি সম্পাদনার অনুমতি নেই।');
+    toast.warning('অননুমোদিত: আপনার অ্যাকাউন্টে খতিয়ান এন্ট্রি সম্পাদনার অনুমতি নেই।');
     return;
   }
   const kachi = storageService.findKachiById(kachiId);
@@ -5789,7 +5791,7 @@ export function handleKotiyanEditCalc(): void {
 
 export function confirmEditKotiyanRow(): void {
   if (!storageService.canPerformAction('kotiyan', 'edit')) {
-    alert('অননুমোদিত: আপনার অ্যাকাউন্টে খতিয়ান এন্ট্রি সম্পাদনার অনুমতি নেই।');
+    toast.warning('অননুমোদিত: আপনার অ্যাকাউন্টে খতিয়ান এন্ট্রি সম্পাদনার অনুমতি নেই।');
     return;
   }
   if (!editingKotiyanKachiId || !editingKotiyanRowId) return;

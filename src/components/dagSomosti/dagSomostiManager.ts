@@ -12,6 +12,8 @@
  * - Single-card surgical DOM toggling on expand/collapse (never rebuilds whole list)
  */
 
+import { toast } from 'sonner';
+import { icon } from '@/src/lib/icons';
 import { storageService } from '../../services/storage/storageService';
 import {
   toBengaliNumber,
@@ -626,7 +628,7 @@ export function loadMoreDagWholesalers(): void {
 
 export function printDagCustomerCashMemo(customerId: string): void {
   if (!storageService.canPerformAction('dag_somosti', 'print')) {
-    alert('আপনার অ্যাকাউন্টে পানের দাগ সমষ্টি ক্যাশ মেমো প্রিন্ট করার অনুমতি নেই।');
+    toast.warning('আপনার অ্যাকাউন্টে পানের দাগ সমষ্টি ক্যাশ মেমো প্রিন্ট করার অনুমতি নেই।');
     return;
   }
   const cache = getOrBuildDagCache();
@@ -674,7 +676,7 @@ function renderSingleDagCardHtml(item: ConsolidatedWholesalerDag): string {
     .map(
       (sb) => `
       <span style="display: inline-flex; align-items: center; gap: 4px; background: #f0fdf4; border: 1px solid #86efac; color: #14532d; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 6px;">
-        <span style="color: #166534;">👤 ${escapeHtml(sb.staffName)}:</span>
+        <span style="color: #166534;">${icon('user')} ${escapeHtml(sb.staffName)}:</span>
         <strong style="color: #0f172a;">${toBengaliNumber(sb.totalQuantity)} বীরা</strong>
         <span style="color: #059669;">(৳ ${formatPrintNumberBengali(sb.totalAmount)})</span>
       </span>
@@ -767,12 +769,12 @@ function renderSingleDagCardHtml(item: ConsolidatedWholesalerDag): string {
           </h3>
           ${phoneDisplay ? `
             <span style="font-size: 13px; font-weight: 600; color: #475569;">
-              📞 ${toBengaliNumber(phoneDisplay)}
+              ${icon('phone')} ${toBengaliNumber(phoneDisplay)}
             </span>
           ` : ''}
           ${customer.address ? `
             <span style="font-size: 12.5px; color: #64748b;">
-              📍 ${escapeHtml(customer.address)}
+              ${icon('mapPin')} ${escapeHtml(customer.address)}
             </span>
           ` : ''}
         </div>
@@ -799,7 +801,7 @@ function renderSingleDagCardHtml(item: ConsolidatedWholesalerDag): string {
               style="font-size: 12.5px; font-weight: 700; padding: 6px 12px; display: inline-flex; align-items: center; gap: 6px;"
               title="এই পাইকারের দাগ সমষ্টি ক্যাশ মেমো প্রিন্ট করুন"
             >
-              🖨️ ক্যাশ মেমো প্রিন্ট
+              ${icon('printer')} ক্যাশ মেমো প্রিন্ট
             </button>
             <button
               type="button"
@@ -836,7 +838,7 @@ function renderDagLoadMoreFooterHtml(remainingCount: number): string {
         onclick="window.loadMoreDagWholesalers ? window.loadMoreDagWholesalers() : null"
         style="width: 100%; padding: 10px 16px; font-weight: 700; color: #166534; background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 8px; cursor: pointer; font-size: 14px;"
       >
-        ⬇️ আরও ${toBengaliNumber(remainingCount)} জন পাইকার লোড করুন
+        ${icon('arrowDown')} আরও ${toBengaliNumber(remainingCount)} জন পাইকার লোড করুন
       </button>
     </div>
   `;
@@ -849,7 +851,7 @@ function renderDagWholesalersListHtml(allConsolidated: ConsolidatedWholesalerDag
     if (hasActiveSearch) {
       return `
         <div style="text-align: center; padding: 36px 20px; background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 8px; color: #64748b;">
-          <div style="font-size: 30px; margin-bottom: 8px;">🔍</div>
+          <div style="font-size: 30px; margin-bottom: 8px;">${icon('search')}</div>
           <div style="font-size: 16px; font-weight: 700; color: #1e293b;">“${escapeHtml(dagSearchQuery.trim())}” অনুযায়ী কোনো পাইকার পাওয়া যায়নি</div>
           <div style="font-size: 13.5px; margin-top: 6px; color: #64748b;">পাইকারের সঠিক নাম, কোড বা মোবাইল নম্বর দিয়ে পুনরায় খুঁজুন।</div>
           <button
@@ -868,7 +870,7 @@ function renderDagWholesalersListHtml(allConsolidated: ConsolidatedWholesalerDag
     const isToday = dateState.isToday;
     return `
       <div style="text-align: center; padding: 40px 20px; background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 8px; color: #64748b;">
-        <div style="font-size: 32px; margin-bottom: 8px;">🍃</div>
+        <div style="font-size: 32px; margin-bottom: 8px;">${icon('leaf')}</div>
         <div style="font-size: 16px; font-weight: 700; color: #1e293b;">${isToday ? 'আজকের দিনে কোনো পাইকারের বিক্রয় তথ্য পাওয়া যায়নি' : `${escapeHtml(selectedDateDisplay)} ${dateState.isRange ? 'তারিখ সীমায়' : 'তারিখে'} কোনো পাইকারের বিক্রয় তথ্য পাওয়া যায়নি`}</div>
         <div style="font-size: 13.5px; margin-top: 4px; color: #64748b;">দৈনিক টোকায় কাঁচি এন্ট্রি যুক্ত হলে এখানে স্বয়ংক্রিয়ভাবে সমন্বিত দাগ সমষ্টি দেখতে পাবেন, অথবা উপরের তারিখ ফিল্টার থেকে অন্য দিন/সময়সীমা নির্বাচন করুন।</div>
       </div>
@@ -1031,7 +1033,7 @@ export function renderDagSomostiView(): void {
             <span class="eod-badge py-0.5 px-2 inline-block text-[11.5px] font-bold text-[#0369a1] bg-[#f0f9ff] [border:1px_solid_#bae6fd] [&&]:rounded-sm mb-1.5 print:hidden! not-print:[#view-toka_#end-of-day-actions_&]:py-0.75 not-print:[#view-toka_#end-of-day-actions_&]:px-2.5 not-print:[#view-toka_#end-of-day-actions_&]:text-[13px]" style="background: #15803d; color: #ffffff;">আড়ত কেন্দ্রীয় সমন্বিত হিসাব</span>
             <span class="role-badge badge-admin py-0.5 px-1.5 text-[11px] font-bold rounded-sm bg-[#f1f5f9] text-[#334155] [&.badge-admin]:bg-[#fef3c7] [&.badge-admin]:text-[#92400e] [&.badge-admin]:[border:1px_solid_#fde68a] [&.badge-employee]:bg-[#e0f2fe] [&.badge-employee]:text-[#0369a1] [&.badge-employee]:[border:1px_solid_#bae6fd] print:hidden!">সকল স্টাফের কাঁচি একত্রীকরণ</span>
             <span id="dag-selected-date-badge" class="role-badge py-0.5 px-1.5 text-[11px] font-bold rounded-sm bg-[#f1f5f9] text-[#334155] [&.badge-admin]:bg-[#fef3c7] [&.badge-admin]:text-[#92400e] [&.badge-admin]:[border:1px_solid_#fde68a] [&.badge-employee]:bg-[#e0f2fe] [&.badge-employee]:text-[#0369a1] [&.badge-employee]:[border:1px_solid_#bae6fd] print:hidden!" style="background: ${isTodaySelected ? '#dcfce7' : '#e0f2fe'}; color: ${isTodaySelected ? '#14532d' : '#0369a1'}; border: 1px solid ${isTodaySelected ? '#86efac' : '#7dd3fc'}; font-weight: 800;">
-              📅 ${escapeHtml(dateStatusBadgeText)}: ${escapeHtml(selectedDateDisplay)}${selectedWeekday ? ` (${escapeHtml(selectedWeekday)})` : ''}
+              ${icon('calendar')} ${escapeHtml(dateStatusBadgeText)}: ${escapeHtml(selectedDateDisplay)}${selectedWeekday ? ` (${escapeHtml(selectedWeekday)})` : ''}
             </span>
           </div>
           ${arotBannerLine ? `
@@ -1149,7 +1151,7 @@ export function renderDagSomostiView(): void {
               type="text"
               id="dag-search-input"
               class="input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
-              placeholder="🔍 পাইকারের নাম, কোড বা মোবাইল দিয়ে খুঁজুন..."
+              placeholder="পাইকারের নাম, কোড বা মোবাইল দিয়ে খুঁজুন..."
               value="${escapeHtml(dagSearchQuery)}"
               oninput="window.handleDagSearchInput ? window.handleDagSearchInput(this.value) : window.setDagSearchQuery(this.value)"
               onkeydown="window.handleDagSearchKeyDown ? window.handleDagSearchKeyDown(event) : null"

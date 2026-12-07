@@ -9,6 +9,8 @@
  * - Two identical copies on single physical A4 page
  */
 
+import { toast } from 'sonner';
+import { icon } from '@/src/lib/icons';
 import { storageService } from '../../services/storage/storageService';
 import { authService } from '../../services/auth/authService';
 import {
@@ -103,12 +105,12 @@ export function openChalanHub(): void {
 
 export function openChalanSheet(kachiId: string): void {
   if (!storageService.canPerformAction('chalan', 'view')) {
-    alert('আপনার অ্যাকাউন্টে চালান দেখার অনুমতি নেই।');
+    toast.warning('আপনার অ্যাকাউন্টে চালান দেখার অনুমতি নেই।');
     return;
   }
   const targetKachi = storageService.findKachiById(kachiId);
   if (targetKachi && !storageService.canAccessKachiForCurrentUser(targetKachi)) {
-    alert('অননুমোদিত: অন্য স্টাফের চালান দেখা বা পরিবর্তন করা যাবে না।');
+    toast.warning('অননুমোদিত: অন্য স্টাফের চালান দেখা বা পরিবর্তন করা যাবে না।');
     chalanActiveSubView = 'hub';
     renderChalanView(undefined, 'hub');
     return;
@@ -120,12 +122,12 @@ export function openChalanSheet(kachiId: string): void {
 
 export function printChalanDirect(kachiId: string): void {
   if (!storageService.canPerformAction('chalan', 'print')) {
-    alert('আপনার অ্যাকাউন্টে চালান প্রিন্ট করার অনুমতি নেই।');
+    toast.warning('আপনার অ্যাকাউন্টে চালান প্রিন্ট করার অনুমতি নেই।');
     return;
   }
   const targetKachi = storageService.findKachiById(kachiId);
   if (!targetKachi || !storageService.canAccessKachiForCurrentUser(targetKachi)) {
-    alert('অননুমোদিত: অন্য স্টাফের চালান প্রিন্ট করা যাবে না।');
+    toast.warning('অননুমোদিত: অন্য স্টাফের চালান প্রিন্ট করা যাবে না।');
     return;
   }
   storageService.setSelectedChalanKachiId(kachiId);
@@ -241,13 +243,13 @@ export function formatPrintDeductionVal(amount: number | string | null | undefin
 
 export function openChalanView(kachiId?: string, forcedMode?: 'hub' | 'sheet'): void {
   if (!storageService.canPerformAction('chalan', 'view')) {
-    alert('আপনার অ্যাকাউন্টে চালান দেখার অনুমতি নেই।');
+    toast.warning('আপনার অ্যাকাউন্টে চালান দেখার অনুমতি নেই।');
     return;
   }
   if (kachiId) {
     const targetKachi = storageService.findKachiById(kachiId);
     if (targetKachi && !storageService.canAccessKachiForCurrentUser(targetKachi)) {
-      alert('অননুমোদিত: অন্য স্টাফের চালান দেখা বা পরিবর্তন করা যাবে না।');
+      toast.warning('অননুমোদিত: অন্য স্টাফের চালান দেখা বা পরিবর্তন করা যাবে না।');
       return;
     }
     chalanActiveSubView = 'sheet';
@@ -529,7 +531,7 @@ export function handleChalanRowRateChange(rowId: string, value: string): void {
 
 export function handleChalanAddRow(): void {
   if (!storageService.canPerformAction('chalan', 'edit')) {
-    alert('অননুমোদিত: চালান সম্পাদনার অনুমতি নেই।');
+    toast.warning('অননুমোদিত: চালান সম্পাদনার অনুমতি নেই।');
     return;
   }
   const kachiId = storageService.getSelectedChalanKachiId();
@@ -671,7 +673,7 @@ if (typeof window !== 'undefined') {
 
 export function handleChalanDeleteRow(rowId: string): void {
   if (!storageService.canPerformAction('chalan', 'delete')) {
-    alert('অননুমোদিত: চালানের রো মোছার অনুমতি নেই।');
+    toast.warning('অননুমোদিত: চালানের রো মোছার অনুমতি নেই।');
     return;
   }
   const kachiId = storageService.getSelectedChalanKachiId();
@@ -684,7 +686,7 @@ export function handleChalanDeleteRow(rowId: string): void {
 
 export function handleChalanResetFromToka(): void {
   if (!storageService.canPerformAction('chalan', 'edit')) {
-    alert('অননুমোদিত: চালান সম্পাদনার অনুমতি নেই।');
+    toast.warning('অননুমোদিত: চালান সম্পাদনার অনুমতি নেই।');
     return;
   }
   const kachiId = storageService.getSelectedChalanKachiId();
@@ -761,7 +763,7 @@ function buildChalanHubRowsAndFooter(
       ? `
         <tr>
           <td colspan="10" style="text-align: center; padding: 36px 20px; color: #64748b; background: #f8fafc;">
-            <div style="font-size: 28px; margin-bottom: 6px;">📄</div>
+            <div style="font-size: 28px; margin-bottom: 6px;">${icon('fileText')}</div>
             <div style="font-weight: 700; font-size: 15px; color: #334155;">কোনো চালান পাওয়া যায়নি</div>
             <div style="font-size: 13px; color: #94a3b8; margin-top: 4px;">নির্বাচিত ফিল্টার বা সার্চ দিয়ে কোনো চালান মিলেনি।</div>
           </td>
@@ -788,12 +790,12 @@ function buildChalanHubRowsAndFooter(
                   ${escapeHtml(rec.kachiName)}
                 </td>
                 <td style="padding: 10px 12px; font-weight: 700; color: #0369a1;">
-                  👤 ${escapeHtml(rec.assignedStaffName)}
+                  ${icon('user')} ${escapeHtml(rec.assignedStaffName)}
                 </td>
                 <td style="padding: 10px 12px;">
                   <div style="font-weight: 700; color: #0f172a;">${escapeHtml(sName)}</div>
-                  ${sAddr ? `<div style="font-size: 11.5px; color: #64748b;">📍 ${escapeHtml(sAddr)}</div>` : ''}
-                  ${sPhone ? `<div style="font-size: 11.5px; color: #64748b;">📞 ${sPhone}</div>` : ''}
+                  ${sAddr ? `<div style="font-size: 11.5px; color: #64748b;">${icon('mapPin')} ${escapeHtml(sAddr)}</div>` : ''}
+                  ${sPhone ? `<div style="font-size: 11.5px; color: #64748b;">${icon('phone')} ${sPhone}</div>` : ''}
                 </td>
                 <td style="text-align: right; padding: 10px 12px; font-weight: 800; color: #0f172a;">
                   ${toBengaliNumber(rec.totalBira)}
@@ -825,7 +827,7 @@ function buildChalanHubRowsAndFooter(
                       style="padding: 4px 9px; font-size: 12px; font-weight: 700;"
                       title="এই চালানটি সরাসরি প্রিন্ট করুন"
                     >
-                      🖨️ প্রিন্ট
+                      ${icon('printer')} প্রিন্ট
                     </button>
                   </div>
                 </td>
@@ -976,7 +978,7 @@ export function renderChalanHub(): void {
               onclick="window.toggleModeratorPermsPanel()"
               style="font-weight: 700; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;"
             >
-              ⚙️ মডারেটর পারমিশন সেটিংস ${isModeratorPermsOpen ? '▲' : '▼'}
+              ${icon('settings')} মডারেটর পারমিশন সেটিংস ${isModeratorPermsOpen ? '▲' : '▼'}
             </button>
           ` : ''}
           <button
@@ -995,7 +997,7 @@ export function renderChalanHub(): void {
         <div style="background: #faf5ff; border: 1.5px solid #d8b4fe; border-radius: 8px; padding: 16px 20px; margin-bottom: 22px;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px dashed #d8b4fe; padding-bottom: 8px;">
             <h4 style="font-size: 15px; font-weight: 800; color: #581c87; margin: 0;">
-              🛡️ মডারেটর (Moderator) ভূমিকা পারমিশন নিয়ন্ত্রণ
+              ${icon('shield')} মডারেটর (Moderator) ভূমিকা পারমিশন নিয়ন্ত্রণ
             </h4>
             <span style="font-size: 12px; color: #6b21a8; font-weight: 600;">সুপার অ্যাডমিন দ্বারা সংরক্ষিত</span>
           </div>
@@ -1074,7 +1076,7 @@ export function renderChalanHub(): void {
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;">
           <!-- Date Filter Segment -->
           <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <span style="font-size: 13px; font-weight: 700; color: #166534;">📅 তারিখ ফিল্টার:</span>
+            <span style="font-size: 13px; font-weight: 700; color: #166534;">${icon('calendar')} তারিখ ফিল্টার:</span>
             <div style="display: inline-flex; border: 1.5px solid #16a34a; border-radius: 6px; overflow: hidden; background: #ffffff;">
               <button
                 type="button"
@@ -1180,7 +1182,7 @@ export function renderChalanHub(): void {
             type="text"
             id="chalan-search-input"
             class="input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
-            placeholder="🔍 চালান নং, কাঁচির নাম, মহাজন, ঠিকানা, মোবাইল বা স্টাফের নাম দিয়ে খুঁজুন..."
+            placeholder="চালান নং, কাঁচির নাম, মহাজন, ঠিকানা, মোবাইল বা স্টাফের নাম দিয়ে খুঁজুন..."
             value="${escapeHtml(chalanSearchQueryVal)}"
             oninput="window.setChalanSearchQuery(this.value)"
             style="flex: 1; padding: 8px 12px; font-size: 13.5px; font-weight: 600; border-radius: 6px;"
@@ -1254,7 +1256,7 @@ export function renderChalanView(kachiId?: string, forcedMode?: 'hub' | 'sheet')
   if (kachiId) {
     const requestedKachi = storageService.findKachiById(kachiId);
     if (requestedKachi && !storageService.canAccessKachiForCurrentUser(requestedKachi)) {
-      alert('অননুমোদিত: অন্য স্টাফের চালান দেখা বা পরিবর্তন করা যাবে না।');
+      toast.warning('অননুমোদিত: অন্য স্টাফের চালান দেখা বা পরিবর্তন করা যাবে না।');
       chalanActiveSubView = 'hub';
       if (hubContainer) hubContainer.style.display = 'block';
       if (sheetContainer) sheetContainer.style.display = 'none';
@@ -1492,7 +1494,7 @@ export function renderChalanView(kachiId?: string, forcedMode?: 'hub' | 'sheet')
               title="রো মুছুন"
               onclick="window.handleChalanDeleteRow('${r.id}')"
             >
-              ✕
+              ${icon('x')}
             </button>
           </td>
         `;
@@ -1651,7 +1653,7 @@ export function renderChalanPrintCopies(
       container.innerHTML = `
         <div class="chalan-print-copy print:[body.is-printing-chalan_&]:w-full! print:[body.is-printing-chalan_&]:h-full! print:[body.is-printing-chalan_&]:min-w-0! print:[body.is-printing-chalan_&]:flex! print:[body.is-printing-chalan_&]:flex-col! print:[#view-chalan.active_&]:w-full! print:[#view-chalan.active_&]:h-full! print:[#view-chalan.active_&]:min-w-0! print:[#view-chalan.active_&]:flex! print:[#view-chalan.active_&]:flex-col!" id="chalan-copy-1"></div>
         <div class="chalan-print-divider">
-          <span class="chalan-print-scissors">✂</span>
+          <span class="chalan-print-scissors">${icon('scissors')}</span>
         </div>
         <div class="chalan-print-copy print:[body.is-printing-chalan_&]:w-full! print:[body.is-printing-chalan_&]:h-full! print:[body.is-printing-chalan_&]:min-w-0! print:[body.is-printing-chalan_&]:flex! print:[body.is-printing-chalan_&]:flex-col! print:[#view-chalan.active_&]:w-full! print:[#view-chalan.active_&]:h-full! print:[#view-chalan.active_&]:min-w-0! print:[#view-chalan.active_&]:flex! print:[#view-chalan.active_&]:flex-col!" id="chalan-copy-2"></div>
       `;
@@ -1734,7 +1736,7 @@ export function renderChalanPrintCopies(
     multiPagesHtml += `
       <div class="chalan-print-page-wrapper print:[body.is-printing-chalan_&]:my-0! print:[body.is-printing-chalan_&]:mx-auto! print:[body.is-printing-chalan_&]:grid! print:[body.is-printing-chalan_&]:grid-cols-[minmax(0,60fr)_auto_minmax(0,40fr)]! print:[body.is-printing-chalan_&]:gap-x-[1.2mm]! print:[body.is-printing-chalan_&]:w-full! print:[body.is-printing-chalan_&]:max-w-[207mm]! print:[body.is-printing-chalan_&]:h-[294.5mm]! print:[body.is-printing-chalan_&]:max-h-[294.5mm]! print:[body.is-printing-chalan_&]:overflow-hidden! print:[body.is-printing-chalan_&]:[page-break-after:always]! print:[body.is-printing-chalan_&]:break-after-page! print:[#view-chalan.active_&]:my-0! print:[#view-chalan.active_&]:mx-auto! print:[#view-chalan.active_&]:grid! print:[#view-chalan.active_&]:grid-cols-[minmax(0,60fr)_auto_minmax(0,40fr)]! print:[#view-chalan.active_&]:gap-x-[1.2mm]! print:[#view-chalan.active_&]:w-full! print:[#view-chalan.active_&]:max-w-[207mm]! print:[#view-chalan.active_&]:h-[294.5mm]! print:[#view-chalan.active_&]:max-h-[294.5mm]! print:[#view-chalan.active_&]:overflow-hidden! print:[#view-chalan.active_&]:[page-break-after:always]! print:[#view-chalan.active_&]:break-after-page! print:[body.is-printing-chalan_&:last-child]:[page-break-after:avoid]! print:[body.is-printing-chalan_&:last-child]:break-after-avoid! print:[#view-chalan.active_&:last-child]:[page-break-after:avoid]! print:[#view-chalan.active_&:last-child]:break-after-avoid!">
         <div class="chalan-print-copy print:[body.is-printing-chalan_&]:w-full! print:[body.is-printing-chalan_&]:h-full! print:[body.is-printing-chalan_&]:min-w-0! print:[body.is-printing-chalan_&]:flex! print:[body.is-printing-chalan_&]:flex-col! print:[#view-chalan.active_&]:w-full! print:[#view-chalan.active_&]:h-full! print:[#view-chalan.active_&]:min-w-0! print:[#view-chalan.active_&]:flex! print:[#view-chalan.active_&]:flex-col!">${copy1Html}</div>
-        <div class="chalan-print-divider"><span class="chalan-print-scissors">✂</span></div>
+        <div class="chalan-print-divider"><span class="chalan-print-scissors">${icon('scissors')}</span></div>
         <div class="chalan-print-copy print:[body.is-printing-chalan_&]:w-full! print:[body.is-printing-chalan_&]:h-full! print:[body.is-printing-chalan_&]:min-w-0! print:[body.is-printing-chalan_&]:flex! print:[body.is-printing-chalan_&]:flex-col! print:[#view-chalan.active_&]:w-full! print:[#view-chalan.active_&]:h-full! print:[#view-chalan.active_&]:min-w-0! print:[#view-chalan.active_&]:flex! print:[#view-chalan.active_&]:flex-col!">${copy2Html}</div>
       </div>
     `;
@@ -1744,7 +1746,7 @@ export function renderChalanPrintCopies(
 
 export function openChalanSelectorModal(): void {
   if (!storageService.canPerformAction('chalan', 'view')) {
-    alert('আপনার অ্যাকাউন্টে চালান দেখার অনুমতি নেই।');
+    toast.warning('আপনার অ্যাকাউন্টে চালান দেখার অনুমতি নেই।');
     return;
   }
   const container = document.getElementById('chalan-modal-kachi-list');
@@ -1775,7 +1777,7 @@ export function openChalanSelectorModal(): void {
         cardBtn.style.padding = '12px 14px';
         cardBtn.innerHTML = `
           <div style="display: flex; align-items: center; gap: 8px; text-align: left;">
-            <span style="font-size: 18px;">📄</span>
+            <span style="font-size: 18px;">${icon('fileText')}</span>
             <div>
               <div style="font-weight: 700; color: #0f172a; font-size: 14.5px;">কাঁচি: ${escapeHtml(kachi.name)}</div>
               <div style="font-size: 12px; color: #64748b;">${toBengaliNumber(activeRows.length)} টি এন্ট্রি</div>
@@ -3120,7 +3122,7 @@ export function buildSingleCopyHtml(
       <div class="chalan-bottom-section intermediate print:[#view-chalan.active_&]:mt-auto! print:[#view-chalan.active_&]:flex-[0_0_auto]! print:[#view-chalan.active_&]:flex! print:[#view-chalan.active_&]:flex-col! print:[#view-chalan.active_&]:w-full!">
         <div class="chalan-intermediate-bar">
           <span class="intermediate-text">চালান নং: ${toBengaliNumber(chalanNo)}</span>
-          <span class="intermediate-pill">চলমান (পৃষ্ঠা ${toBengaliNumber(pageNum)} / ${toBengaliNumber(totalPages)}) ➔</span>
+          <span class="intermediate-pill">চলমান (পৃষ্ঠা ${toBengaliNumber(pageNum)} / ${toBengaliNumber(totalPages)}) ${icon('arrowRight')}</span>
         </div>
       </div>
     `;
@@ -3237,7 +3239,7 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
       <div class="chalan-print-page" ${p === 1 ? 'id="chalan-print-page"' : ''} data-page="${p}">
         ${copy1Html}
         <div class="chalan-vertical-divider">
-          <span class="chalan-divider-scissors">✂</span>
+          <span class="chalan-divider-scissors">${icon('scissors')}</span>
         </div>
         ${copy2Html}
       </div>
@@ -4340,14 +4342,14 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
   <div class="chalan-screen-toolbar no-print print:hidden!">
     <div style="display: flex; align-items: center; gap: 10px;">
       <button type="button" class="chalan-tool-btn chalan-tool-btn-primary" onclick="window.print()">
-        🖨️ চালান প্রিন্ট করুন (A4 পেজে ২ কপি)
+        ${icon('printer')} চালান প্রিন্ট করুন (A4 পেজে ২ কপি)
       </button>
       <span style="font-size: 12.5px; font-weight: 700; color: #166534; background: #eefdf2; border: 1px solid #86efac; padding: 4px 10px; border-radius: 4px;">
         পৃষ্ঠা সংখ্যা: <strong>${toBengaliNumber(totalPages)}</strong> | সাইজ: A4 Portrait
       </span>
     </div>
     <button type="button" class="chalan-tool-btn chalan-tool-btn-close" onclick="window.close()">
-      ✕ উইন্ডো বন্ধ করুন
+      ${icon('x')} উইন্ডো বন্ধ করুন
     </button>
   </div>
   ${pagesHtml}
@@ -4368,7 +4370,7 @@ let isInitializingPrint = false;
 export function showChalanPrintErrorMessage(msg: string): void {
   const errorBanner = document.getElementById('chalan-print-error-banner');
   if (errorBanner) {
-    errorBanner.textContent = '⚠️ ' + msg;
+    errorBanner.textContent = msg;
     errorBanner.style.display = 'block';
     errorBanner.scrollIntoView({ behavior: 'auto', block: 'nearest' });
     setTimeout(() => {
@@ -4378,7 +4380,7 @@ export function showChalanPrintErrorMessage(msg: string): void {
     }, 8000);
   }
   try {
-    alert(msg);
+    toast.warning(msg);
   } catch (e) {}
 }
 
@@ -4397,7 +4399,7 @@ export function handleChalanPrint(e?: Event): void {
   }
 
   if (!storageService.canPerformAction('chalan', 'print')) {
-    alert('আপনার অ্যাকাউন্টে চালান প্রিন্ট করার অনুমতি নেই।');
+    toast.warning('আপনার অ্যাকাউন্টে চালান প্রিন্ট করার অনুমতি নেই।');
     return;
   }
 
@@ -4425,11 +4427,11 @@ export function handleChalanPrint(e?: Event): void {
 
   if (btnCta) {
     btnCta.disabled = true;
-    btnCta.textContent = '🖨️ প্রস্তুত হচ্ছে...';
+    btnCta.textContent = 'প্রস্তুত হচ্ছে...';
   }
   if (btnSheet) {
     btnSheet.disabled = true;
-    btnSheet.textContent = '🖨️ প্রস্তুত হচ্ছে...';
+    btnSheet.textContent = 'প্রস্তুত হচ্ছে...';
   }
 
   try {

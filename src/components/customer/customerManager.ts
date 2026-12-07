@@ -4,6 +4,8 @@
  * customer creation, profile editing, and transaction history inspection.
  */
 
+import { toast } from 'sonner';
+import { icon } from '@/src/lib/icons';
 import { storageService } from '../../services/storage/storageService';
 import {
   toBengaliNumber,
@@ -157,7 +159,7 @@ export function renderCustomerTable(): void {
             onclick="window.loadMoreCustomers()"
             style="font-weight: 700; color: #166534; background: #f0fdf4; border: 1.5px solid #86efac; padding: 7px 18px;"
           >
-            ⬇️ আরও ${toBengaliNumber(remaining)} জন পাইকার দেখুন (মোট ${toBengaliNumber(filtered.length)} জন)
+            ${icon('arrowDown')} আরও ${toBengaliNumber(remaining)} জন পাইকার দেখুন (মোট ${toBengaliNumber(filtered.length)} জন)
           </button>
         </td>
       </tr>
@@ -197,7 +199,7 @@ export function setCustomerStatusFilter(status: CustomerStatusFilter): void {
  */
 export function openAddCustomerModal(): void {
   if (!storageService.canPerformAction('customer', 'create')) {
-    alert('আপনার অ্যাকাউন্টে নতুন পাইকার যোগ করার অনুমতি নেই।');
+    toast.warning('আপনার অ্যাকাউন্টে নতুন পাইকার যোগ করার অনুমতি নেই।');
     return;
   }
   const addCustModal = document.getElementById('add-customer-modal');
@@ -232,7 +234,7 @@ export function confirmAddCustomer(): void {
 
   const name = custNewName ? custNewName.value.trim() : '';
   if (!name) {
-    alert('পাইকারের নাম অবশ্যই লিখতে হবে!');
+    toast.warning('পাইকারের নাম অবশ্যই লিখতে হবে!');
     if (custNewName) custNewName.focus();
     return;
   }
@@ -243,7 +245,7 @@ export function confirmAddCustomer(): void {
     (c) => c.name.trim().replace(/\s+/g, ' ').toLowerCase() === normNewName
   );
   if (existingCust) {
-    alert(`সতর্কতা: "${name}" নামে একজন পাইকার ইতিমধ্যে তালিকায় বিদ্যমান (কোড: ${toBengaliNumber(formatCustomerCode(existingCust.customerCode))})!`);
+    toast.warning(`সতর্কতা: "${name}" নামে একজন পাইকার ইতিমধ্যে তালিকায় বিদ্যমান (কোড: ${toBengaliNumber(formatCustomerCode(existingCust.customerCode))})!`);
     if (custNewName) custNewName.focus();
     return;
   }
@@ -266,7 +268,7 @@ export function confirmAddCustomer(): void {
 
   const added = storageService.addCustomer(newCust);
   if (!added) {
-    alert('এই নামে বা কোডে একজন পাইকার ইতিমধ্যে বিদ্যমান!');
+    toast.warning('এই নামে বা কোডে একজন পাইকার ইতিমধ্যে বিদ্যমান!');
     return;
   }
   updateCustomerCountBadge();
@@ -279,7 +281,7 @@ export function confirmAddCustomer(): void {
  */
 export function openEditCustomerModal(customerId: string): void {
   if (!storageService.canPerformAction('customer', 'edit')) {
-    alert('আপনার অ্যাকাউন্টে পাইকারের তথ্য সম্পাদনার অনুমতি নেই।');
+    toast.warning('আপনার অ্যাকাউন্টে পাইকারের তথ্য সম্পাদনার অনুমতি নেই।');
     return;
   }
   const cust = storageService.findCustomerById(customerId);
@@ -330,7 +332,7 @@ export function confirmEditCustomer(): void {
 
   const newName = custEditName ? custEditName.value.trim() : '';
   if (!newName) {
-    alert('পাইকারের নাম অবশ্যই দিতে হবে!');
+    toast.warning('পাইকারের নাম অবশ্যই দিতে হবে!');
     return;
   }
 
@@ -340,7 +342,7 @@ export function confirmEditCustomer(): void {
     (c) => c.customerId !== id && c.name.trim().replace(/\s+/g, ' ').toLowerCase() === normEditName
   );
   if (dupOther) {
-    alert(`সতর্কতা: "${newName}" নামে অন্য একজন পাইকার তালিকায় রয়েছে! অনুগ্রহ করে ভিন্ন নাম দিন।`);
+    toast.warning(`সতর্কতা: "${newName}" নামে অন্য একজন পাইকার তালিকায় রয়েছে! অনুগ্রহ করে ভিন্ন নাম দিন।`);
     return;
   }
 
@@ -447,7 +449,7 @@ export function openEditCustomerModalFromView(): void {
  */
 export function toggleCustomerStatus(customerId: string): void {
   if (!storageService.canPerformAction('customer', 'edit')) {
-    alert('আপনার অ্যাকাউন্টে পাইকারের অবস্থা পরিবর্তনের অনুমতি নেই।');
+    toast.warning('আপনার অ্যাকাউন্টে পাইকারের অবস্থা পরিবর্তনের অনুমতি নেই।');
     return;
   }
   storageService.toggleCustomerStatus(customerId);
@@ -459,7 +461,7 @@ export function toggleCustomerStatus(customerId: string): void {
  */
 export function openDeleteCustomerModal(customerId: string): void {
   if (!storageService.canPerformAction('customer', 'delete')) {
-    alert('আপনার অ্যাকাউন্টে পাইকার মুছে ফেলার অনুমতি নেই।');
+    toast.warning('আপনার অ্যাকাউন্টে পাইকার মুছে ফেলার অনুমতি নেই।');
     return;
   }
   const cust = storageService.findCustomerById(customerId);

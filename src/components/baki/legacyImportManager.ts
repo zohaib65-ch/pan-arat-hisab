@@ -9,6 +9,7 @@
  * - Audit log & Batch ID tracking with duplicate protection
  */
 
+import { icon } from '@/src/lib/icons';
 import { storageService } from '../../services/storage/storageService';
 import {
   toBengaliNumber,
@@ -538,15 +539,15 @@ function renderPreviewTable(): void {
             মোট শনাক্ত: ${toBengaliNumber(parsedRows.length)} টি
           </span>
           <span style="background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 12.5px;">
-            🔴 বাকি: ${toBengaliNumber(dueCount)} টি (৳ ${toBengaliNumber(dueSum.toLocaleString('en-US'))})
+            ${icon('dotRed')} বাকি: ${toBengaliNumber(dueCount)} টি (৳ ${toBengaliNumber(dueSum.toLocaleString('en-US'))})
           </span>
           <span style="background: #dcfce7; color: #15803d; border: 1px solid #86efac; padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 12.5px;">
-            🟢 জমা: ${toBengaliNumber(payCount)} টি (৳ ${toBengaliNumber(paySum.toLocaleString('en-US'))})
+            ${icon('dotGreen')} জমা: ${toBengaliNumber(payCount)} টি (৳ ${toBengaliNumber(paySum.toLocaleString('en-US'))})
           </span>
           ${
             warnCount > 0
               ? `<span style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a; padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 12px;">
-                  ⚠️ সতর্কতা: ${toBengaliNumber(warnCount)} টি
+                  ${icon('alert')} সতর্কতা: ${toBengaliNumber(warnCount)} টি
                 </span>`
               : ''
           }
@@ -580,13 +581,13 @@ function renderPreviewTable(): void {
               .map((row, idx) => {
                 let statusHtml = '';
                 if (!row.isValid) {
-                  statusHtml = `<span style="color: #dc2626; font-weight: 800; font-size: 11px; background: #fee2e2; border: 1px solid #fca5a5; padding: 2px 4px; border-radius: 4px;">❌ ত্রুটি</span>`;
+                  statusHtml = `<span style="color: #dc2626; font-weight: 800; font-size: 11px; background: #fee2e2; border: 1px solid #fca5a5; padding: 2px 4px; border-radius: 4px;">${icon('circleX')} ত্রুটি</span>`;
                 } else if (row.hasDuplicateWarning) {
-                  statusHtml = `<span style="color: #b45309; font-weight: 700; font-size: 11px; background: #fef3c7; border: 1px solid #fde68a; padding: 2px 4px; border-radius: 4px;" title="একই তারিখ ও টাকার অঙ্ক বিদ্যমান">⚠️ ডুপ্লিকেট?</span>`;
+                  statusHtml = `<span style="color: #b45309; font-weight: 700; font-size: 11px; background: #fef3c7; border: 1px solid #fde68a; padding: 2px 4px; border-radius: 4px;" title="একই তারিখ ও টাকার অঙ্ক বিদ্যমান">${icon('alert')} ডুপ্লিকেট?</span>`;
                 } else if (row.isMissingDescription) {
-                  statusHtml = `<span style="color: #92400e; font-weight: 700; font-size: 11px; background: #ffedd5; border: 1px solid #fed7aa; padding: 2px 4px; border-radius: 4px;">⚠️ নোট নেই</span>`;
+                  statusHtml = `<span style="color: #92400e; font-weight: 700; font-size: 11px; background: #ffedd5; border: 1px solid #fed7aa; padding: 2px 4px; border-radius: 4px;">${icon('alert')} নোট নেই</span>`;
                 } else {
-                  statusHtml = `<span style="color: #15803d; font-weight: 700; font-size: 11px; background: #dcfce7; border: 1px solid #bbf7d0; padding: 2px 4px; border-radius: 4px;">✓ সঠিক</span>`;
+                  statusHtml = `<span style="color: #15803d; font-weight: 700; font-size: 11px; background: #dcfce7; border: 1px solid #bbf7d0; padding: 2px 4px; border-radius: 4px;">${icon('check')} সঠিক</span>`;
                 }
 
                 return `
@@ -618,8 +619,8 @@ function renderPreviewTable(): void {
                         onchange="window.updateImportRowField('${row.id}', 'type', this.value)"
                         style="font-size: 12px; padding: 2px 4px; width: 100%; font-weight: 700; color: ${row.type === 'due' ? '#b91c1c' : '#15803d'};"
                       >
-                        <option value="due" ${row.type === 'due' ? 'selected' : ''}>🔴 বাকি</option>
-                        <option value="payment" ${row.type === 'payment' ? 'selected' : ''}>🟢 জমা</option>
+                        <option value="due" ${row.type === 'due' ? 'selected' : ''}>বাকি</option>
+                        <option value="payment" ${row.type === 'payment' ? 'selected' : ''}>জমা</option>
                       </select>
                     </td>
                     <td style="padding: 4px 6px;">
@@ -643,7 +644,7 @@ function renderPreviewTable(): void {
                         title="এই সারিটি বাদ দিন"
                         style="color: #ef4444; border: none; background: transparent; cursor: pointer; font-size: 14px;"
                       >
-                        ✕
+                        ${icon('x')}
                       </button>
                     </td>
                   </tr>
@@ -854,7 +855,7 @@ function openImportResultModal(data: {
   if (contentEl) {
     contentEl.innerHTML = `
       <div style="text-align: center; margin-bottom: 14px;">
-        <div style="font-size: 38px;">🎉</div>
+        <div style="font-size: 38px;">${icon('party')}</div>
         <h3 style="font-size: 18px; font-weight: 800; color: #15803d; margin: 6px 0;">আমদানি সফলভাবে সম্পন্ন হয়েছে!</h3>
         <p style="font-size: 13px; color: #475569;">
           পাইকার <strong>${escapeHtml(data.customerName)}</strong> (কোড: ${toBengaliNumber(formatCustomerCode(data.customerCode))})-এর লেনদেন ইতিহাসে তথ্য সংরক্ষিত হয়েছে।

@@ -4,6 +4,8 @@
  * sync queue health, and transparent offline-first status.
  */
 
+import { toast } from 'sonner';
+import { icon } from '@/src/lib/icons';
 import { storageService } from '../../services/storage/storageService';
 import { authService } from '../../services/auth/authService';
 import { syncService } from '../../services/sync/syncService';
@@ -189,7 +191,7 @@ function renderDashboardDateFilterBarHtml(scope: ReturnType<typeof getDashboardD
   return `
     <div class="dashboard-date-filter-bar no-print print:hidden!" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #ffffff; border: 1.5px solid #dcfce7; border-radius: 8px; padding: 10px 16px; margin-bottom: 18px; flex-wrap: wrap; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
       <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-        <span style="font-size: 14px; font-weight: 800; color: #166534;">📅 তারিখ ফিল্টার:</span>
+        <span style="font-size: 14px; font-weight: 800; color: #166534;">${icon('calendar')} তারিখ ফিল্টার:</span>
         <button
           type="button"
           id="dash-filter-btn-today"
@@ -319,7 +321,7 @@ export function updateKachiSelectionUI(): void {
     if (count > 0) {
       countContainer.innerHTML = `
         <span style="font-size: 12.5px; font-weight: 800; background: #dcfce7; color: #14532d; border: 1.5px solid #86efac; padding: 3px 10px; border-radius: 16px;">
-          ✓ ${toBengaliNumber(count)}টি কাঁচি নির্বাচিত
+          ${icon('check')} ${toBengaliNumber(count)}টি কাঁচি নির্বাচিত
         </span>
         <button
           type="button"
@@ -346,14 +348,14 @@ export function updateKachiSelectionUI(): void {
       btnMultiKotiyan.style.borderColor = '#14532d';
       btnMultiKotiyan.style.cursor = 'pointer';
       btnMultiKotiyan.style.boxShadow = '0 2px 6px rgba(21,128,61,0.25)';
-      btnMultiKotiyan.innerHTML = `<span>📑 নির্বাচিত কাঁচিগুলোর খতিয়ান তৈরি করুন</span> <span style="background: rgba(255,255,255,0.3); padding: 1px 7px; border-radius: 10px; font-size: 12px;">${toBengaliNumber(count)}</span>`;
+      btnMultiKotiyan.innerHTML = `<span>${icon('fileText')} নির্বাচিত কাঁচিগুলোর খতিয়ান তৈরি করুন</span> <span style="background: rgba(255,255,255,0.3); padding: 1px 7px; border-radius: 10px; font-size: 12px;">${toBengaliNumber(count)}</span>`;
     } else {
       btnMultiKotiyan.disabled = true;
       btnMultiKotiyan.style.background = '#94a3b8';
       btnMultiKotiyan.style.borderColor = '#94a3b8';
       btnMultiKotiyan.style.cursor = 'not-allowed';
       btnMultiKotiyan.style.boxShadow = 'none';
-      btnMultiKotiyan.innerHTML = `<span>📑 নির্বাচিত কাঁচিগুলোর খতিয়ান তৈরি করুন</span>`;
+      btnMultiKotiyan.innerHTML = `<span>${icon('fileText')} নির্বাচিত কাঁচিগুলোর খতিয়ান তৈরি করুন</span>`;
     }
   }
 }
@@ -383,7 +385,7 @@ export function openMultiKachiKotiyanModal(optSingleKachiId?: string): void {
   }
 
   if (selectedKachiIdsForKotiyan.size === 0) {
-    alert('অনুগ্রহ করে অন্তত একটি কাঁচি নির্বাচন করুন');
+    toast.warning('অনুগ্রহ করে অন্তত একটি কাঁচি নির্বাচন করুন');
     return;
   }
 
@@ -393,7 +395,7 @@ export function openMultiKachiKotiyanModal(optSingleKachiId?: string): void {
   );
 
   if (selectedKachis.length === 0) {
-    alert('নির্বাচিত কোনো অনুমোদিত সক্রিয় কাঁচি পাওয়া যায়নি');
+    toast.warning('নির্বাচিত কোনো অনুমোদিত সক্রিয় কাঁচি পাওয়া যায়নি');
     return;
   }
 
@@ -416,9 +418,9 @@ export function openMultiKachiKotiyanModal(optSingleKachiId?: string): void {
   }
 
   if (btnConfirm) {
-    btnConfirm.textContent = isSingle
-      ? 'কাঁচির খতিয়ান প্রস্তুত করুন ➔'
-      : 'সম্মিলিত খতিয়ান প্রস্তুত করুন ➔';
+    btnConfirm.innerHTML = isSingle
+      ? 'কাঁচির খতিয়ান প্রস্তুত করুন ' + icon('arrowRight') + ''
+      : 'সম্মিলিত খতিয়ান প্রস্তুত করুন ' + icon('arrowRight') + '';
   }
 
   let totalRows = 0;
@@ -440,7 +442,7 @@ export function openMultiKachiKotiyanModal(optSingleKachiId?: string): void {
   if (summaryBannerEl) {
     summaryBannerEl.innerHTML = `
       <div style="display: flex; align-items: center; gap: 10px;">
-        <span style="font-size: 26px;">📋</span>
+        <span style="font-size: 26px;">${icon('clipboard')}</span>
         <div>
           <div style="font-size: 15px; font-weight: 800; color: #14532d;">
             ${isSingle ? `কাঁচি "${escapeHtml(selectedKachis[0].name)}"-এর খতিয়ান তৈরি করা হবে` : `${toBengaliNumber(count)}টি নির্দিষ্ট কাঁচির হিসাব একত্র করে সম্মিলিত খতিয়ান প্রস্তুত হবে`}
@@ -537,7 +539,7 @@ export function confirmGenerateMultiKachiKotiyan(): void {
     storageService.canAccessKachiForCurrentUser(storageService.findKachiById(id))
   );
   if (selectedIds.length === 0) {
-    alert('কোনো অনুমোদিত কাঁচি নির্বাচন করা হয়নি');
+    toast.warning('কোনো অনুমোদিত কাঁচি নির্বাচন করা হয়নি');
     return;
   }
   closeMultiKachiKotiyanModal();
@@ -581,7 +583,7 @@ function renderStaffPersonalDashboard(container: HTMLElement): void {
       <header class="section-header gap-3 flex flex-col mb-4 sm:flex-row sm:justify-between sm:items-center" style="margin-bottom: 16px; background: #ffffff; padding: 16px 20px; border-radius: 8px; border: 1.5px solid #86efac; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
         <div class="section-title-wrap">
           <div style="display: flex; align-items: center; gap: 10px;">
-            <span style="font-size: 26px;">📊</span>
+            <span style="font-size: 26px;">${icon('chart')}</span>
             <div>
               <h2 class="section-title text-[20px] font-extrabold text-[#0f172a]" style="margin: 0; font-size: 22px; font-weight: 800; color: #14532d;">
                 স্টাফ ড্যাশবোর্ড
@@ -662,7 +664,7 @@ export function renderAdminDashboard(): void {
   if (!storageService.canPerformAction('dashboard', 'view')) {
     container.innerHTML = `
       <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 40px 20px; text-align: center; max-width: 600px; margin: 40px auto;">
-        <div style="font-size: 40px; margin-bottom: 12px;">🔒</div>
+        <div style="font-size: 40px; margin-bottom: 12px;">${icon('lock')}</div>
         <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">অনুমতি প্রয়োজন</h3>
         <p style="font-size: 14px; color: #64748b; margin-top: 6px;">
           লাইভ ড্যাশবোর্ড অ্যাক্সেস করার অনুমতি আপনার অ্যাকাউন্টে নেই।
@@ -767,7 +769,7 @@ export function renderAdminDashboard(): void {
       <header class="section-header gap-3 flex flex-col mb-4 sm:flex-row sm:justify-between sm:items-center" style="margin-bottom: 20px; background: #ffffff; padding: 16px 20px; border-radius: 8px; border: 1.5px solid #86efac; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
         <div class="section-title-wrap">
           <div style="display: flex; align-items: center; gap: 10px;">
-            <span style="font-size: 26px;">📊</span>
+            <span style="font-size: 26px;">${icon('chart')}</span>
             <div>
               <h2 class="section-title text-[20px] font-extrabold text-[#0f172a]" style="margin: 0; font-size: 22px; font-weight: 800; color: #14532d;">
                 অ্যাডমিন লাইভ ড্যাশবোর্ড ও স্টাফ মনিটরিং
@@ -780,7 +782,7 @@ export function renderAdminDashboard(): void {
         </div>
         <div class="section-actions gap-2.5 flex flex-wrap items-center" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
           <div class="date-badge py-1.75 px-3 gap-1.5 inline-flex items-center bg-[#f0fdf4] [border:1px_solid_#bbf7d0] [&&]:rounded-md text-[13.5px] font-semibold text-[#166534] not-print:[#view-toka_&]:py-2! not-print:[#view-toka_&]:px-3.5! not-print:[#view-toka_&]:text-[15px]! not-print:[#view-toka_&]:font-bold!" style="background: ${syncState.isOnline ? '#f0fdf4' : '#fef2f2'}; border: 1.5px solid ${syncState.isOnline ? '#86efac' : '#fca5a5'}; color: ${syncState.isOnline ? '#166534' : '#b91c1c'}; font-weight: 800;">
-            <span>${syncState.isOnline ? '🟢 অনলাইন (Online)' : '🔴 অফলাইন (Offline)'}</span>
+            <span>${syncState.isOnline ? '' + icon('dotGreen') + ' অনলাইন (Online)' : '' + icon('dotRed') + ' অফলাইন (Offline)'}</span>
           </div>
           <button
             type="button"
@@ -789,7 +791,7 @@ export function renderAdminDashboard(): void {
             style="background: #ffffff; border: 1.5px solid #16a34a; color: #166534; font-weight: 700; font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px;"
             title="সিঙ্ক কিউতে থাকা পরিবর্তনসমূহ প্রসেস করুন"
           >
-            <span>🔄 সিঙ্ক কিউ প্রসেস (${toBengaliNumber(syncState.pendingCount)})</span>
+            <span>${icon('refresh')} সিঙ্ক কিউ প্রসেস (${toBengaliNumber(syncState.pendingCount)})</span>
           </button>
           <button
             type="button"
@@ -806,7 +808,7 @@ export function renderAdminDashboard(): void {
       <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 14px 18px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 1px solid #f1f5f9; padding-bottom: 10px; margin-bottom: 12px;">
           <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="font-size: 18px;">🛡️</span>
+            <span style="font-size: 18px;">${icon('shield')}</span>
             <strong style="font-size: 14.5px; color: #0f172a;">সিস্টেম স্টোরেজ ও সিঙ্ক আর্কিটেকচার স্থিতি</strong>
           </div>
           <div style="font-size: 12px; color: #64748b;">
@@ -924,12 +926,12 @@ export function renderAdminDashboard(): void {
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
           <div style="flex: 1 1 320px;">
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-              <span style="font-size: 24px;">📑</span>
+              <span style="font-size: 24px;">${icon('fileText')}</span>
               <h3 style="font-size: 18px; font-weight: 800; color: #14532d; margin: 0;">
                 সকল স্টাফের কাঁচি একত্রীকরণ ও কেন্দ্রীয় চূড়ান্ত কোটিয়ান
               </h3>
               <span style="font-size: 11.5px; font-weight: 800; padding: 2px 8px; border-radius: 12px; background: ${isKotiyanFinalized ? '#dcfce7' : '#fef3c7'}; color: ${isKotiyanFinalized ? '#15803d' : '#92400e'}; border: 1px solid ${isKotiyanFinalized ? '#86efac' : '#fde68a'};">
-                ${isKotiyanFinalized ? '✓ চূড়ান্ত খতিয়ান অনুমোদিত' : 'চলতি ড্রাফট খতিয়ান'}
+                ${isKotiyanFinalized ? '' + icon('check') + ' চূড়ান্ত খতিয়ান অনুমোদিত' : 'চলতি ড্রাফট খতিয়ান'}
               </span>
             </div>
             <p style="font-size: 13px; color: #166534; margin: 4px 0 0 0; line-height: 1.45;">
@@ -953,7 +955,7 @@ export function renderAdminDashboard(): void {
               style="background: #15803d; border-color: #14532d; font-size: 13.5px; font-weight: 800; padding: 9px 16px; box-shadow: 0 2px 4px rgba(0,0,0,0.12);"
               title="সকল স্টাফের কাঁচি সমন্বিত চূড়ান্ত কোটিয়ান দেখুন ও অনুমোদন করুন"
             >
-              <span>চূড়ান্ত কোটিয়ান খুলুন</span> ➔
+              <span>চূড়ান্ত কোটিয়ান খুলুন</span> ${icon('arrowRight')}
             </button>
           </div>
         </div>
@@ -964,7 +966,7 @@ export function renderAdminDashboard(): void {
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px; border-bottom: 1.5px solid #f1f5f9; padding-bottom: 10px;">
           <div>
             <h3 style="font-size: 17px; font-weight: 800; color: #14532d; margin: 0; display: flex; align-items: center; gap: 6px;">
-              <span>👥</span>
+              <span>${icon('users')}</span>
               <span>স্টাফ ও কাঁচি বণ্টন ম্যাট্রিক্স (১০–২০ জন স্টাফ সমর্থন)</span>
             </h3>
             <p style="font-size: 12.5px; color: #64748b; margin: 2px 0 0 0;">
@@ -1022,7 +1024,7 @@ export function renderAdminDashboard(): void {
                       <td style="text-align: center;">
                         ${
                           s.isActive
-                            ? `<span style="font-size: 11px; font-weight: 800; background: #dcfce7; color: #15803d; border: 1px solid #86efac; padding: 2px 8px; border-radius: 10px;">🟢 কাজ চলছে</span>`
+                            ? `<span style="font-size: 11px; font-weight: 800; background: #dcfce7; color: #15803d; border: 1px solid #86efac; padding: 2px 8px; border-radius: 10px;">${icon('dotGreen')} কাজ চলছে</span>`
                             : `<span style="font-size: 11px; font-weight: 600; background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; padding: 2px 8px; border-radius: 10px;">অপেক্ষমাণ</span>`
                         }
                       </td>
@@ -1060,7 +1062,7 @@ export function renderAdminDashboard(): void {
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px; border-bottom: 1.5px solid #f1f5f9; padding-bottom: 10px;">
           <div>
             <h3 style="font-size: 17px; font-weight: 800; color: #14532d; margin: 0; display: flex; align-items: center; gap: 6px;">
-              <span>📋</span>
+              <span>${icon('clipboard')}</span>
               <span>প্রতিটি কাঁচির লাইভ স্থিতি ও ইউনিক এন্ট্রি ট্র্যাকিং</span>
             </h3>
             <p style="font-size: 12.5px; color: #64748b; margin: 2px 0 0 0;">
@@ -1132,7 +1134,7 @@ export function renderAdminDashboard(): void {
                   <div id="selected-kachi-count-container" style="display: inline-flex; align-items: center; gap: 8px;">
                     ${count > 0 ? `
                       <span style="font-size: 12.5px; font-weight: 800; background: #dcfce7; color: #14532d; border: 1.5px solid #86efac; padding: 3px 10px; border-radius: 16px;">
-                        ✓ ${toBengaliNumber(count)}টি কাঁচি নির্বাচিত
+                        ${icon('check')} ${toBengaliNumber(count)}টি কাঁচি নির্বাচিত
                       </span>
                       <button
                         type="button"
@@ -1159,7 +1161,7 @@ export function renderAdminDashboard(): void {
                     style="background: ${count > 0 ? '#15803d' : '#94a3b8'}; border-color: ${count > 0 ? '#14532d' : '#94a3b8'}; color: #ffffff; font-weight: 800; font-size: 13.5px; padding: 8px 18px; border-radius: 6px; box-shadow: ${count > 0 ? '0 2px 6px rgba(21,128,61,0.25)' : 'none'}; cursor: ${count > 0 ? 'pointer' : 'not-allowed'}; display: inline-flex; align-items: center; gap: 8px;"
                     title="${count > 0 ? 'নির্বাচিত কাঁচিগুলোর সম্মিলিত খতিয়ান প্রস্তুত করুন' : 'কাঁচি নির্বাচন করুন'}"
                   >
-                    <span>📑 নির্বাচিত কাঁচিগুলোর খতিয়ান তৈরি করুন</span>
+                    <span>${icon('fileText')} নির্বাচিত কাঁচিগুলোর খতিয়ান তৈরি করুন</span>
                     ${count > 0 ? `<span style="background: rgba(255,255,255,0.3); padding: 1px 7px; border-radius: 10px; font-size: 12px;">${toBengaliNumber(count)}</span>` : ''}
                   </button>
                 </div>
@@ -1293,7 +1295,7 @@ export function renderAdminDashboard(): void {
                       style="font-size: 11.5px; padding: 3px 8px; font-weight: 700; color: #166534; border: 1.5px solid #86efac; background: #f0fdf4;"
                       title="শুধুমাত্র এই কাঁচির খতিয়ান তৈরি করুন"
                     >
-                      📑 কাঁচির খতিয়ান
+                      ${icon('fileText')} কাঁচির খতিয়ান
                     </button>
                     <button
                       type="button"
@@ -1339,7 +1341,7 @@ export function renderAdminDashboard(): void {
       <section style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 18px 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1.5px solid #f1f5f9; padding-bottom: 8px;">
           <h3 style="font-size: 16px; font-weight: 800; color: #0f172a; margin: 0; display: flex; align-items: center; gap: 6px;">
-            <span>📝</span>
+            <span>${icon('notebook')}</span>
             <span>লাইভ অডিট ও এন্ট্রি পরিবর্তনের হিস্ট্রি লগ</span>
           </h3>
           <span style="font-size: 12px; color: #64748b; font-weight: 600;">
@@ -1377,13 +1379,13 @@ export function renderAdminDashboard(): void {
                         if (log.action === 'UPDATE' && log.previousValues && log.newValues) {
                           const changes: string[] = [];
                           if (log.previousValues.quantity !== log.newValues.quantity) {
-                            changes.push(`পরিমাণ: ${toBengaliNumber(log.previousValues.quantity)} ➔ ${toBengaliNumber(log.newValues.quantity)}`);
+                            changes.push(`পরিমাণ: ${toBengaliNumber(log.previousValues.quantity)} → ${toBengaliNumber(log.newValues.quantity)}`);
                           }
                           if (log.previousValues.rate !== log.newValues.rate) {
-                            changes.push(`দর: ${toBengaliNumber(log.previousValues.rate)} ➔ ${toBengaliNumber(log.newValues.rate)}`);
+                            changes.push(`দর: ${toBengaliNumber(log.previousValues.rate)} → ${toBengaliNumber(log.newValues.rate)}`);
                           }
                           if (log.previousValues.customer !== log.newValues.customer) {
-                            changes.push(`পাইকার: ${escapeHtml(log.previousValues.customer)} ➔ ${escapeHtml(log.newValues.customer)}`);
+                            changes.push(`পাইকার: ${escapeHtml(log.previousValues.customer)} → ${escapeHtml(log.newValues.customer)}`);
                           }
                           desc = changes.join(' | ') || 'মান আপডেট করা হয়েছে';
                         } else if (log.newValues) {
@@ -1496,7 +1498,7 @@ export function confirmAssignStaff(): void {
 
   const kachiId = kachiSelect?.value || '';
   if (!kachiId) {
-    alert('অনুগ্রহ করে একটি কাঁচি নির্বাচন করুন');
+    toast.warning('অনুগ্রহ করে একটি কাঁচি নির্বাচন করুন');
     return;
   }
 
@@ -1510,7 +1512,7 @@ export function confirmAssignStaff(): void {
   }
 
   if (!staffName) {
-    alert('অনুগ্রহ করে দায়িত্বপ্রাপ্ত স্টাফ নির্বাচন করুন বা নাম লিখুন');
+    toast.warning('অনুগ্রহ করে দায়িত্বপ্রাপ্ত স্টাফ নির্বাচন করুন বা নাম লিখুন');
     return;
   }
 
@@ -1531,7 +1533,7 @@ export function confirmAssignStaff(): void {
       }
     }
   } else {
-    alert('স্টাফ বরাদ্দ সংরক্ষণ করা যায়নি');
+    toast.warning('স্টাফ বরাদ্দ সংরক্ষণ করা যায়নি');
   }
 }
 

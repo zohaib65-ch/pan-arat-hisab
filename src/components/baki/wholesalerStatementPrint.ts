@@ -5,6 +5,8 @@
  * Option B: নির্দিষ্ট দিনের স্টেটমেন্ট (Single day statement with Opening Balance, Day Due, Day Paid, and Closing Balance)
  */
 
+import { toast } from 'sonner';
+import { icon } from '@/src/lib/icons';
 import { storageService } from '../../services/storage/storageService';
 import {
   toBengaliNumber,
@@ -29,12 +31,12 @@ let currentStatementDate: string = getFormattedToday();
 
 export function openWholesalerStatementModal(customerId?: string): void {
   if (!storageService.canPerformAction('baki', 'print')) {
-    alert('আপনার অ্যাকাউন্টে স্টেটমেন্ট প্রিন্ট করার অনুমতি নেই।');
+    toast.warning('আপনার অ্যাকাউন্টে স্টেটমেন্ট প্রিন্ট করার অনুমতি নেই।');
     return;
   }
   const targetId = customerId || storageService.getSelectedBakiCustomerId();
   if (!targetId) {
-    alert('অনুগ্রহ করে আগে একজন পাইকার নির্বাচন করুন!');
+    toast.warning('অনুগ্রহ করে আগে একজন পাইকার নির্বাচন করুন!');
     return;
   }
   statementActiveCustomerId = targetId;
@@ -332,7 +334,7 @@ export function buildWholesalerStatementHtml(data: ReturnType<typeof generateSta
       </div>
 
       <div style="margin-bottom: 8px; font-size: 13.5px; font-weight: 700; color: #14532d; display: flex; align-items: center; gap: 6px;">
-        <span>📋</span> <span>${data.targetDateFormatted} তারিখের লেনদেন তালিকা:</span>
+        <span>${icon('clipboard')}</span> <span>${data.targetDateFormatted} তারিখের লেনদেন তালিকা:</span>
       </div>
 
       <!-- Single Day Transactions Table -->
@@ -361,8 +363,8 @@ export function buildWholesalerStatementHtml(data: ReturnType<typeof generateSta
                   <td style="text-align: center;">
                     ${
                       r.type === 'due'
-                        ? `<span style="background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; padding: 2px 8px; border-radius: 4px; font-size: 11.5px; font-weight: 800;">🔴 বাকি</span>`
-                        : `<span style="background: #dcfce7; color: #15803d; border: 1px solid #86efac; padding: 2px 8px; border-radius: 4px; font-size: 11.5px; font-weight: 800;">🟢 নগদ জমা</span>`
+                        ? `<span style="background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; padding: 2px 8px; border-radius: 4px; font-size: 11.5px; font-weight: 800;">${icon('dotRed')} বাকি</span>`
+                        : `<span style="background: #dcfce7; color: #15803d; border: 1px solid #86efac; padding: 2px 8px; border-radius: 4px; font-size: 11.5px; font-weight: 800;">${icon('dotGreen')} নগদ জমা</span>`
                     }
                   </td>
                   <td style="text-align: right; font-weight: 800; font-size: 14.5px; color: ${r.type === 'due' ? '#dc2626' : '#15803d'};">
@@ -597,7 +599,7 @@ export function buildWholesalerStatementHtml(data: ReturnType<typeof generateSta
   <div class="toolbar no-print print:hidden!">
     <div style="display: flex; align-items: center; gap: 8px;">
       <button type="button" class="btn btn-print py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-9 [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10" onclick="window.print()">
-        🖨️ প্রিন্ট করুন
+        ${icon('printer')} প্রিন্ট করুন
       </button>
       <span style="font-size: 12.5px; color: #475569; font-weight: 600;">
         কাগজের সাইজ: A4 Portrait | প্রিন্ট বা সেভ PDF করতে প্রিন্ট বাটনে চাপ দিন
@@ -665,7 +667,7 @@ export function buildWholesalerStatementHtml(data: ReturnType<typeof generateSta
 
 export function handlePrintWholesalerStatement(): void {
   if (!storageService.canPerformAction('baki', 'print')) {
-    alert('আপনার অ্যাকাউন্টে স্টেটমেন্ট প্রিন্ট করার অনুমতি নেই।');
+    toast.warning('আপনার অ্যাকাউন্টে স্টেটমেন্ট প্রিন্ট করার অনুমতি নেই।');
     return;
   }
   if (!statementActiveCustomerId) return;

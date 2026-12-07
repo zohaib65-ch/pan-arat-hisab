@@ -1,5 +1,6 @@
 'use client';
 
+import { Pin, Printer, Scissors } from 'lucide-react';
 import { callGlobal } from '../../lib/globalActions';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -100,7 +101,7 @@ export function ChalanView() {
                 id="btn-print-chalan"
                 onClick={(e) => callGlobal('handleChalanPrint', e.nativeEvent)}
               >
-                🖨️ চালান প্রিন্ট করুন (A4 পেজে ২ কপি)
+                <Printer size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /> চালান প্রিন্ট করুন (A4 পেজে ২ কপি)
               </Button>
             </div>
           </div>
@@ -147,7 +148,7 @@ export function ChalanView() {
             <div className="chalan-source-toka-card py-4.5 px-5 min-w-0 box-border bg-[#f8fafc] [border:1.5px_solid_#cbd5e1] [&&]:rounded-[10px] min-h-107.5 flex flex-col [box-shadow:0_2px_8px_rgba(15,23,42,0.04)] max-lg:p-5 max-lg:min-h-117.5 max-[641px]:[&&]:py-3.5 max-[641px]:[&&]:px-3 max-[641px]:[&&]:min-h-90">
               <div className="chalan-source-header gap-2.5 flex justify-between items-center mb-3.5 pb-2.5 [border-bottom:1.5px_solid_#e2e8f0] flex-wrap">
                 <div className="chalan-source-title-wrap gap-2 flex items-center">
-                  <span className="text-lg">📌</span>
+                  <span className="text-lg"><Pin size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /></span>
                   <h3 className="chalan-source-title m-0 text-[18.5px] font-extrabold text-[#1e293b] leading-[1.3] tracking-[-0.01em] max-lg:text-[20px] max-[641px]:[&&]:text-[17px]">
                     মূল টোকা রেফারেন্স (<span id="source-toka-kachi-name">কাঁচি</span>)
                   </h3>
@@ -412,7 +413,7 @@ export function ChalanView() {
                 id="btn-print-chalan-cta"
                 onClick={(e) => callGlobal('handleChalanPrint', e.nativeEvent)}
               >
-                🖨️ চালান প্রিন্ট করুন (A4 পেজে ২ কপি)
+                <Printer size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /> চালান প্রিন্ট করুন (A4 পেজে ২ কপি)
               </Button>
             </div>
           </div>
@@ -422,7 +423,7 @@ export function ChalanView() {
       <div className="chalan-print-container print-only hidden! print:[body.is-printing-chalan_&]:mx-auto! print:[body.is-printing-chalan_&]:grid! print:[body.is-printing-chalan_&]:grid-cols-[minmax(0,60fr)_auto_minmax(0,40fr)]! print:[body.is-printing-chalan_&]:gap-x-[1.2mm]! print:[body.is-printing-chalan_&]:w-full! print:[body.is-printing-chalan_&]:max-w-[207mm]! print:[body.is-printing-chalan_&]:h-[294.5mm]! print:[body.is-printing-chalan_&]:max-h-[294.5mm]! print:[body.is-printing-chalan_&]:mt-[1mm]! print:[body.is-printing-chalan_&]:mb-0! print:[body.is-printing-chalan_&]:box-border! print:[#view-chalan.active_&]:mx-auto! print:[#view-chalan.active_&]:grid! print:[#view-chalan.active_&]:grid-cols-[minmax(0,60fr)_auto_minmax(0,40fr)]! print:[#view-chalan.active_&]:gap-x-[1.2mm]! print:[#view-chalan.active_&]:w-full! print:[#view-chalan.active_&]:max-w-[207mm]! print:[#view-chalan.active_&]:h-[294.5mm]! print:[#view-chalan.active_&]:max-h-[294.5mm]! print:[#view-chalan.active_&]:mt-[1mm]! print:[#view-chalan.active_&]:mb-0! print:[#view-chalan.active_&]:box-border! print:[body.is-printing-chalan_&.multi-page-mode]:block! print:[body.is-printing-chalan_&.multi-page-mode]:h-auto! print:[body.is-printing-chalan_&.multi-page-mode]:max-h-none! print:[#view-chalan.active_&.multi-page-mode]:block! print:[#view-chalan.active_&.multi-page-mode]:h-auto! print:[#view-chalan.active_&.multi-page-mode]:max-h-none! print:[body.is-printing-pos-memo_&]:hidden! print:block!" id="chalan-print-container">
         <div className="chalan-print-copy print:[body.is-printing-chalan_&]:w-full! print:[body.is-printing-chalan_&]:h-full! print:[body.is-printing-chalan_&]:min-w-0! print:[body.is-printing-chalan_&]:flex! print:[body.is-printing-chalan_&]:flex-col! print:[#view-chalan.active_&]:w-full! print:[#view-chalan.active_&]:h-full! print:[#view-chalan.active_&]:min-w-0! print:[#view-chalan.active_&]:flex! print:[#view-chalan.active_&]:flex-col!" id="chalan-copy-1" />
         <div className="chalan-print-divider">
-          <span className="chalan-print-scissors">✂</span>
+          <span className="chalan-print-scissors"><Scissors size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /></span>
         </div>
         <div className="chalan-print-copy print:[body.is-printing-chalan_&]:w-full! print:[body.is-printing-chalan_&]:h-full! print:[body.is-printing-chalan_&]:min-w-0! print:[body.is-printing-chalan_&]:flex! print:[body.is-printing-chalan_&]:flex-col! print:[#view-chalan.active_&]:w-full! print:[#view-chalan.active_&]:h-full! print:[#view-chalan.active_&]:min-w-0! print:[#view-chalan.active_&]:flex! print:[#view-chalan.active_&]:flex-col!" id="chalan-copy-2" />
       </div>

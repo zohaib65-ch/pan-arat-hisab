@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Script from 'next/script';
+import { Toaster } from 'sonner';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -39,6 +40,7 @@ export default function RootLayout({
 }`}
         </Script>
         {children}
+        <Toaster position="top-right" richColors closeButton duration={3500} />
       </body>
     </html>
   );

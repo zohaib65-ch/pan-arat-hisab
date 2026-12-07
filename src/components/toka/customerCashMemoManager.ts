@@ -4,6 +4,8 @@
  * across all active Kachis for a selected customer.
  */
 
+import { toast } from 'sonner';
+import { icon } from '@/src/lib/icons';
 import { storageService } from '../../services/storage/storageService';
 import {
   toBengaliNumber,
@@ -917,21 +919,21 @@ export function confirmPrintCustomerCashMemo(
   }
   if (!overrideMemoData && !currentSelectedCustomerId) {
     if (printWin && !printWin.closed) try { printWin.close(); } catch (cErr) {}
-    alert('প্রথমে একজন পার্টি নির্বাচন করুন');
+    toast.warning('প্রথমে একজন পার্টি নির্বাচন করুন');
     return;
   }
   const customers = storageService.getCustomers();
   const customer = overrideMemoData?.customer || customers.find((c) => c.customerId === currentSelectedCustomerId);
   if (!customer) {
     if (printWin && !printWin.closed) try { printWin.close(); } catch (cErr) {}
-    alert('পার্টির তথ্য পাওয়া যায়নি');
+    toast.warning('পার্টির তথ্য পাওয়া যায়নি');
     return;
   }
   const activeDateState = getMemoDateFilterState();
   const memoData = overrideMemoData || collectCustomerTokaTransactions(customer, activeDateState.storageFilter);
   if (memoData.transactions.length === 0) {
     if (printWin && !printWin.closed) try { printWin.close(); } catch (cErr) {}
-    alert('এই পার্টির কোনো টোকা এন্ট্রি নেই');
+    toast.warning('এই পার্টির কোনো টোকা এন্ট্রি নেই');
     return;
   }
 
@@ -947,7 +949,7 @@ export function confirmPrintCustomerCashMemo(
     printBtn.disabled = true;
   }
   if (printBtnText) {
-    printBtnText.textContent = '🖨️ প্রস্তুত হচ্ছে...';
+    printBtnText.textContent = 'প্রস্তুত হচ্ছে...';
   }
 
   try {
@@ -1439,10 +1441,10 @@ export function buildCustomerCashMemoHtml(
 <body>
   <div class="memo-screen-toolbar no-print print:hidden!">
     <button type="button" class="memo-tool-btn memo-tool-btn-primary" onclick="window.print()">
-      🖨️ প্রিন্ট করুন (${paperSize})
+      ${icon('printer')} প্রিন্ট করুন (${paperSize})
     </button>
     <button type="button" class="memo-tool-btn memo-tool-btn-close" onclick="window.close()">
-      ✕ বন্ধ করুন
+      ${icon('x')} বন্ধ করুন
     </button>
   </div>
   <div class="cash-memo-slip" id="cash-memo-slip">

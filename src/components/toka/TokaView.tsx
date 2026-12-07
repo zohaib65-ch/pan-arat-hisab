@@ -1,5 +1,6 @@
 'use client';
 
+import { Calendar, ChartColumn, ClipboardList, FileText, Ruler, Save } from 'lucide-react';
 import { callGlobal } from '../../lib/globalActions';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -43,8 +44,8 @@ const TOKA_DATE_FILTERS = [
 
 const TOKA_LAYOUT_MODES = [
   { id: 'toka-layout-btn-default', mode: 'default', label: 'ডিফল্ট', defaultActive: true },
-  { id: 'toka-layout-btn-vertical', mode: 'vertical', label: '↕️ Vertically Full' },
-  { id: 'toka-layout-btn-horizontal', mode: 'horizontal', label: '↔️ Horizontally Full' },
+  { id: 'toka-layout-btn-vertical', mode: 'vertical', label: 'Vertically Full' },
+  { id: 'toka-layout-btn-horizontal', mode: 'horizontal', label: 'Horizontally Full' },
 ];
 
 const TOKA_SUMMARY_ITEMS = [
@@ -117,7 +118,7 @@ export function TokaView() {
 
         <div className="section-actions gap-2.5 flex flex-wrap items-center">
           <div id="toka-autosave-indicator" style={{ display: 'none' }} title="প্রতিটি পরিবর্তন সঙ্গে সঙ্গে লোকাল IndexedDB-তে সংরক্ষিত হচ্ছে">
-            <span id="toka-autosave-icon" className="text-[#15803d] shrink-0">💾</span>
+            <span id="toka-autosave-icon" className="text-[#15803d] shrink-0"><Save size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /></span>
             <span id="toka-autosave-text">অটো-সেভ সক্রিয় (IndexedDB)</span>
           </div>
           <div className="date-badge py-1.75 px-3 gap-1.5 inline-flex items-center bg-[#f0fdf4] [border:1px_solid_#bbf7d0] [&&]:rounded-md text-[13.5px] font-semibold text-[#166534] not-print:[#view-toka_&]:py-2! not-print:[#view-toka_&]:px-3.5! not-print:[#view-toka_&]:text-[15px]! not-print:[#view-toka_&]:font-bold!" id="current-date-badge">
@@ -148,7 +149,7 @@ export function TokaView() {
       <div className="toka-filter-bar no-print flex items-center justify-between gap-2.5 bg-white border-[1.5px] border-[#dcfce7] rounded-lg px-3 sm:px-4 py-2.5 mb-3.5 flex-wrap not-print:[#view-toka_&]:py-2.5! not-print:[#view-toka_&]:px-4! print:hidden!">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="toka-filter-label text-[13.5px] sm:text-[15px] font-bold sm:font-extrabold text-[#166534] not-print:[#view-toka_&]:text-[15px]! not-print:[#view-toka_&]:font-extrabold! not-print:[#view-toka_&]:text-[#166534]">
-            📅 কাঁচি ফিল্টার:
+            <Calendar size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /> কাঁচি ফিল্টার:
           </span>
           <div className="inline-flex border-[1.5px] border-[#16a34a] rounded-md overflow-hidden bg-white flex-wrap">
             {TOKA_DATE_FILTERS.map((f) => (
@@ -193,7 +194,7 @@ export function TokaView() {
         <div className="flex items-center gap-2.5 flex-wrap">
           <div className="toka-layout-bar flex items-center gap-1.5 flex-wrap">
             <span className="toka-filter-label text-xs sm:text-sm font-bold sm:font-extrabold text-[#166534] not-print:[#view-toka_&]:text-[15px]! not-print:[#view-toka_&]:font-extrabold! not-print:[#view-toka_&]:text-[#166534]">
-              📐 কাঁচি ভিউ:
+              <Ruler size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /> কাঁচি ভিউ:
             </span>
             <div className="toka-layout-segmented inline-flex items-center [border:1.5px_solid_#cbd5e1] [&&]:rounded-[7px] overflow-hidden bg-[#ffffff] not-print:max-md:[#view-toka_&]:w-full not-print:max-md:[#view-toka_&]:flex" role="group" aria-label="কাঁচি লেআউট নির্বাচন">
               {TOKA_LAYOUT_MODES.map((m) => (
@@ -246,7 +247,7 @@ export function TokaView() {
         <div className="eod-actions-grid gap-3.5 grid grid-cols-[1fr] md:gap-4 md:grid-cols-[repeat(auto-fit,minmax(260px,1fr))]">
           <div className="eod-action-card py-4 px-4.5 gap-3.5 bg-[#f8fafc] [border:1px_solid_#e2e8f0] [&&]:rounded-lg flex flex-col justify-between [transition:background-color_0.15s_ease,border-color_0.15s_ease,box-shadow_0.15s_ease] hover:border-[#cbd5e1] hover:bg-[#ffffff] hover:[box-shadow:0_4px_10px_rgba(0,0,0,0.05)]" id="eod-kotiyan-card">
             <div className="eod-card-info gap-3 flex items-start">
-              <div className="eod-card-icon text-[24px] leading-none bg-[#ffffff] [border:1px_solid_#e2e8f0] [&&]:rounded-lg w-11 h-11 flex items-center justify-center shrink-0">📋</div>
+              <div className="eod-card-icon text-[24px] leading-none bg-[#ffffff] [border:1px_solid_#e2e8f0] [&&]:rounded-lg w-11 h-11 flex items-center justify-center shrink-0"><ClipboardList size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /></div>
               <div>
                 <div className="eod-card-name text-[15px] font-bold text-[#0f172a] mb-0.75 not-print:[#view-toka_#end-of-day-actions_&]:text-[17px] not-print:[#view-toka_#end-of-day-actions_&]:font-extrabold">দৈনিক খতিয়ান (একত্রিত লেজার)</div>
                 <div className="eod-card-desc text-[12.5px] text-[#64748b] leading-[1.4] not-print:[#view-toka_#end-of-day-actions_&]:text-[14px]">সব কাঁচি একত্র করে পার্টি ভিত্তিক সমন্বিত বিক্রয় লেজার</div>
@@ -257,7 +258,7 @@ export function TokaView() {
 
           <div className="eod-action-card py-4 px-4.5 gap-3.5 bg-[#f8fafc] [border:1px_solid_#e2e8f0] [&&]:rounded-lg flex flex-col justify-between [transition:background-color_0.15s_ease,border-color_0.15s_ease,box-shadow_0.15s_ease] hover:border-[#cbd5e1] hover:bg-[#ffffff] hover:[box-shadow:0_4px_10px_rgba(0,0,0,0.05)]" id="eod-paikar-summary-card">
             <div className="eod-card-info gap-3 flex items-start">
-              <div className="eod-card-icon text-[24px] leading-none bg-[#ffffff] [border:1px_solid_#e2e8f0] [&&]:rounded-lg w-11 h-11 flex items-center justify-center shrink-0">📊</div>
+              <div className="eod-card-icon text-[24px] leading-none bg-[#ffffff] [border:1px_solid_#e2e8f0] [&&]:rounded-lg w-11 h-11 flex items-center justify-center shrink-0"><ChartColumn size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /></div>
               <div>
                 <div className="eod-card-name text-[15px] font-bold text-[#0f172a] mb-0.75 not-print:[#view-toka_#end-of-day-actions_&]:text-[17px] not-print:[#view-toka_#end-of-day-actions_&]:font-extrabold">পাইকারভিত্তিক মোট টাকার হিসাব</div>
                 <div className="eod-card-desc text-[12.5px] text-[#64748b] leading-[1.4] not-print:[#view-toka_#end-of-day-actions_&]:text-[14px]">মূল পাইকার লিস্টের Serial অনুযায়ী প্রতিটি পাইকারের মোট টাকার তালিকা প্রিন্ট</div>
@@ -287,7 +288,7 @@ export function TokaView() {
 
           <div className="eod-action-card py-4 px-4.5 gap-3.5 bg-[#f8fafc] [border:1px_solid_#e2e8f0] [&&]:rounded-lg flex flex-col justify-between [transition:background-color_0.15s_ease,border-color_0.15s_ease,box-shadow_0.15s_ease] hover:border-[#cbd5e1] hover:bg-[#ffffff] hover:[box-shadow:0_4px_10px_rgba(0,0,0,0.05)]" id="eod-chalan-card">
             <div className="eod-card-info gap-3 flex items-start">
-              <div className="eod-card-icon text-[24px] leading-none bg-[#ffffff] [border:1px_solid_#e2e8f0] [&&]:rounded-lg w-11 h-11 flex items-center justify-center shrink-0">📑</div>
+              <div className="eod-card-icon text-[24px] leading-none bg-[#ffffff] [border:1px_solid_#e2e8f0] [&&]:rounded-lg w-11 h-11 flex items-center justify-center shrink-0"><FileText size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /></div>
               <div>
                 <div className="eod-card-name text-[15px] font-bold text-[#0f172a] mb-0.75 not-print:[#view-toka_#end-of-day-actions_&]:text-[17px] not-print:[#view-toka_#end-of-day-actions_&]:font-extrabold">কাঁচি চালান (বিক্রয় চালান)</div>
                 <div className="eod-card-desc text-[12.5px] text-[#64748b] leading-[1.4] not-print:[#view-toka_#end-of-day-actions_&]:text-[14px]">নির্দিষ্ট কাঁচি নির্বাচন করে ১২% কমিশন সহ পূর্ণাঙ্গ বিক্রয় চালান</div>

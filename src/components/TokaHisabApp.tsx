@@ -50,7 +50,7 @@ export default function TokaHisabApp() {
       <AuthScreen />
 
       <div id="app-shell-root" style={{ display: 'none' }}>
-        <div className="app-container my-0 mx-auto max-w-7xl w-full min-w-0 print:p-0! print:m-0! print:max-w-full! print:w-full!">
+        <div className="app-container my-0 mx-auto max-w-[1440px] w-full min-w-0 print:p-0! print:m-0! print:max-w-full! print:w-full!">
           <AppHeader />
           <SuperAdminView />
           <DashboardView />

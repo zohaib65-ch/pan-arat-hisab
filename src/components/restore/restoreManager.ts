@@ -4,6 +4,7 @@
  * Allows super_admin to audit, review, and restore deleted records without duplicating ledger balances.
  */
 
+import { icon } from '@/src/lib/icons';
 import { storageService, type DeletedItem } from '../../services/storage/storageService';
 import { toBengaliNumber, escapeHtml } from '../../utils/bengali';
 import { formatCurrency } from '../../utils/calculations';
@@ -107,7 +108,7 @@ function buildRestoreRowsHtml(filtered: DeletedItem[]): string {
               style="font-size: 12px; font-weight: 700; padding: 4px 10px; border-color: #86efac; color: #15803d; background: #f0fdf4;"
               title="রেকর্ডটি পুনরুদ্ধার করুন"
             >
-              <span>♻️ রিস্টোর</span>
+              <span>${icon('restore')} রিস্টোর</span>
             </button>
             <button
               type="button"
@@ -117,7 +118,7 @@ function buildRestoreRowsHtml(filtered: DeletedItem[]): string {
               style="font-size: 12px; font-weight: 700; padding: 4px 10px; border-color: #fca5a5; color: #b91c1c; background: #fef2f2;"
               title="রেকর্ডটি স্থায়ীভাবে মুছে ফেলুন"
             >
-              <span>🗑️ স্থায়ী ডিলিট</span>
+              <span>${icon('trash')} স্থায়ী ডিলিট</span>
             </button>
           </div>
         </td>
@@ -137,7 +138,7 @@ function buildRestoreRowsHtml(filtered: DeletedItem[]): string {
             onclick="window.loadMoreRestoreItems()"
             style="font-size: 12.5px; font-weight: 700; padding: 6px 16px; color: #166534; background: #f0fdf4; border: 1.5px solid #86efac;"
           >
-            ⬇️ আরও ${toBengaliNumber(remaining)} টি এন্ট্রি দেখুন (মোট ${toBengaliNumber(filtered.length)} টি)
+            ${icon('arrowDown')} আরও ${toBengaliNumber(remaining)} টি এন্ট্রি দেখুন (মোট ${toBengaliNumber(filtered.length)} টি)
           </button>
         </td>
       </tr>
@@ -172,7 +173,7 @@ export function renderRestoreView(): void {
   if (!isAdmin) {
     container.innerHTML = `
       <div style="background: #ffffff; border: 1.5px solid #fecaca; border-radius: 8px; padding: 32px 20px; text-align: center; margin: 20px 0;">
-        <div style="font-size: 36px; margin-bottom: 10px;">🔒</div>
+        <div style="font-size: 36px; margin-bottom: 10px;">${icon('lock')}</div>
         <div style="font-size: 18px; font-weight: 800; color: #991b1b; margin-bottom: 6px;">অননুমোদিত অ্যাক্সেস</div>
         <div style="font-size: 14px; color: #64748b;">
           "Restore / মুছে ফেলা হিসাব" অংশটি শুধুমাত্র সুপার অ্যাডমিন অ্যাক্সেস এবং পরিচালনা করতে পারেন।
@@ -214,7 +215,7 @@ export function renderRestoreView(): void {
     <header class="section-header gap-3 flex flex-col mb-4 sm:flex-row sm:justify-between sm:items-center" style="margin-bottom: 16px;">
       <div>
         <h2 style="font-size: 20px; font-weight: 800; color: #14532d; display: flex; align-items: center; gap: 8px;">
-          <span>♻️</span> Restore / মুছে ফেলা হিসাব
+          <span>${icon('restore')}</span> Restore / মুছে ফেলা হিসাব
         </h2>
         <p style="font-size: 13px; color: #64748b; margin-top: 2px;">
           মুছে ফেলা টোকা সারি, কাঁচি, ক্যাশ জমা, ক্যাশ খরচ এবং বাকি রেকর্ডসমূহ নিরাপদে পুনরুদ্ধার বা স্থায়ীভাবে মুছে ফেলুন
@@ -317,7 +318,7 @@ export function renderRestoreView(): void {
       <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px;">
         <div>
           <h3 style="font-size: 17px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 8px; margin: 0;">
-            <span>🗄️</span> সম্পূর্ণ ডেটা ব্যাকআপ, এক্সপোর্ট ও ইম্পোর্ট (IndexedDB + JSON)
+            <span>${icon('archive')}</span> সম্পূর্ণ ডেটা ব্যাকআপ, এক্সপোর্ট ও ইম্পোর্ট (IndexedDB + JSON)
           </h3>
           <p style="font-size: 12.5px; color: #475569; margin: 4px 0 0 0;">
             বড় ডেটাসেট (২,০০০+ কাঁচি ও হাজার হাজার টোকা) স্থায়ীভাবে IndexedDB-তে সংরক্ষিত হয়। নিরাপদ অফলাইন কপি রাখতে নিয়মিত JSON এক্সপোর্ট ডাউনলোড করুন।
@@ -330,7 +331,7 @@ export function renderRestoreView(): void {
             onclick="window.exportFullBackupJson()"
             style="font-size: 12.5px; font-weight: 800; padding: 7px 14px;"
           >
-            ⬇️ সম্পূর্ণ JSON ব্যাকআপ ডাউনলোড
+            ${icon('arrowDown')} সম্পূর্ণ JSON ব্যাকআপ ডাউনলোড
           </button>
           <button
             type="button"
@@ -338,7 +339,7 @@ export function renderRestoreView(): void {
             onclick="window.createLocalSnapshotBackup()"
             style="font-size: 12.5px; font-weight: 700; padding: 7px 13px; border-color: #86efac; color: #166534; background: #f0fdf4;"
           >
-            📸 যাচাইকৃত লোকাল স্ন্যাপশট সেভ
+            ${icon('camera')} যাচাইকৃত লোকাল স্ন্যাপশট সেভ
           </button>
         </div>
       </div>
@@ -351,7 +352,7 @@ export function renderRestoreView(): void {
       <!-- JSON Import Controls -->
       <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px;">
         <div style="font-size: 12.5px; color: #78350f;">
-          <strong>📥 ব্যাকআপ ফাইল ইম্পোর্ট (Restore from JSON):</strong> পূর্বের সংরক্ষিত <code>.json</code> ব্যাকআপ ফাইল নির্বাচন করুন। ইম্পোর্টের আগে বর্তমান ডেটার একটি নিরাপত্তা স্ন্যাপশট স্বয়ংক্রিয়ভাবে সংরক্ষিত হবে।
+          <strong>${icon('inbox')} ব্যাকআপ ফাইল ইম্পোর্ট (Restore from JSON):</strong> পূর্বের সংরক্ষিত <code>.json</code> ব্যাকআপ ফাইল নির্বাচন করুন। ইম্পোর্টের আগে বর্তমান ডেটার একটি নিরাপত্তা স্ন্যাপশট স্বয়ংক্রিয়ভাবে সংরক্ষিত হবে।
         </div>
         <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
           <select id="backup-import-mode" class="input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!" style="font-size: 12.5px; padding: 5px 8px; width: auto;">
@@ -359,7 +360,7 @@ export function renderRestoreView(): void {
             <option value="replace">সম্পূর্ণ প্রতিস্থাপন (ব্যাকআপ দিয়ে রিপ্লেস)</option>
           </select>
           <label class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]" style="font-size: 12.5px; font-weight: 700; padding: 6px 12px; cursor: pointer; margin: 0;">
-            📂 JSON ফাইল বাছুন
+            ${icon('folderOpen')} JSON ফাইল বাছুন
             <input
               type="file"
               accept=".json,application/json"
@@ -405,8 +406,8 @@ async function refreshBackupDiagnosticsUI(): Promise<void> {
           <div><strong>IndexedDB স্টোরেজ:</strong> ${idbUsedMB} MB / ${idbQuotaMB} MB</div>
         </div>
         <div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed #cbd5e1; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 12px;">
-          <span>💾 <strong>Local Storage / IndexedDB:</strong> সক্রিয় ও স্বয়ংক্রিয়ভাবে সংরক্ষিত (জিরো অটো-ডিলিট)</span>
-          <span>☁️ <strong>Cloud Backup:</strong> সংযুক্ত নয় (ডিভাইসের বাইরে কপি রাখতে JSON ব্যাকআপ ডাউনলোড করুন)</span>
+          <span>${icon('save')} <strong>Local Storage / IndexedDB:</strong> সক্রিয় ও স্বয়ংক্রিয়ভাবে সংরক্ষিত (জিরো অটো-ডিলিট)</span>
+          <span>${icon('cloud')} <strong>Cloud Backup:</strong> সংযুক্ত নয় (ডিভাইসের বাইরে কপি রাখতে JSON ব্যাকআপ ডাউনলোড করুন)</span>
         </div>
       `;
     }
@@ -432,7 +433,7 @@ async function refreshBackupDiagnosticsUI(): Promise<void> {
                   onclick="window.restoreLocalSnapshotBackup('${b.id}')"
                   style="font-size: 12px; font-weight: 700; padding: 4px 10px; border-color: #93c5fd; color: #1d4ed8; background: #eff6ff;"
                 >
-                  ♻️ এই স্ন্যাপশট রিস্টোর
+                  ${icon('restore')} এই স্ন্যাপশট রিস্টোর
                 </button>
               </div>
             `

@@ -4,6 +4,8 @@
  * customer autocomplete, and real-time numeric calculations.
  */
 
+import { toast } from 'sonner';
+import { icon, icon as icon_ } from '@/src/lib/icons';
 import { storageService, generateUniqueId } from '../../services/storage/storageService';
 import { authService } from '../../services/auth/authService';
 import {
@@ -65,19 +67,19 @@ export function flashAutoSaveIndicator(status: 'saved' | 'saving' | 'error' = 's
     ind.style.backgroundColor = '#fffbeb';
     ind.style.borderColor = '#fde68a';
     ind.style.color = '#b45309';
-    if (icon) icon.textContent = '⏳';
+    if (icon) icon.innerHTML = icon_('hourglass');
     if (text) text.textContent = 'সংরক্ষণ হচ্ছে...';
   } else if (status === 'error') {
     ind.style.backgroundColor = '#fef2f2';
     ind.style.borderColor = '#fca5a5';
     ind.style.color = '#b91c1c';
-    if (icon) icon.textContent = '⚠️';
+    if (icon) icon.innerHTML = icon_('alert');
     if (text) text.textContent = 'সংরক্ষণ ব্যর্থ! পুনরায় চেষ্টা করুন';
   } else {
     ind.style.backgroundColor = '#f0fdf4';
     ind.style.borderColor = '#86efac';
     ind.style.color = '#166534';
-    if (icon) icon.textContent = '💾';
+    if (icon) icon.innerHTML = icon_('save');
     if (text) text.textContent = 'অটো-সেভ সক্রিয় (IndexedDB)';
   }
 }
@@ -244,7 +246,7 @@ export function toggleKachiRowsExpand(kachiId: string): void {
   const btn = document.getElementById(`btn-toggle-rows-${kachiId}`);
   if (btn) {
     btn.classList.toggle('is-active', isExpanded);
-    btn.textContent = isExpanded ? '✓ Vertically Full' : '↕️ Vertically Full';
+    btn.innerHTML = `${icon(isExpanded ? 'check' : 'moveV')} Vertically Full`;
     btn.title = isExpanded
       ? 'স্বাভাবিক উচ্চতায় ফিরিয়ে আনুন'
       : 'সব এন্ট্রি লম্বালম্বিভাবে (Vertically Full) দেখুন';
@@ -266,7 +268,7 @@ export function toggleKachiHorizontalExpand(kachiId: string): void {
   const btn = document.getElementById(`btn-toggle-horiz-${kachiId}`);
   if (btn) {
     btn.classList.toggle('is-active', isHorizFull);
-    btn.textContent = isHorizFull ? '✓ Horizontally Full' : '↔️ Horizontally Full';
+    btn.innerHTML = `${icon(isHorizFull ? 'check' : 'moveH')} Horizontally Full`;
     btn.title = isHorizFull
       ? 'সাধারণ প্রস্থে ফিরিয়ে আনুন'
       : 'আড়াআড়িভাবে সম্পূর্ণ স্ক্রিনে (Horizontally Full) দেখুন';
@@ -530,7 +532,7 @@ function getTokaRowDataAndCellsHtml(
               style="opacity: 0.35; cursor: not-allowed;"
               onclick="handleUnauthorizedVoidAttempt()"
             >
-              ✕
+              ${icon('x')}
             </button>`
           : `<button
               type="button"
@@ -539,7 +541,7 @@ function getTokaRowDataAndCellsHtml(
               title="বাতিল করুন"
               onclick="requestDeleteRow('${kachi.id}', '${row.id}')"
             >
-              ✕
+              ${icon('x')}
             </button>`
       }
     </td>
@@ -763,7 +765,7 @@ export function renderToka(): void {
                           type="button"
                           class="kachi-menu-item item-danger py-2 px-3 gap-2 w-full text-left [background:none] [border:none] text-[13px] font-medium text-[#1e293b] cursor-pointer flex items-center [font-family:inherit] [transition:background-color_0.1s_ease] hover:bg-[#f1f5f9] [&.item-danger]:text-[#ef4444] [&.item-danger:hover]:bg-[#fee2e2] not-print:[#view-toka_&]:py-2.25 not-print:[#view-toka_&]:px-3.5 not-print:[#view-toka_&]:text-[14.5px]"
                           style="opacity: 0.4; cursor: not-allowed;"
-                          onclick="closeAllKachiMenus(); alert('আপনার অ্যাকাউন্টে কাঁচি মোছার অনুমতি নেই');"
+                          onclick="closeAllKachiMenus(); window.showToast('আপনার অ্যাকাউন্টে কাঁচি মোছার অনুমতি নেই', 'warning');"
                         >
                           <span>কাঁচি বাতিল (অনুমতি নেই)</span>
                         </button>`
@@ -816,7 +818,7 @@ export function renderToka(): void {
                   onclick="toggleKachiRowsExpand('${kachi.id}')"
                   title="${isExpanded ? 'স্বাভাবিক উচ্চতায় ফিরিয়ে আনুন' : 'সব এন্ট্রি লম্বালম্বিভাবে (Vertically Full) দেখুন'}"
                 >
-                  ${isExpanded ? '✓ Vertically Full' : '↕️ Vertically Full'}
+                  ${isExpanded ? '' + icon('check') + ' Vertically Full' : '' + icon('moveV') + ' Vertically Full'}
                 </button>
                 <button
                   type="button"
@@ -825,7 +827,7 @@ export function renderToka(): void {
                   onclick="toggleKachiHorizontalExpand('${kachi.id}')"
                   title="${isHorizFull ? 'সাধারণ প্রস্থে ফিরিয়ে আনুন' : 'আড়াআড়িভাবে সম্পূর্ণ স্ক্রিনে (Horizontally Full) দেখুন'}"
                 >
-                  ${isHorizFull ? '✓ Horizontally Full' : '↔️ Horizontally Full'}
+                  ${isHorizFull ? '' + icon('check') + ' Horizontally Full' : '' + icon('moveH') + ' Horizontally Full'}
                 </button>
               </div>
               ${
@@ -862,7 +864,7 @@ export function renderToka(): void {
           onclick="window.loadMoreTokaKachis()"
           style="font-weight: 800; color: #166534; background: #f0fdf4; border: 1.5px solid #16a34a; padding: 8px 22px; font-size: 14px;"
         >
-          ⬇️ আরও ${toBengaliNumber(remainingKachis)} টি কাঁচি দেখুন (মোট ${toBengaliNumber(kachis.length)} টি)
+          ${icon('arrowDown')} আরও ${toBengaliNumber(remainingKachis)} টি কাঁচি দেখুন (মোট ${toBengaliNumber(kachis.length)} টি)
         </button>
       </div>
     `
@@ -1482,7 +1484,7 @@ export function renderAutocompleteDropdown(
       if (isCodeLike && matches.length === 0) {
         htmlParts.push(`
           <div class="autocomplete-not-found not-print:[#view-toka_&]:py-2.5! not-print:[#view-toka_&]:px-3! not-print:[#view-toka_&]:text-[14.5px]!" style="padding: 10px 12px; color: #b91c1c; font-size: 14.5px; font-weight: 700; background: #fef2f2; border: 1px solid #fecaca; border-radius: 4px; margin: 4px; display: flex; align-items: center; gap: 6px;">
-            ⚠️ পাইকার পাওয়া যায়নি (কোড: <strong>${escapeHtml(trimmed)}</strong>)
+            ${icon('alert')} পাইকার পাওয়া যায়নি (কোড: <strong>${escapeHtml(trimmed)}</strong>)
           </div>
         `);
       } else if (!isCodeLike && matches.length === 0) {
@@ -1592,7 +1594,7 @@ function syncKachiRowCountsAfterIncrementalAdd(kachi: Kachi): void {
     rowsBtn.title = isExpanded
       ? 'স্বাভাবিক উচ্চতায় ফিরিয়ে আনুন'
       : 'সব এন্ট্রি লম্বালম্বিভাবে (Vertically Full) দেখুন';
-    rowsBtn.textContent = isExpanded ? '✓ Vertically Full' : '↕️ Vertically Full';
+    rowsBtn.innerHTML = `${icon(isExpanded ? 'check' : 'moveV')} Vertically Full`;
 
     let horizBtn = document.getElementById(`btn-toggle-horiz-${kachi.id}`) as HTMLButtonElement | null;
     if (!horizBtn) {
@@ -1606,7 +1608,7 @@ function syncKachiRowCountsAfterIncrementalAdd(kachi: Kachi): void {
     horizBtn.title = isHorizFull
       ? 'সাধারণ প্রস্থে ফিরিয়ে আনুন'
       : 'আড়াআড়িভাবে সম্পূর্ণ স্ক্রিনে (Horizontally Full) দেখুন';
-    horizBtn.textContent = isHorizFull ? '✓ Horizontally Full' : '↔️ Horizontally Full';
+    horizBtn.innerHTML = `${icon(isHorizFull ? 'check' : 'moveH')} Horizontally Full`;
   }
 
   const totalRowElem = document.getElementById('total-row-count');
@@ -1697,7 +1699,7 @@ export function addRowAfter(kachiId: string, afterRowId: string, event?: Event):
 }
 
 export function handleUnauthorizedVoidAttempt(): void {
-  alert('আপনার অ্যাকাউন্টে এন্ট্রি মোছার অনুমতি নেই। অনুমোদিত অ্যাডমিন বা অনুমতিপ্রাপ্ত ব্যবহারকারী এটি বাতিল করতে পারেন।');
+  toast.warning('আপনার অ্যাকাউন্টে এন্ট্রি মোছার অনুমতি নেই। অনুমোদিত অ্যাডমিন বা অনুমতিপ্রাপ্ত ব্যবহারকারী এটি বাতিল করতে পারেন।');
 }
 
 export function requestDeleteRow(kachiId: string, rowId: string): void {
@@ -1816,7 +1818,7 @@ export function confirmAddKachi(): void {
 
 export function requestDeleteKachi(kachiId: string): void {
   if (!storageService.canPerformAction('kachi', 'delete')) {
-    alert('আপনার অ্যাকাউন্টে কাঁচি মোছার অনুমতি নেই');
+    toast.warning('আপনার অ্যাকাউন্টে কাঁচি মোছার অনুমতি নেই');
     return;
   }
   const kachi = storageService.findKachiById(kachiId);
@@ -1843,7 +1845,7 @@ export function closeDeleteModal(): void {
 
 export function confirmDeleteKachi(): void {
   if (!storageService.canPerformAction('kachi', 'delete')) {
-    alert('অনুমতি নেই');
+    toast.warning('অনুমতি নেই');
     closeDeleteModal();
     return;
   }
@@ -1895,7 +1897,7 @@ export function confirmEditKachiName(): void {
 
   const name = editKachiNameInput ? editKachiNameInput.value.trim() : '';
   if (!name) {
-    alert('কাঁচির নাম অবশ্যই দিতে হবে');
+    toast.warning('কাঁচির নাম অবশ্যই দিতে হবে');
     return;
   }
 

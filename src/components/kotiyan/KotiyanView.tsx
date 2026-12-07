@@ -1,5 +1,6 @@
 'use client';
 
+import { Calendar, Check } from 'lucide-react';
 import { callGlobal } from '../../lib/globalActions';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -66,7 +67,7 @@ export function KotiyanView() {
                   htmlFor="kotiyan-from-date-input"
                   className="text-[11.5px] font-bold text-[#166534] whitespace-nowrap"
                 >
-                  📅 শুরু তারিখ:
+                  <Calendar size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /> শুরু তারিখ:
                 </label>
                 <Input
                   unstyled
@@ -202,7 +203,7 @@ export function KotiyanView() {
             className="no-print hidden mt-5 bg-[#f0fdf4] border border-[#86efac] rounded-lg px-4 py-4 text-[#166534] print:hidden!"
           >
             <div className="flex items-center gap-2.5">
-              <span className="text-xl sm:text-[22px]">✓</span>
+              <span className="text-xl sm:text-[22px]"><Check size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /></span>
               <div>
                 <strong className="text-sm sm:text-[15px]">দৈনিক খতিয়ান চূড়ান্ত হয়েছে!</strong>
                 <p className="text-xs sm:text-[13px] mt-0.5 text-[#15803d]">

@@ -22,7 +22,6 @@ import {
   type PermissionAction,
   type PersonalDashboardSummary,
   type RolePermissionMatrix,
-  type SecurityAuditLogEntry,
   type StaffScopeConfig,
   createDefaultModeratorPermissionMatrix,
   createDefaultStaffPermissionMatrix,
@@ -52,7 +51,6 @@ interface AuthRegistryData {
   arots: ArotAccount[];
   users: StoredUserRecord[];
   sessions: Record<string, ServerSessionRecord>;
-  auditLogs: SecurityAuditLogEntry[];
 }
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
@@ -215,7 +213,6 @@ export class AuthStore {
             arots: parsed.arots,
             users: parsed.users,
             sessions: parsed.sessions && typeof parsed.sessions === 'object' ? parsed.sessions : {},
-            auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
           };
           if (upgradedPrimary) {
             this.persistRegistry(loaded);
@@ -249,7 +246,6 @@ export class AuthStore {
       ],
       users: [],
       sessions: {},
-      auditLogs: [],
     };
     this.persistRegistry(initial);
     return initial;
@@ -265,10 +261,6 @@ export class AuthStore {
       }
     }
     data.sessions = cleanedSessions;
-    // Bound audit logs in registry to last 2000 entries
-    if (data.auditLogs.length > 2000) {
-      data.auditLogs = data.auditLogs.slice(-2000);
-    }
     if (isMongoConfigured()) {
       // MongoDB is the source of truth; the local file is only a warm cache -> write it at most every 500 ms.
       if (!this.registryFileTimer) {
@@ -355,19 +347,6 @@ export class AuthStore {
         if (removed.length) await sessionsCol.deleteMany({ sessionId: { $in: removed } });
       }
 
-      const recentLogs = data.auditLogs.slice(-50);
-      const newLogs = recentLogs.filter((log) => !written.has(`l:${log.id}`));
-      for (const log of recentLogs) next.set(`l:${log.id}`, '1');
-      if (newLogs.length > 0) {
-        const ops = newLogs.map((log) => ({
-          updateOne: {
-            filter: { id: log.id },
-            update: { $setOnInsert: log },
-            upsert: true,
-          },
-        }));
-        await db.collection('audit_logs').bulkWrite(ops, { ordered: false });
-      }
       this.mongoWrittenDocs = next;
     } catch (err) {
       this.mongoWrittenDocs = null; // unknown state -> next save rewrites everything
@@ -386,16 +365,10 @@ export class AuthStore {
         const db = await getMongoDb();
         if (!db) return;
 
-        const [arots, users, sessionsList, auditLogs] = await Promise.all([
+        const [arots, users, sessionsList] = await Promise.all([
           db.collection<ArotAccount>('arots').find({}, { projection: { _id: 0 } }).toArray(),
           db.collection<StoredUserRecord>('users').find({}, { projection: { _id: 0 } }).toArray(),
           db.collection<ServerSessionRecord>('sessions').find({}, { projection: { _id: 0 } }).toArray(),
-          db
-            .collection<SecurityAuditLogEntry>('audit_logs')
-            .find({}, { projection: { _id: 0 } })
-            .sort({ timestamp: -1 })
-            .limit(2000)
-            .toArray(),
         ]);
 
         if (arots.length === 0 && users.length === 0) {
@@ -414,7 +387,6 @@ export class AuthStore {
             arots: arots.length > 0 ? arots : this.registry.arots,
             users,
             sessions: sessionsMap,
-            auditLogs: auditLogs.reverse(),
           };
           writeJsonFileAtomic(this.storageFilePath, JSON.stringify(this.registry, null, 2));
         }
@@ -485,17 +457,6 @@ export class AuthStore {
       hasPrimaryArotAdmin,
       primaryArotName: primaryArot ? primaryArot.name : 'বিসমিল্লাহ ও খাজা আজমির পান আড়ত',
     };
-  }
-
-  private appendAuditLog(entry: Omit<SecurityAuditLogEntry, 'id' | 'timestamp'>): SecurityAuditLogEntry {
-    const record: SecurityAuditLogEntry = {
-      id: generateId('sec_audit'),
-      timestamp: nowIso(),
-      ...entry,
-    };
-    this.registry.auditLogs.push(record);
-    this.persistRegistry();
-    return record;
   }
 
   public bootstrapFirstRun(params: {
@@ -575,15 +536,7 @@ export class AuthStore {
       this.registry.users.push(arotAdminRecord);
     }
 
-    this.appendAuditLog({
-      actorUserId: superAdminRecord.userId,
-      actorUsername: superAdminRecord.username,
-      actorName: superAdminRecord.displayName,
-      actorRole: 'platform_super_admin',
-      targetArotId: null,
-      action: 'BOOTSTRAP_SETUP',
-      summary: 'প্রাথমিক সুপার অ্যাডমিন অ্যাকাউন্ট সেটআপ সম্পন্ন হয়েছে।',
-    });
+    this.persistRegistry();
 
     return { ok: true, user: sanitizeUser(superAdminRecord) };
   }
@@ -607,15 +560,7 @@ export class AuthStore {
     const envSa = this.getEnvSuperAdminConfig();
     if (envSa && constantTimeStringEqual(username, envSa.username.toLowerCase())) {
       if (!constantTimeStringEqual(password, envSa.password)) {
-        this.appendAuditLog({
-          actorUserId: 'env_super_admin',
-          actorUsername: username,
-          actorName: 'সুপার অ্যাডমিন',
-          actorRole: 'platform_super_admin',
-          targetArotId: null,
-          action: 'LOGIN_FAILED',
-          summary: `ভুল পাসওয়ার্ড দিয়ে সুপার অ্যাডমিন লগইন চেষ্টা (${username})।`,
-        });
+        this.persistRegistry();
         return { ok: false, error: 'ভুল ইউজারনেম বা পাসওয়ার্ড।' };
       }
 
@@ -640,15 +585,7 @@ export class AuthStore {
     // 2. Lookup stored user
     const userRecord = this.registry.users.find((u) => u.username.toLowerCase() === username);
     if (!userRecord || !(await verifyPasswordAsync(password, userRecord.passwordHash))) {
-      this.appendAuditLog({
-        actorUserId: userRecord?.userId || 'unknown',
-        actorUsername: username,
-        actorName: userRecord?.displayName || username,
-        actorRole: userRecord?.role || 'staff',
-        targetArotId: userRecord?.arotId || null,
-        action: 'LOGIN_FAILED',
-        summary: `অবৈধ লগইন চেষ্টা: ${username}`,
-      });
+      this.persistRegistry();
       return { ok: false, error: 'ভুল ইউজারনেম বা পাসওয়ার্ড।' };
     }
 
@@ -671,7 +608,7 @@ export class AuthStore {
     }
 
     userRecord.lastLoginAt = nowIso();
-    // issueSession -> appendAuditLog persists the registry (lastLoginAt included)
+    // issueSession -> persistRegistry persists the registry (lastLoginAt included)
     return this.issueSession(sanitizeUser(userRecord), arot);
   }
 
@@ -696,15 +633,7 @@ export class AuthStore {
       expiresAt: expMs,
     };
     this.registry.sessions[sessionId] = sessionRec;
-    this.appendAuditLog({
-      actorUserId: user.userId,
-      actorUsername: user.username,
-      actorName: user.displayName,
-      actorRole: user.role,
-      targetArotId: user.arotId,
-      action: 'LOGIN_SUCCESS',
-      summary: `${user.displayName} (${user.username}) সফলভাবে লগইন করেছেন।`,
-    });
+    this.persistRegistry();
 
     const token = signTokenPayload(sessionId, user.userId, expMs);
     return {
@@ -782,15 +711,7 @@ export class AuthStore {
     if (this.registry.sessions[sessionId]) {
       delete this.registry.sessions[sessionId];
     }
-    this.appendAuditLog({
-      actorUserId: actor.userId,
-      actorUsername: actor.username,
-      actorName: actor.displayName,
-      actorRole: actor.role,
-      targetArotId: actor.arotId,
-      action: 'LOGOUT',
-      summary: `${actor.displayName} (${actor.username}) লগআউট করেছেন।`,
-    });
+    this.persistRegistry();
   }
 
   private revokeUserSessions(userId: string): void {
@@ -815,7 +736,6 @@ export class AuthStore {
   public getSuperAdminOverview(): {
     stats: { totalArots: number; activeArots: number; inactiveArots: number; totalUsers: number };
     arots: Array<ArotAccount & { adminUser: { userId: string; username: string; displayName: string; mobile: string; status: 'active' | 'inactive' } | null; staffCount: number }>;
-    auditLogs: SecurityAuditLogEntry[];
   } {
     const activeArots = this.registry.arots.filter((a) => a.status === 'active').length;
     const inactiveArots = this.registry.arots.length - activeArots;
@@ -841,7 +761,6 @@ export class AuthStore {
       };
     });
 
-    const auditLogs = [...this.registry.auditLogs].reverse().slice(0, 200);
     return {
       stats: {
         totalArots: this.registry.arots.length,
@@ -850,7 +769,6 @@ export class AuthStore {
         totalUsers: nonPlatformUsers.length,
       },
       arots: arotsWithAdminMeta,
-      auditLogs,
     };
   }
 
@@ -928,15 +846,7 @@ export class AuthStore {
     this.registry.arots.push(newArot);
     this.registry.users.push(newAdmin);
 
-    this.appendAuditLog({
-      actorUserId: actor.userId,
-      actorUsername: actor.username,
-      actorName: actor.displayName,
-      actorRole: actor.role,
-      targetArotId: arotId,
-      action: 'CREATE_AROT',
-      summary: `নতুন আড়ত তৈরি হয়েছে: ${arotName} (${arotId}), অ্যাডমিন: ${adminUsername}`,
-    });
+    this.persistRegistry();
 
     return { ok: true, arot: newArot, adminUser: sanitizeUser(newAdmin) };
   }
@@ -954,15 +864,7 @@ export class AuthStore {
     if (status === 'inactive') {
       this.revokeArotSessions(arotId);
     }
-    this.appendAuditLog({
-      actorUserId: actor.userId,
-      actorUsername: actor.username,
-      actorName: actor.displayName,
-      actorRole: actor.role,
-      targetArotId: arotId,
-      action: 'UPDATE_AROT_STATUS',
-      summary: `"${arot.name}" (${arotId}) এর স্ট্যাটাস "${status === 'active' ? 'সক্রিয়' : 'নিষ্ক্রিয়'}" করা হয়েছে।`,
-    });
+    this.persistRegistry();
     return { ok: true, arot };
   }
 
@@ -1052,15 +954,7 @@ export class AuthStore {
       admin.updatedAt = now;
     }
 
-    this.appendAuditLog({
-      actorUserId: actor.userId,
-      actorUsername: actor.username,
-      actorName: actor.displayName,
-      actorRole: actor.role,
-      targetArotId: arotId,
-      action: 'UPDATE_AROT',
-      summary: `আড়ত "${arot.name}" (${arotId}) এর তথ্য আপডেট করা হয়েছে।`,
-    });
+    this.persistRegistry();
 
     return { ok: true, arot };
   }
@@ -1081,15 +975,7 @@ export class AuthStore {
     sess.inspectedArotId = arotId;
     sess.inspectionReadOnly = true; // ALWAYS start in Read-Only Inspection Mode!
 
-    this.appendAuditLog({
-      actorUserId: actor.userId,
-      actorUsername: actor.username,
-      actorName: actor.displayName,
-      actorRole: actor.role,
-      targetArotId: arotId,
-      action: 'SUPER_ADMIN_ENTER_AROT',
-      summary: `সুপার অ্যাডমিন "${arot.name}" (${arotId})-তে রিড-অনলি পরিদর্শন মোডে প্রবেশ করেছেন।`,
-    });
+    this.persistRegistry();
 
     return { ok: true, inspectedArot: arot, inspectionReadOnly: true };
   }
@@ -1105,17 +991,7 @@ export class AuthStore {
       return { ok: false, error: 'সক্রিয় আড়ত পরিদর্শন সেশন পাওয়া যায়নি।' };
     }
     sess.inspectionReadOnly = Boolean(readOnly);
-    this.appendAuditLog({
-      actorUserId: actor.userId,
-      actorUsername: actor.username,
-      actorName: actor.displayName,
-      actorRole: actor.role,
-      targetArotId: arotId,
-      action: 'SUPER_ADMIN_CHANGE_MODE',
-      summary: readOnly
-        ? `সুপার অ্যাডমিন "${arotId}"-এর জন্য রিড-অনলি মোড চালু করেছেন।`
-        : `সুপার অ্যাডমিন "${arotId}"-তে অনুমোদিত সম্পাদনা মোড (Authorized Edit Mode) চালু করেছেন।`,
-    });
+    this.persistRegistry();
     return { ok: true, inspectionReadOnly: sess.inspectionReadOnly };
   }
 
@@ -1127,15 +1003,7 @@ export class AuthStore {
       sess.inspectionReadOnly = true;
     }
     if (prevArotId) {
-      this.appendAuditLog({
-        actorUserId: actor.userId,
-        actorUsername: actor.username,
-        actorName: actor.displayName,
-        actorRole: actor.role,
-        targetArotId: prevArotId,
-        action: 'SUPER_ADMIN_EXIT_AROT',
-        summary: `সুপার অ্যাডমিন "${prevArotId}" পরিদর্শন থেকে বের হয়ে মূল ড্যাশবোর্ডে ফিরেছেন।`,
-      });
+      this.persistRegistry();
     } else {
       this.persistRegistry();
     }
@@ -1149,13 +1017,6 @@ export class AuthStore {
     return this.registry.users
       .filter((u) => u.arotId === arotId && u.role !== 'platform_super_admin')
       .map(sanitizeUser);
-  }
-
-  public getArotAuditLogs(arotId: string): SecurityAuditLogEntry[] {
-    return this.registry.auditLogs
-      .filter((l) => l.targetArotId === arotId)
-      .reverse()
-      .slice(0, 150);
   }
 
   public createArotUser(
@@ -1224,15 +1085,7 @@ export class AuthStore {
     };
 
     this.registry.users.push(newUser);
-    this.appendAuditLog({
-      actorUserId: actor.userId,
-      actorUsername: actor.username,
-      actorName: actor.displayName,
-      actorRole: actor.role,
-      targetArotId: arotId,
-      action: 'CREATE_USER',
-      summary: `নতুন ${input.role === 'moderator' ? 'মডারেটর' : 'স্টাফ'} তৈরি হয়েছে: ${displayName} (${username})`,
-    });
+    this.persistRegistry();
 
     return { ok: true, user: sanitizeUser(newUser) };
   }
@@ -1299,15 +1152,7 @@ export class AuthStore {
     }
     target.updatedAt = nowIso();
 
-    this.appendAuditLog({
-      actorUserId: actor.userId,
-      actorUsername: actor.username,
-      actorName: actor.displayName,
-      actorRole: actor.role,
-      targetArotId: arotId,
-      action: updates.permissions ? 'UPDATE_USER_PERMISSIONS' : 'UPDATE_USER',
-      summary: `"${target.displayName}" (${target.username})-এর তথ্য/অনুমতি আপডেট করা হয়েছে।`,
-    });
+    this.persistRegistry();
 
     return { ok: true, user: sanitizeUser(target) };
   }
@@ -1330,15 +1175,7 @@ export class AuthStore {
     }
     target.passwordHash = hashPassword(newPassword);
     target.updatedAt = nowIso();
-    this.appendAuditLog({
-      actorUserId: actor.userId,
-      actorUsername: actor.username,
-      actorName: actor.displayName,
-      actorRole: actor.role,
-      targetArotId: actor.arotId,
-      action: 'CHANGE_OWN_PASSWORD',
-      summary: `${actor.displayName} নিজের পাসওয়ার্ড পরিবর্তন করেছেন।`,
-    });
+    this.persistRegistry();
     return { ok: true };
   }
 
@@ -1347,15 +1184,7 @@ export class AuthStore {
     targetArotId: string | null,
     reason: string
   ): void {
-    this.appendAuditLog({
-      actorUserId: actor.userId,
-      actorUsername: actor.username,
-      actorName: actor.displayName,
-      actorRole: actor.role,
-      targetArotId,
-      action: 'UNAUTHORIZED_ACCESS_ATTEMPT',
-      summary: `অননুমোদিত প্রবেশ চেষ্টা প্রতিরোধ করা হয়েছে: ${reason}`,
-    });
+    this.persistRegistry();
   }
 
   // ------------------------------------------------------------------

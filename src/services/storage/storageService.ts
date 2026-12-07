@@ -273,6 +273,8 @@ export function getRowChangedFieldsEnglish(
   return bengaliFields.map((f) => map[f]);
 }
 
+// Built-in demo records (no longer seeded). Kept ONLY so isUntouchedSampleRecord() can keep
+// stale demo copies cached in old browsers from ever being uploaded to the cloud.
 // Initial Customer Data
 const initialCustomers: Customer[] = [
   {
@@ -411,9 +413,9 @@ const initialDueLedgers: Record<string, CustomerDueLedger> = {
 export class StorageService {
   private activeArotId: string = 'arot_1';
   private activeArotProfileOverride: BusinessProfile | null = null;
-  private customers: Customer[] = [...initialCustomers];
-  private kachis: Kachi[] = JSON.parse(JSON.stringify(initialKachis));
-  private nextCustomerCodeSeq = 7;
+  private customers: Customer[] = [];
+  private kachis: Kachi[] = [];
+  private nextCustomerCodeSeq = 1;
   private currentView: ViewType = 'toka';
   private currentUserRole: UserRole = 'super_admin';
   private currentUserName: string = 'হাজী মোহাম্মদ হারুন সওদাগর';
@@ -433,15 +435,15 @@ export class StorageService {
   private chalanNumbersMap: Record<string, string> = {};
   private nextChalanSeq = 1001;
   private staffUserName: string = 'মননা';
-  private dueLedgersMap: Record<string, CustomerDueLedger> = JSON.parse(JSON.stringify(initialDueLedgers));
+  private dueLedgersMap: Record<string, CustomerDueLedger> = {};
   private kotiyanBakiPostings: KotiyanBakiPostingRecord[] = [];
   private kotiyanTransferInFlightKeys = new Set<string>();
   private dueSummaryCache = new Map<string, { totalDue: number; totalPaid: number; balance: number; status: 'unpaid' | 'partial' | 'cleared' }>();
   private selectedBakiCustomerId: string | null = null;
   private bakiStatusFilter: DueStatusFilter = 'all';
   private bakiSearchQuery: string = '';
-  private cashReceipts: CashKhataReceipt[] = JSON.parse(JSON.stringify(initialCashReceipts));
-  private cashExpenses: CashKhataExpense[] = JSON.parse(JSON.stringify(initialCashExpenses));
+  private cashReceipts: CashKhataReceipt[] = [];
+  private cashExpenses: CashKhataExpense[] = [];
   private moderatorChalanPermissions: ChalanPermissionConfig = {
     canViewAllStaffChalan: false,
     canCreateChalan: true,
@@ -837,16 +839,10 @@ export class StorageService {
     this.pendingDeleteKachiId = null;
     this.pendingDeleteRowInfo = null;
 
-    this.dueLedgersMap = targetId === 'arot_1' ? JSON.parse(JSON.stringify(initialDueLedgers)) : {};
     this.kotiyanBakiPostings = [];
     this.kotiyanTransferInFlightKeys.clear();
-    if (targetId === 'arot_1') {
-      this.cashReceipts = JSON.parse(JSON.stringify(initialCashReceipts));
-      this.cashExpenses = JSON.parse(JSON.stringify(initialCashExpenses));
-      this.selectedChalanKachiId = 'kachi_1';
-      this.assignedEmployeeKachiId = 'kachi_1';
-    } else {
-      // Strictly isolated clean workspace for new Arots (never leak arot_1 sample data)
+    {
+      // Every arot (arot_1 included) starts with a clean workspace: no built-in demo data.
       this.customers = [];
       this.kachis = [];
       this.nextCustomerCodeSeq = 1;
@@ -1620,7 +1616,7 @@ export class StorageService {
           this.nextCustomerCodeSeq = num;
         }
       } else {
-        let maxSeq = isLegacyPrimary ? 6 : 0;
+        let maxSeq = 0;
         this.customers.forEach((c) => {
           const m = c.customerCode.match(/\d+/);
           if (m) {
@@ -1758,7 +1754,7 @@ export class StorageService {
           console.error('Error loading due ledgers from localStorage:', e);
         }
       } else {
-        this.dueLedgersMap = isLegacyPrimary ? JSON.parse(JSON.stringify(initialDueLedgers)) : {};
+        this.dueLedgersMap = {};
       }
 
       const savedKotiyanPostings = storage.getItem(this.scopedKey(KOTIYAN_BAKI_POSTINGS_KEY));

@@ -19,16 +19,14 @@ import {
   type PermissionAction,
   type PermissionPresetId,
   type RolePermissionMatrix,
-  type SecurityAuditLogEntry,
   type StaffScopeConfig,
 } from '../../types/auth';
 
 let usersCache: ArotUserPublic[] = [];
-let auditLogsCache: SecurityAuditLogEntry[] = [];
 let selectedUserId: string | null = null;
 let workingPermissions: RolePermissionMatrix | null = null;
 let workingStaffScope: StaffScopeConfig | null = null;
-let usersRightTab: 'permissions' | 'audit' = 'permissions';
+let usersRightTab = 'permissions' as const;
 let userModalMode: 'create' | 'edit' = 'create';
 let editingModalUserId: string | null = null;
 
@@ -66,7 +64,6 @@ export async function renderUsersView(): Promise<void> {
   }
 
   usersCache = res.users || [];
-  auditLogsCache = res.auditLogs || [];
 
   const manageableUsers = usersCache.filter((u) => u.role === 'moderator' || u.role === 'staff');
   if (!selectedUserId || !manageableUsers.some((u) => u.userId === selectedUserId)) {
@@ -208,15 +205,12 @@ function drawUsersUi(): void {
         }
       </div>
 
-      <!-- RIGHT: Granular Permission Matrix or Audit Log -->
+      <!-- RIGHT: Granular Permission Matrix -->
       <div class="kachi-card bg-[#ffffff] [border:1.5px_solid_#cbd5e1] [&&]:rounded-lg [box-shadow:0_1px_3px_rgba(0,0,0,0.04)] flex flex-col [transition:box-shadow_0.15s_ease,border-color_0.15s_ease] overflow-visible relative min-w-0 max-w-full w-full box-border hover:border-[#166534] hover:[box-shadow:0_4px_12px_-2px_rgba(20,83,45,0.08)] [&.is-horizontally-full]:col-span-full! [&.is-horizontally-full]:w-full [&.is-horizontally-full]:border-[#86efac] [&.is-horizontally-full]:[box-shadow:0_3px_12px_-2px_rgba(20,83,45,0.1)] not-print:max-md:[#view-toka_&.is-horizontally-full]:-mx-1.5 not-print:max-md:[#view-toka_&.is-horizontally-full]:w-[calc(100%+12px)] not-print:max-md:[#view-toka_&.is-horizontally-full]:max-w-[calc(100%+12px)] not-print:max-md:[#view-toka_&.is-horizontally-full]:rounded-md" style="border: 1px solid #e2e8f0; padding: 16px;">
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid #e2e8f0;">
           <div style="display: inline-flex; gap: 4px; padding: 3px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 7px;">
             <button type="button" onclick="setUsersRightTab('permissions')" style="padding: 6px 12px; font-size: 13px; font-weight: 700; border: none; border-radius: 5px; cursor: pointer; ${usersRightTab === 'permissions' ? 'background: #ffffff; color: #0f172a;' : 'background: transparent; color: #475569;'}">
               মডিউল অনুমতি ম্যাট্রিক্স
-            </button>
-            <button type="button" onclick="setUsersRightTab('audit')" style="padding: 6px 12px; font-size: 13px; font-weight: 700; border: none; border-radius: 5px; cursor: pointer; ${usersRightTab === 'audit' ? 'background: #ffffff; color: #0f172a;' : 'background: transparent; color: #475569;'}">
-              আড়ত সিকিউরিটি লগ (${toBengaliNumber(auditLogsCache.length)})
             </button>
           </div>
           ${
@@ -229,9 +223,7 @@ function drawUsersUi(): void {
         </div>
 
         ${
-          usersRightTab === 'audit'
-            ? renderArotAuditLogHtml()
-            : selectedUser && workingPermissions && workingStaffScope
+          selectedUser && workingPermissions && workingStaffScope
               ? renderPermissionEditorHtml(selectedUser, workingPermissions, workingStaffScope, allCandidateNames)
               : `<div style="padding: 40px 20px; text-align: center; color: #64748b; font-size: 14px;">
                   বাম পাশ থেকে একজন মডারেটর বা স্টাফ নির্বাচন করুন অথবা নতুন অ্যাকাউন্ট তৈরি করুন।
@@ -389,41 +381,6 @@ function renderPermissionEditorHtml(
   `;
 }
 
-function renderArotAuditLogHtml(): string {
-  if (auditLogsCache.length === 0) {
-    return `<div style="padding: 28px; text-align: center; color: #64748b;">এখনও কোনো নিরাপত্তা লগ নেই।</div>`;
-  }
-  return `
-    <div class="table-wrapper w-full max-w-full overflow-y-visible [-webkit-overflow-scrolling:touch] block overflow-x-auto!" style="border: 1px solid #e2e8f0; border-radius: 8px; overflow-x: auto;">
-      <table class="cust-table w-full border-collapse text-left text-[13px] [&_th]:py-1.75 [&_th]:px-1.25 [&_th]:bg-[#f8fafc] [&_th]:text-[#14532d] [&_th]:font-extrabold [&_th]:text-[13.5px] [&_th]:[border-bottom:1.5px_solid_#cbd5e1] [&_th]:whitespace-nowrap [&_th]:leading-[1.35] [&_th]:align-middle! [&&_td]:p-1 [&&_td]:[border-bottom:1px_solid_#f1f5f9] [&_td]:align-middle [&_tr:hover_td]:bg-[#fafbfc]" style="width: 100%; border-collapse: collapse; font-size: 13px;">
-        <thead>
-          <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
-            <th style="padding: 9px 12px; text-align: left;">সময়</th>
-            <th style="padding: 9px 12px; text-align: left;">ব্যবহারকারী</th>
-            <th style="padding: 9px 12px; text-align: left;">কার্যক্রম</th>
-            <th style="padding: 9px 12px; text-align: left;">বিবরণ</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${auditLogsCache
-            .slice(0, 100)
-            .map(
-              (l) => `
-            <tr style="border-bottom: 1px solid #f1f5f9;">
-              <td style="padding: 8px 12px; white-space: nowrap; color: #475569; font-variant-numeric: tabular-nums;">${escapeHtml(new Date(l.timestamp).toLocaleString('bn-BD'))}</td>
-              <td style="padding: 8px 12px;"><strong>${escapeHtml(l.actorName)}</strong> (@${escapeHtml(l.actorUsername)})</td>
-              <td style="padding: 8px 12px; font-weight: 700;">${escapeHtml(l.action)}</td>
-              <td style="padding: 8px 12px;">${escapeHtml(l.summary)}</td>
-            </tr>
-          `
-            )
-            .join('')}
-        </tbody>
-      </table>
-    </div>
-  `;
-}
-
 export function selectManagedUser(userId: string): void {
   selectedUserId = userId;
   usersRightTab = 'permissions';
@@ -431,7 +388,7 @@ export function selectManagedUser(userId: string): void {
   drawUsersUi();
 }
 
-export function setUsersRightTab(tab: 'permissions' | 'audit'): void {
+export function setUsersRightTab(tab: 'permissions'): void {
   usersRightTab = tab;
   drawUsersUi();
 }

@@ -13,7 +13,6 @@ import type {
   ModuleId,
   PermissionAction,
   RolePermissionMatrix,
-  SecurityAuditLogEntry,
   StaffScopeConfig,
 } from '../../types/auth';
 
@@ -45,14 +44,12 @@ export interface SuperAdminOverviewResponse {
       staffCount: number;
     }
   >;
-  auditLogs?: SecurityAuditLogEntry[];
 }
 
 export interface ArotUsersResponse {
   ok: boolean;
   error?: string;
   users?: ArotUserPublic[];
-  auditLogs?: SecurityAuditLogEntry[];
 }
 
 const SESSION_STORAGE_KEY = 'amararot_auth_session_v1';

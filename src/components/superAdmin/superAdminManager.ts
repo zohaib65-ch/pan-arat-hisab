@@ -1,6 +1,6 @@
 /**
  * Platform Super Admin Console (#view-super-admin)
- * Multi-Arot account creation, status control, admin reset, security audit log,
+ * Multi-Arot account creation, status control, admin reset,
  * and Read-Only / Authorized Edit Arot Inspection Mode.
  * Never exposes Arot accounting rows on the main Super Admin dashboard.
  */
@@ -8,12 +8,12 @@
 import { authService, type SuperAdminOverviewResponse } from '../../services/auth/authService';
 import { storageService } from '../../services/storage/storageService';
 import { escapeHtml, toBengaliNumber } from '../../utils/bengali';
-import type { ArotAccount, SecurityAuditLogEntry } from '../../types/auth';
+import type { ArotAccount } from '../../types/auth';
 
 type ArotSummaryItem = NonNullable<SuperAdminOverviewResponse['arots']>[number];
 
 let saOverviewCache: SuperAdminOverviewResponse | null = null;
-let saActiveTab: 'arots' | 'audit' = 'arots';
+let saActiveTab = 'arots' as const;
 let saSearchQuery = '';
 let saStatusFilter: 'all' | 'active' | 'inactive' = 'all';
 let saEditingArotId: string | null = null;
@@ -69,7 +69,6 @@ function drawSuperAdminUi(): void {
     totalUsers: 0,
   };
   const arots = saOverviewCache.arots || [];
-  const auditLogs = saOverviewCache.auditLogs || [];
 
   const q = saSearchQuery.trim().toLowerCase();
   const filteredArots = arots.filter((a) => {
@@ -148,17 +147,6 @@ function drawSuperAdminUi(): void {
         >
           আড়ত তালিকা (${toBengaliNumber(arots.length)})
         </button>
-        <button
-          type="button"
-          onclick="setSuperAdminSubTab('audit')"
-          style="padding: 7px 14px; font-size: 13.5px; font-weight: 700; border: none; border-radius: 6px; cursor: pointer; white-space: nowrap; ${
-            saActiveTab === 'audit'
-              ? 'background: #ffffff; color: #0f172a; box-shadow: 0 1px 3px rgba(0,0,0,0.08);'
-              : 'background: transparent; color: #475569;'
-          }"
-        >
-          প্ল্যাটফর্ম সিকিউরিটি লগ (${toBengaliNumber(auditLogs.length)})
-        </button>
       </div>
 
       ${
@@ -185,7 +173,7 @@ function drawSuperAdminUi(): void {
       }
     </div>
 
-    ${saActiveTab === 'arots' ? renderArotTableHtml(filteredArots) : renderAuditLogTableHtml(auditLogs)}
+    ${renderArotTableHtml(filteredArots)}
   `;
 }
 
@@ -286,53 +274,7 @@ function renderArotTableHtml(arots: ArotSummaryItem[]): string {
   `;
 }
 
-function renderAuditLogTableHtml(logs: SecurityAuditLogEntry[]): string {
-  if (logs.length === 0) {
-    return `
-      <div class="kachi-card bg-[#ffffff] [border:1.5px_solid_#cbd5e1] [&&]:rounded-lg [box-shadow:0_1px_3px_rgba(0,0,0,0.04)] flex flex-col [transition:box-shadow_0.15s_ease,border-color_0.15s_ease] overflow-visible relative min-w-0 max-w-full w-full box-border hover:border-[#166534] hover:[box-shadow:0_4px_12px_-2px_rgba(20,83,45,0.08)] [&.is-horizontally-full]:col-span-full! [&.is-horizontally-full]:w-full [&.is-horizontally-full]:border-[#86efac] [&.is-horizontally-full]:[box-shadow:0_3px_12px_-2px_rgba(20,83,45,0.1)] not-print:max-md:[#view-toka_&.is-horizontally-full]:-mx-1.5 not-print:max-md:[#view-toka_&.is-horizontally-full]:w-[calc(100%+12px)] not-print:max-md:[#view-toka_&.is-horizontally-full]:max-w-[calc(100%+12px)] not-print:max-md:[#view-toka_&.is-horizontally-full]:rounded-md" style="padding: 32px; text-align: center; color: #64748b;">
-        এখনও কোনো সিকিউরিটি অডিট লগ রেকর্ড হয়নি।
-      </div>
-    `;
-  }
-
-  return `
-    <div class="kachi-card bg-[#ffffff] [border:1.5px_solid_#cbd5e1] [&&]:rounded-lg [box-shadow:0_1px_3px_rgba(0,0,0,0.04)] flex flex-col [transition:box-shadow_0.15s_ease,border-color_0.15s_ease] overflow-visible relative min-w-0 max-w-full w-full box-border hover:border-[#166534] hover:[box-shadow:0_4px_12px_-2px_rgba(20,83,45,0.08)] [&.is-horizontally-full]:col-span-full! [&.is-horizontally-full]:w-full [&.is-horizontally-full]:border-[#86efac] [&.is-horizontally-full]:[box-shadow:0_3px_12px_-2px_rgba(20,83,45,0.1)] not-print:max-md:[#view-toka_&.is-horizontally-full]:-mx-1.5 not-print:max-md:[#view-toka_&.is-horizontally-full]:w-[calc(100%+12px)] not-print:max-md:[#view-toka_&.is-horizontally-full]:max-w-[calc(100%+12px)] not-print:max-md:[#view-toka_&.is-horizontally-full]:rounded-md" style="border: 1px solid #e2e8f0; overflow: hidden;">
-      <div class="table-wrapper w-full max-w-full overflow-y-visible [-webkit-overflow-scrolling:touch] block overflow-x-auto!">
-        <table class="cust-table w-full border-collapse text-left text-[13px] [&_th]:py-1.75 [&_th]:px-1.25 [&_th]:bg-[#f8fafc] [&_th]:text-[#14532d] [&_th]:font-extrabold [&_th]:text-[13.5px] [&_th]:[border-bottom:1.5px_solid_#cbd5e1] [&_th]:whitespace-nowrap [&_th]:leading-[1.35] [&_th]:align-middle! [&&_td]:p-1 [&&_td]:[border-bottom:1px_solid_#f1f5f9] [&_td]:align-middle [&_tr:hover_td]:bg-[#fafbfc]" style="width: 100%; border-collapse: collapse;">
-          <thead>
-            <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
-              <th style="padding: 10px 14px; text-align: left; font-size: 12.5px; color: #475569;">সময়</th>
-              <th style="padding: 10px 14px; text-align: left; font-size: 12.5px; color: #475569;">সম্পাদনাকারী</th>
-              <th style="padding: 10px 14px; text-align: left; font-size: 12.5px; color: #475569;">কার্যক্রম</th>
-              <th style="padding: 10px 14px; text-align: left; font-size: 12.5px; color: #475569;">বিবরণ</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${logs
-              .slice(0, 120)
-              .map((log) => {
-                const timeStr = new Date(log.timestamp).toLocaleString('bn-BD');
-                return `
-                  <tr style="border-bottom: 1px solid #f1f5f9;">
-                    <td style="padding: 9px 14px; font-size: 12.5px; color: #475569; font-variant-numeric: tabular-nums; white-space: nowrap;">${escapeHtml(timeStr)}</td>
-                    <td style="padding: 9px 14px; font-size: 13px;">
-                      <strong style="color: #0f172a;">${escapeHtml(log.actorName)}</strong>
-                      <span style="color: #64748b; font-size: 12px;"> · ${escapeHtml(log.actorUsername)} (${escapeHtml(log.actorRole)})</span>
-                    </td>
-                    <td style="padding: 9px 14px; font-size: 12.5px; font-weight: 700; color: #334155;">${escapeHtml(log.action)}</td>
-                    <td style="padding: 9px 14px; font-size: 13px; color: #1e293b;">${escapeHtml(log.summary)}</td>
-                  </tr>
-                `;
-              })
-              .join('')}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  `;
-}
-
-export function setSuperAdminSubTab(tab: 'arots' | 'audit'): void {
+export function setSuperAdminSubTab(tab: 'arots'): void {
   saActiveTab = tab;
   drawSuperAdminUi();
 }

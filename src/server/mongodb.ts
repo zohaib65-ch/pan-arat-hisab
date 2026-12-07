@@ -22,7 +22,6 @@ async function ensureIndexes(db: Db): Promise<void> {
     db.collection('users').createIndex({ arotId: 1, role: 1 }),
     db.collection('sessions').createIndex({ sessionId: 1 }, { unique: true }),
     db.collection('sessions').createIndex({ expiresAt: 1 }),
-    db.collection('audit_logs').createIndex({ arotId: 1, timestamp: -1 }),
     db.collection('arot_module_data').createIndex({ arotId: 1 }, { unique: true }),
     db.collection('sync_events').createIndex({ arotId: 1, seq: 1 }, { unique: true }),
     db.collection('sync_events').createIndex({ arotId: 1, idempotencyKey: 1 }, { unique: true }),

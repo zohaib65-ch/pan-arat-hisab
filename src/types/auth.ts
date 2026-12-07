@@ -93,36 +93,6 @@ export interface AuthSession {
   expiresAt: string;
 }
 
-export interface SecurityAuditLogEntry {
-  id: string;
-  timestamp: string;
-  actorUserId: string;
-  actorUsername: string;
-  actorName: string;
-  actorRole: AuthRole;
-  targetArotId: string | null;
-  action:
-    | 'LOGIN_SUCCESS'
-    | 'LOGIN_FAILED'
-    | 'LOGOUT'
-    | 'BOOTSTRAP_SETUP'
-    | 'CREATE_AROT'
-    | 'UPDATE_AROT'
-    | 'UPDATE_AROT_STATUS'
-    | 'SUPER_ADMIN_ENTER_AROT'
-    | 'SUPER_ADMIN_CHANGE_MODE'
-    | 'SUPER_ADMIN_EXIT_AROT'
-    | 'CREATE_USER'
-    | 'UPDATE_USER'
-    | 'UPDATE_USER_STATUS'
-    | 'UPDATE_USER_PERMISSIONS'
-    | 'RESET_USER_PASSWORD'
-    | 'CHANGE_OWN_PASSWORD'
-    | 'UNAUTHORIZED_ACCESS_ATTEMPT';
-  summary: string;
-  details?: Record<string, unknown>;
-}
-
 export interface ModuleDefinition {
   id: ModuleId;
   label: string;

@@ -33,7 +33,6 @@ export async function GET(
   return NextResponse.json({
     ok: true,
     users: filteredUsers,
-    auditLogs: authStore.getArotAuditLogs(arotId),
   });
 }
 

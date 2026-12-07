@@ -19,7 +19,7 @@ export interface CloudSectionDef {
   /** permission module checked on the server */
   module: ModuleId;
   /** records belong to a staff member (kachi ownership rules apply) */
-  owned?: 'kachi' | 'byKachiKey' | 'auditActor';
+  owned?: 'kachi' | 'byKachiKey';
   /** never delete on the server (local copy may be trimmed) */
   appendOnly?: boolean;
 }
@@ -30,7 +30,6 @@ export const CLOUD_SECTIONS: Record<string, CloudSectionDef> = {
   dueLedgers: { kind: 'map', module: 'baki' },
   cashReceipts: { kind: 'array', idField: 'id', module: 'cash' },
   cashExpenses: { kind: 'array', idField: 'id', module: 'cash' },
-  auditLogs: { kind: 'array', idField: 'auditId', module: 'toka', owned: 'auditActor', appendOnly: true },
   kotiyanBakiPostings: { kind: 'array', idField: 'postingId', module: 'kotiyan' },
   chalanDeductions: { kind: 'map', module: 'chalan', owned: 'byKachiKey' },
   chalanSupplierInfo: { kind: 'map', module: 'chalan', owned: 'byKachiKey' },

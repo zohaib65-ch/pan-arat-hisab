@@ -3,9 +3,11 @@
  */
 
 import { storageService } from '../../services/storage/storageService';
+import { navigateToView, registerRouteViewHandler } from '../../lib/routes';
 import { authService } from '../../services/auth/authService';
 import { saveStatusService } from '../../services/storage/saveStatusService';
-import { toBengaliNumber, escapeHtml } from '../../utils/bengali';
+import { toBengaliNumber } from '../../utils/bengali';
+import { invalidateView } from '@/src/lib/viewStore';
 import { formatCurrency } from '../../utils/calculations';
 import type { UserRole, ViewType } from '../../types/index';
 import type { ModuleId } from '../../types/auth';
@@ -26,6 +28,26 @@ let getTokaFilterScopeFn: (() => { fromDate: string; toDate: string; staffNameFi
 let getKotiyanStateSignatureFn: (() => string) | null = null;
 
 const ACTIVE_VIEW_SESSION_KEY = 'amararot_active_view_v1';
+
+/** How the next switchView() writes the URL: the boot call and back/forward replace instead of push. */
+let nextUrlMode: 'push' | 'replace' = 'replace';
+let routingReady = false;
+
+function syncUrlWithView(viewName: ViewType): void {
+  const mode = nextUrlMode;
+  nextUrlMode = 'push';
+  routingReady = true;
+  navigateToView(viewName, mode);
+}
+
+/** URL changed by Next (back/forward, links): show that route's screen. Boot itself is handled in main.ts. */
+export function initViewRouting(): void {
+  registerRouteViewHandler((view) => {
+    if (!routingReady || view === storageService.getCurrentView()) return;
+    nextUrlMode = 'replace';
+    switchView(view);
+  });
+}
 
 const renderedViewSignatures = new Map<ViewType, string>();
 let lastBadgeSignature = '';
@@ -70,8 +92,8 @@ function isViewDomPopulated(viewName: ViewType): boolean {
     return Boolean(kl && kl.childElementCount > 0);
   }
   if (viewName === 'customer') {
-    const tb = document.getElementById('customers-tbody');
-    return Boolean(tb && tb.childElementCount > 0);
+    const vc = document.getElementById('view-customer');
+    return Boolean(vc && vc.childElementCount > 0);
   }
   if (viewName === 'kotiyan') {
     const grid = document.getElementById('kotiyan-customer-grid');
@@ -186,6 +208,20 @@ export function getFirstPermittedView(): ViewType {
   return 'toka';
 }
 
+export type KotiyanEodState = 'restricted' | 'view' | 'finalized' | 'prepare';
+let kotiyanEodModel: KotiyanEodState | null = null;
+export interface HeaderBrandModel {
+  title: string;
+  subtitle: string;
+  /** Platform super admin on the console (not inspecting an arot): feature tabs are hidden. */
+  isPlatformConsole: boolean;
+}
+let headerAuthModel: { displayName: string; roleLabel: string } | null = null;
+let headerBrandModel: HeaderBrandModel = { title: '', subtitle: '', isPlatformConsole: false };
+export const getHeaderBrandModel = () => headerBrandModel;
+export const getKotiyanEodState = (): KotiyanEodState | null => kotiyanEodModel;
+export const getHeaderAuthModel = () => headerAuthModel;
+
 function getAuthRoleLabel(role: string | null): string {
   if (role === 'platform_super_admin') return 'প্ল্যাটফর্ম সুপার অ্যাডমিন';
   if (role === 'arot_admin') return 'আড়ত অ্যাডমিন';
@@ -203,17 +239,13 @@ export function applyAuthUIState(): void {
 
   // Dynamic Header Branding for Multi-Arot Tenant (central BusinessProfile — zero primary Arot leakage)
   const profile = storageService.getBusinessProfile();
-  const brandTitleEl = document.querySelector('.brand-title') as HTMLElement | null;
-  const brandSubtitleEl = document.querySelector('.brand-subtitle') as HTMLElement | null;
   const bannerLine = storageService.getFormattedArotBannerLine(profile);
 
   if (isAuth && isSA && !isInspecting) {
-    if (brandTitleEl) brandTitleEl.textContent = 'টোকা হিসাব ইআরপি — প্ল্যাটফর্ম নিয়ন্ত্রণ কেন্দ্র';
-    if (brandSubtitleEl) brandSubtitleEl.textContent = 'মাল্টি-আড়ত পরিচালনা · সুপার অ্যাডমিন পোর্টাল';
+    headerBrandModel = { title: 'টোকা হিসাব ইআরপি — প্ল্যাটফর্ম নিয়ন্ত্রণ কেন্দ্র', subtitle: 'মাল্টি-আড়ত পরিচালনা · সুপার অ্যাডমিন পোর্টাল', isPlatformConsole: true };
     if (typeof document !== 'undefined') document.title = 'সুপার অ্যাডমিন কনসোল - টোকা হিসাব ইআরপি';
   } else {
     const effectiveTitle = (activeArot?.name || profile.aratName || '').trim();
-    if (brandTitleEl) brandTitleEl.textContent = effectiveTitle;
     const subParts: string[] = [];
     const ownerClean = (activeArot?.ownerName ?? profile.ownerName ?? '').trim().replace(/^প্রোঃ\s*/, '');
     if (ownerClean) subParts.push(`প্রোঃ ${ownerClean}`);
@@ -223,15 +255,13 @@ export function applyAuthUIState(): void {
     if (addrClean && (!founderClean || activeArot)) {
       subParts.push(addrClean);
     }
-    if (brandSubtitleEl) {
-      brandSubtitleEl.textContent = subParts.join(' • ');
-    }
+    headerBrandModel = { title: effectiveTitle, subtitle: subParts.join(' • '), isPlatformConsole: false };
     if (typeof document !== 'undefined' && effectiveTitle) {
       document.title = `${effectiveTitle} - টোকা হিসাব`;
     }
   }
 
-  ['kotiyan-arot-banner', 'chalan-arot-banner', 'cust-arot-banner'].forEach((elId) => {
+  ([] as string[]).forEach((elId) => {
     const bannerEl = document.getElementById(elId);
     if (bannerEl) {
       bannerEl.textContent = bannerLine;
@@ -245,33 +275,12 @@ export function applyAuthUIState(): void {
     (el as HTMLElement).style.display = isAuth ? 'none' : 'inline-flex';
   });
 
-  // Render Header Authenticated User Strip
-  const authArea = document.getElementById('header-auth-user-area');
-  if (authArea) {
-    if (isAuth && user) {
-      authArea.style.display = 'flex';
-      const roleLabel = getAuthRoleLabel(user.role);
-      const arotCodeLabel = activeArot ? ` · ${activeArot.code}` : '';
-      authArea.innerHTML = `
-        <span style="font-size: 12.5px; font-weight: 700; color: #0f172a;">
-          ${escapeHtml(user.displayName)}
-        </span>
-        <span style="color: #94a3b8;">·</span>
-        <span style="font-size: 12px; font-weight: 700; color: #15803d;">
-          ${escapeHtml(roleLabel)}${escapeHtml(arotCodeLabel)}
-        </span>
-        <button type="button" class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]" onclick="openChangePasswordModal()" style="padding: 3px 9px; font-size: 11.5px; font-weight: 700;">
-          পাসওয়ার্ড পরিবর্তন
-        </button>
-        <button type="button" class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]" onclick="handleLogoutClick()" style="padding: 3px 9px; font-size: 11.5px; font-weight: 700; color: #b91c1c; border-color: #fecaca;">
-          লগআউট
-        </button>
-      `;
-    } else {
-      authArea.style.display = 'none';
-      authArea.innerHTML = '';
-    }
-  }
+  // Header user strip is rendered by <HeaderAuthArea /> (React).
+  headerAuthModel =
+    isAuth && user
+      ? { displayName: user.displayName, roleLabel: `${getAuthRoleLabel(user.role)}${activeArot ? ` · ${activeArot.code}` : ''}` }
+      : null;
+  invalidateView('header-auth');
 
   // Show/Hide Nav Tabs based strictly on Authenticated Permissions
   const erpTabMap: Array<{ tabId: string; moduleId: ModuleId }> = [
@@ -379,6 +388,7 @@ export function switchView(viewName: ViewType, optKachiId?: string): void {
   }
 
   storageService.setCurrentView(viewName);
+  syncUrlWithView(viewName);
   if (typeof sessionStorage !== 'undefined') {
     try {
       const sessScope = `${authService.getActiveArotId() || 'default'}|${authService.getCurrentUser()?.userId || 'anon'}`;
@@ -558,7 +568,7 @@ export function syncStaffSelectorUI(): void {
     const authUser = authService.getCurrentUser();
     if (authUser && (authUser.role === 'staff' || authUser.role === 'moderator')) {
       if (staffSelect) {
-        staffSelect.innerHTML = `<option value="${escapeHtml(authUser.displayName)}">${escapeHtml(authUser.displayName)} (লকড)</option>`;
+        staffSelect.replaceChildren(new Option(`${authUser.displayName} (লকড)`, authUser.displayName));
         staffSelect.value = authUser.displayName;
         staffSelect.disabled = true;
       }
@@ -579,9 +589,7 @@ export function syncStaffSelectorUI(): void {
   const allStaff = storageService.getStaffList();
 
   if (staffSelect) {
-    staffSelect.innerHTML = allStaff
-      .map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`)
-      .join('') + '<option value="অন্যান্য">অন্যান্য...</option>';
+    staffSelect.replaceChildren(...allStaff.map((name) => new Option(name, name)), new Option('অন্যান্য...', 'অন্যান্য'));
 
     let matched = false;
     const opts = staffSelect.options;
@@ -786,49 +794,17 @@ export function renderEndOfDayActions(): void {
     }
   }
 
-  const kotiyanBtnWrap = document.getElementById('kotiyan-btn-wrap');
-  if (!kotiyanBtnWrap) return;
 
   const canManageKotiyan = storageService.canPerformAction('kotiyan', 'manage');
   const isKotiyanFinalized = storageService.getIsKotiyanFinalized();
   const stateKey = `${canViewKotiyan ? 1 : 0}_${canManageKotiyan ? 1 : 0}_${isKotiyanFinalized ? 1 : 0}`;
-  if (lastRenderedEodStateKey === stateKey && kotiyanBtnWrap.childElementCount > 0) {
+  if (lastRenderedEodStateKey === stateKey && kotiyanEodModel !== null) {
     return;
   }
   lastRenderedEodStateKey = stateKey;
 
-  if (canViewKotiyan) {
-    if (!canManageKotiyan) {
-      kotiyanBtnWrap.innerHTML = `
-        <button type="button" class="btn btn-primary eod-btn eod-btn-admin py-2.5 px-4 gap-1.5 inline-flex items-center justify-center text-[14px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] [font-family:inherit] whitespace-nowrap min-h-10.5 bg-[#0f172a] text-[#ffffff] w-full [&&]:border-[#0f172a] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#334155] hover:[&&]:border-[#334155] not-print:[#view-toka_#end-of-day-actions_&]:text-[15.5px] not-print:[#view-toka_#end-of-day-actions_&]:font-bold not-print:[#view-toka_#end-of-day-actions_&]:min-h-11.5" onclick="openKotiyanView()">
-          নিজস্ব খতিয়ান দেখুন ও প্রিন্ট
-        </button>
-      `;
-    } else if (isKotiyanFinalized) {
-      kotiyanBtnWrap.innerHTML = `
-        <div style="display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap;">
-          <span class="role-badge py-0.5 px-1.5 text-[11px] font-bold rounded-sm bg-[#f1f5f9] text-[#334155] [&.badge-admin]:bg-[#fef3c7] [&.badge-admin]:text-[#92400e] [&.badge-admin]:[border:1px_solid_#fde68a] [&.badge-employee]:bg-[#e0f2fe] [&.badge-employee]:text-[#0369a1] [&.badge-employee]:[border:1px_solid_#bae6fd] print:hidden!" style="background-color: #f0fdf4; color: #166534; border: 1px solid #86efac; padding: 6px 10px;">
-            চূড়ান্ত খতিয়ান সম্পন্ন
-          </span>
-          <button type="button" class="btn btn-primary eod-btn eod-btn-admin py-2.5 px-4 gap-1.5 inline-flex items-center justify-center text-[14px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] [font-family:inherit] whitespace-nowrap min-h-10.5 bg-[#0f172a] text-[#ffffff] w-full [&&]:border-[#0f172a] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#334155] hover:[&&]:border-[#334155] not-print:[#view-toka_#end-of-day-actions_&]:text-[15.5px] not-print:[#view-toka_#end-of-day-actions_&]:font-bold not-print:[#view-toka_#end-of-day-actions_&]:min-h-11.5" onclick="openKotiyanView()">
-            খতিয়ান দেখুন ও প্রিন্ট
-          </button>
-        </div>
-      `;
-    } else {
-      kotiyanBtnWrap.innerHTML = `
-        <button type="button" class="btn btn-primary eod-btn eod-btn-admin py-2.5 px-4 gap-1.5 inline-flex items-center justify-center text-[14px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] [font-family:inherit] whitespace-nowrap min-h-10.5 bg-[#0f172a] text-[#ffffff] w-full [&&]:border-[#0f172a] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#334155] hover:[&&]:border-[#334155] not-print:[#view-toka_#end-of-day-actions_&]:text-[15.5px] not-print:[#view-toka_#end-of-day-actions_&]:font-bold not-print:[#view-toka_#end-of-day-actions_&]:min-h-11.5" onclick="openKotiyanView()">
-          খতিয়ান প্রস্তুত ও ফাইনাল করুন
-        </button>
-      `;
-    }
-  } else {
-    kotiyanBtnWrap.innerHTML = `
-      <div class="eod-restricted-notice py-2 px-3 gap-1.5 text-[12.5px] text-[#94a3b8] bg-[#f1f5f9] [border:1px_dashed_#cbd5e1] [&&]:rounded-md text-center flex items-center justify-center min-h-10.5">
-        খতিয়ান শুধুমাত্র অনুমোদিত অ্যাডমিন / অনুমতিপ্রাপ্ত ব্যবহারকারী অ্যাক্সেস করতে পারবেন
-      </div>
-    `;
-  }
+  kotiyanEodModel = !canViewKotiyan ? 'restricted' : !canManageKotiyan ? 'view' : isKotiyanFinalized ? 'finalized' : 'prepare';
+  invalidateView('kotiyan-eod');
 }
 
 /**

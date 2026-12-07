@@ -13,10 +13,6 @@ import type {
   ViewType,
   CustomerStatusFilter,
   PendingDeleteRowInfo,
-  AuditActionType,
-  AuditChangedField,
-  TokaRowAuditValues,
-  TokaAuditRecord,
   ChalanDeductions,
   ChalanRow,
   ChalanPermissionConfig,
@@ -107,7 +103,6 @@ const KACHIS_STORAGE_KEY = 'dainik_toka_kachis_v1';
 const CUSTOMERS_STORAGE_KEY = 'dainik_toka_customers_v1';
 const SEQ_STORAGE_KEY = 'dainik_toka_customer_seq_v1';
 const KOTIYAN_FINALIZED_KEY = 'dainik_toka_kotiyan_finalized_v1';
-const AUDIT_LOGS_STORAGE_KEY = 'dainik_toka_audit_logs_v1';
 const CHALAN_DEDUCTIONS_KEY = 'dainik_toka_chalan_deductions_v1';
 const CHALAN_WORKING_ROWS_KEY = 'dainik_toka_chalan_working_rows_v1';
 const CHALAN_NUMBERS_KEY = 'dainik_toka_chalan_numbers_v1';
@@ -218,59 +213,6 @@ export function getSafeStorage(): Storage | null {
     return null;
   }
   return null;
-}
-
-export function getRowChangedFields(
-  prev: TokaRowAuditValues | null,
-  next: TokaRowAuditValues | null
-): AuditChangedField[] {
-  if (!prev || !next) return [];
-  const changed: AuditChangedField[] = [];
-  const prevCust = (prev.customer ?? '').trim();
-  const nextCust = (next.customer ?? '').trim();
-  if (prevCust !== nextCust) {
-    changed.push('customer');
-  }
-  const prevQty =
-    prev.quantity === '' || prev.quantity === undefined || prev.quantity === null
-      ? ''
-      : Number(prev.quantity);
-  const nextQty =
-    next.quantity === '' || next.quantity === undefined || next.quantity === null
-      ? ''
-      : Number(next.quantity);
-  if (prevQty !== nextQty) {
-    changed.push('পরিমাণ');
-  }
-  const prevRate =
-    prev.rate === '' || prev.rate === undefined || prev.rate === null
-      ? ''
-      : Number(prev.rate);
-  const nextRate =
-    next.rate === '' || next.rate === undefined || next.rate === null
-      ? ''
-      : Number(next.rate);
-  if (prevRate !== nextRate) {
-    changed.push('দর');
-  }
-  const prevTotal = Number(prev.total || 0);
-  const nextTotal = Number(next.total || 0);
-  if (prevTotal !== nextTotal) {
-    changed.push('মোট');
-  }
-  return changed;
-}
-
-export function getRowChangedFieldsEnglish(
-  bengaliFields: AuditChangedField[]
-): ('customer' | 'quantity' | 'rate' | 'total')[] {
-  const map: Record<AuditChangedField, 'customer' | 'quantity' | 'rate' | 'total'> = {
-    customer: 'customer',
-    'পরিমাণ': 'quantity',
-    'দর': 'rate',
-    'মোট': 'total',
-  };
-  return bengaliFields.map((f) => map[f]);
 }
 
 // Built-in demo records (no longer seeded). Kept ONLY so isUntouchedSampleRecord() can keep
@@ -427,8 +369,6 @@ export class StorageService {
   private currentViewingCustomerId: string | null = null;
   private pendingDeleteKachiId: string | null = null;
   private pendingDeleteRowInfo: PendingDeleteRowInfo | null = null;
-  private auditLogs: TokaAuditRecord[] = [];
-  private lastAuditedRowSnapshots: Map<string, TokaRowAuditValues> = new Map();
   private chalanDeductionsMap: Record<string, ChalanDeductions> = {};
   private chalanSupplierInfoMap: Record<string, ChalanSupplierInfo> = {};
   private chalanWorkingRowsMap: Record<string, ChalanRow[]> = {};
@@ -454,19 +394,13 @@ export class StorageService {
 
   private dirtyKachiIds = new Set<string>();
   private dirtyRowIds = new Set<string>();
-  private dirtyWholeKachiAuditIds = new Set<string>();
-  private auditedRowIdsByKachi = new Map<string, Set<string>>();
-  private dirtyAuditLogs: TokaAuditRecord[] = [];
   private kachiRevisionSnapshots = new Map<string, string>();
   private kachiWriteQueue: Promise<void> = Promise.resolve();
   private metaWriteQueue: Promise<void> = Promise.resolve();
-  private auditWriteQueue: Promise<void> = Promise.resolve();
-  private auditFlushScheduled = false;
   private pendingKachiSavePromise: Promise<void> | null = null;
   private pendingKachiFlushCallbacks: Array<{ resolve: () => void; reject: (err: unknown) => void }> = [];
   private kachiFlushScheduled = false;
   private localStorageKachiLimitReached = false;
-  private localStorageAuditLimitReached = false;
   private localStorageCustomerLimitReached = false;
   private isHydratedFromIdb = false;
   private dagSourceVersion = 1;
@@ -576,7 +510,6 @@ export class StorageService {
   constructor() {
     this.loadFromStorage();
     this.ensureConsistency(true);
-    this.initAuditedSnapshots();
     this.refreshKachiRevisionSnapshots();
     cloudStateSync.register({
       getSections: () => this.getCloudSections(),
@@ -816,9 +749,6 @@ export class StorageService {
     }
     this.dirtyKachiIds.clear();
     this.dirtyRowIds.clear();
-    this.dirtyWholeKachiAuditIds.clear();
-    this.auditedRowIdsByKachi.clear();
-    this.dirtyAuditLogs = [];
     this.kachiRevisionSnapshots.clear();
     this.dueSummaryCache.clear();
     this.overallDueSummaryCache = null;
@@ -830,7 +760,6 @@ export class StorageService {
     this.chalanDataVersion += 1;
     this.kachiDataVersion += 1;
     this.localStorageKachiLimitReached = false;
-    this.localStorageAuditLimitReached = false;
     this.localStorageCustomerLimitReached = false;
     this.isHydratedFromIdb = false;
     this.isIndexedDbChecked = false;
@@ -853,7 +782,6 @@ export class StorageService {
       this.assignedEmployeeKachiId = '';
     }
 
-    this.auditLogs = [];
     this.chalanDeductionsMap = {};
     this.chalanSupplierInfoMap = {};
     this.chalanWorkingRowsMap = {};
@@ -867,7 +795,6 @@ export class StorageService {
     this.loadFromStorage();
     await this.restoreFromIndexedDbIfEmpty();
     this.ensureConsistency(true);
-    this.initAuditedSnapshots();
     this.refreshKachiRevisionSnapshots();
     this.bumpDagSourceVersion();
 
@@ -894,9 +821,6 @@ export class StorageService {
   public markKachiDirty(kachiId: string, rowId?: string): void {
     if (kachiId) {
       this.dirtyKachiIds.add(kachiId);
-      if (!rowId) {
-        this.dirtyWholeKachiAuditIds.add(kachiId);
-      }
     }
     if (rowId) {
       this.dirtyRowIds.add(rowId);
@@ -968,24 +892,6 @@ export class StorageService {
     this.kachiDataVersion += 1;
     this.chalanDataVersion += 1;
     this.markKachiDirty(kachiId, rowId);
-  }
-
-  private initAuditedSnapshots(): void {
-    this.lastAuditedRowSnapshots.clear();
-    this.auditedRowIdsByKachi.clear();
-    this.kachis.forEach((kachi) => {
-      if (kachi.isVoided) return;
-      const set = new Set<string>();
-      kachi.rows.forEach((row) => {
-        if (!row.isVoided) {
-          this.lastAuditedRowSnapshots.set(row.id, this.createRowSnapshot(row, kachi.id));
-          set.add(row.id);
-        }
-      });
-      if (set.size > 0) {
-        this.auditedRowIdsByKachi.set(kachi.id, set);
-      }
-    });
   }
 
   private isIndexedDbChecked: boolean = false;
@@ -1121,7 +1027,6 @@ export class StorageService {
           }
         }
         this.ensureConsistency(true);
-        this.initAuditedSnapshots();
         this.refreshKachiRevisionSnapshots();
         this.tryMirrorKachisToLocalStorage();
       } else if (this.kachis.length > 0) {
@@ -1131,22 +1036,8 @@ export class StorageService {
       console.warn('[StorageService] Error reconciling kachis from IndexedDB:', e);
     }
 
-    // 3. Reconcile Audit Logs, Due Ledgers, Cash Khata, Chalan Maps & Seq from IndexedDB
+    // 3. Reconcile Due Ledgers, Cash Khata, Chalan Maps & Seq from IndexedDB
     try {
-      const idbLogs = await indexedDbService.getAuditLogs();
-      if (idbLogs && idbLogs.length > 0) {
-        const logMap = new Map<string, TokaAuditRecord>();
-        this.auditLogs.forEach((l) => logMap.set(l.auditId, l));
-        idbLogs.forEach((l) => {
-          if (!logMap.has(l.auditId)) {
-            logMap.set(l.auditId, l);
-          }
-        });
-        this.auditLogs = Array.from(logMap.values()).sort((a, b) =>
-          (a.timestamp || '').localeCompare(b.timestamp || '')
-        );
-      }
-
       const idbDueLedgers = await indexedDbService.getMetaValue<Record<string, CustomerDueLedger>>('due_ledgers');
       if (idbDueLedgers && typeof idbDueLedgers === 'object') {
         const localDueRaw = storage?.getItem(this.scopedKey(DUE_LEDGERS_STORAGE_KEY));
@@ -1307,10 +1198,8 @@ export class StorageService {
     // 1. Snapshot explicitly dirty Kachis & Rows first
     const dirtyKachiIdSnapshot = new Set(this.dirtyKachiIds);
     const dirtyRowIdSnapshot = new Set(this.dirtyRowIds);
-    const dirtyWholeAuditSnapshot = new Set(this.dirtyWholeKachiAuditIds);
     this.dirtyKachiIds.clear();
     this.dirtyRowIds.clear();
-    this.dirtyWholeKachiAuditIds.clear();
 
     // 2. Auto-detect any directly mutated Kachis if markKachiDirty wasn't called explicitly
     for (const k of this.kachis) {
@@ -1318,15 +1207,10 @@ export class StorageService {
       if (this.kachiRevisionSnapshots.get(k.id) !== sig) {
         if (!dirtyKachiIdSnapshot.has(k.id)) {
           dirtyKachiIdSnapshot.add(k.id);
-          dirtyWholeAuditSnapshot.add(k.id);
         }
       }
     }
 
-    // 3. Run O(dirtyRow) / O(dirtyKachi) audit detection instead of scanning 20,000+ rows
-    if (dirtyKachiIdSnapshot.size > 0) {
-      this.detectAndAuditRowChanges(dirtyKachiIdSnapshot, dirtyRowIdSnapshot, dirtyWholeAuditSnapshot);
-    }
 
     const kachisToPersist: Kachi[] = [];
     const rowsToPersist: KachiRow[] = [];
@@ -1475,15 +1359,13 @@ export class StorageService {
   }
 
   /**
-   * Awaits completion of every queued write transaction across Kachis, Customers, Ledgers, Audit Logs, and Cash.
+   * Awaits completion of every queued write transaction across Kachis, Customers, Ledgers, and Cash.
    */
   public async waitForAllPendingSaves(): Promise<void> {
-    this.flushAuditLogsNow();
     this.flushPendingChalanMetaSavesNow();
     await this.flushPendingSaves();
     await this.kachiWriteQueue;
     await this.metaWriteQueue;
-    await this.auditWriteQueue;
   }
 
   private enqueueMetaWrite(task: () => Promise<boolean>, fallbackOk: boolean, errorLabel: string): Promise<void> {
@@ -1536,48 +1418,6 @@ export class StorageService {
       localOk1 && localOk2,
       'পাইকার তালিকা'
     );
-  }
-
-  private flushAuditLogsNow(): void {
-    this.auditFlushScheduled = false;
-    if (authService.isReadOnlyInspection()) return;
-    if (this.dirtyAuditLogs.length === 0) return;
-
-    const newLogs = [...this.dirtyAuditLogs];
-    this.dirtyAuditLogs = [];
-
-    const runAuditWrite = async () => {
-      try {
-        await indexedDbService.saveAuditLogs(newLogs);
-      } catch (err) {
-        console.warn('[StorageService] IndexedDB saveAuditLogs warning:', err);
-      }
-    };
-    this.auditWriteQueue = this.auditWriteQueue.then(runAuditWrite, runAuditWrite);
-
-    if (!this.localStorageAuditLimitReached) {
-      const storage = getSafeStorage();
-      if (storage) {
-        try {
-          // Keep LocalStorage audit mirror bounded safely (last 200 entries) so LocalStorage never chokes
-          const bounded = this.auditLogs.length > 200 ? this.auditLogs.slice(-200) : this.auditLogs;
-          storage.setItem(this.scopedKey(AUDIT_LOGS_STORAGE_KEY), JSON.stringify(bounded));
-        } catch {
-          this.localStorageAuditLimitReached = true;
-        }
-      }
-    }
-  }
-
-  private persistAuditLogs(): void {
-    if (!this.auditFlushScheduled) {
-      this.auditFlushScheduled = true;
-      queueMicrotask(() => {
-        if (this.auditFlushScheduled) {
-          this.flushAuditLogsNow();
-        }
-      });
-    }
   }
 
   private loadFromStorage(): void {
@@ -1655,18 +1495,6 @@ export class StorageService {
         this.isKotiyanFinalized = savedKotiyanFinalized === 'true';
       }
 
-      // 5. Load audit logs
-      const savedAuditLogs = storage.getItem(this.scopedKey(AUDIT_LOGS_STORAGE_KEY));
-      if (savedAuditLogs) {
-        try {
-          const parsed = JSON.parse(savedAuditLogs);
-          if (Array.isArray(parsed)) {
-            this.auditLogs = parsed;
-          }
-        } catch (e) {
-          console.error('Error loading audit logs from localStorage:', e);
-        }
-      }
 
       // 6. Load chalan deductions
       const savedChalanDeducts = storage.getItem(this.scopedKey(CHALAN_DEDUCTIONS_KEY));
@@ -2483,7 +2311,6 @@ export class StorageService {
     entry.isDeleted = true;
     entry.deletedAt = new Date().toISOString();
     entry.deletedBy = this.getActiveAuthorName();
-    this.recordAudit('DELETE_DUE', id, { ...entry }, null);
     this.saveDueLedgers();
     return true;
   }
@@ -2495,7 +2322,6 @@ export class StorageService {
     entry.isDeleted = true;
     entry.deletedAt = new Date().toISOString();
     entry.deletedBy = this.getActiveAuthorName();
-    this.recordAudit('DELETE_PAYMENT', id, { ...entry }, null);
     this.saveDueLedgers();
     return true;
   }
@@ -3423,7 +3249,6 @@ export class StorageService {
     target.isDeleted = true;
     target.deletedAt = new Date().toISOString();
     target.deletedBy = this.getActiveAuthorName();
-    this.recordAudit('DELETE_CASH_RECEIPT', id, { ...target }, null);
     this.saveCashReceipts();
     return true;
   }
@@ -3436,7 +3261,6 @@ export class StorageService {
     target.deletedAt = undefined;
     target.deletedBy = undefined;
     target.updatedAt = new Date().toISOString();
-    this.recordAudit('RESTORE_CASH_RECEIPT', id, null, { ...target });
     this.saveCashReceipts();
     return true;
   }
@@ -3509,7 +3333,6 @@ export class StorageService {
     target.isDeleted = true;
     target.deletedAt = new Date().toISOString();
     target.deletedBy = this.getActiveAuthorName();
-    this.recordAudit('DELETE_CASH_EXPENSE', id, { ...target }, null);
     this.saveCashExpenses();
     return true;
   }
@@ -3522,7 +3345,6 @@ export class StorageService {
     target.deletedAt = undefined;
     target.deletedBy = undefined;
     target.updatedAt = new Date().toISOString();
-    this.recordAudit('RESTORE_CASH_EXPENSE', id, null, { ...target });
     this.saveCashExpenses();
     return true;
   }
@@ -3755,8 +3577,6 @@ export class StorageService {
       isVoided: false,
     };
     this.kachis.push(newKachi);
-    const newSnapshot = this.createRowSnapshot(initialRow, newKachiId);
-    this.recordAudit('CREATE', initialRow.id, null, newSnapshot, newKachiId);
     this.markKachiDirty(newKachiId, initialRow.id);
     this.saveKachis();
 
@@ -3788,13 +3608,11 @@ export class StorageService {
       const actorRole = this.getCurrentUserRole();
       targetKachi.rows.forEach((row) => {
         if (!row.isVoided) {
-          const prevSnapshot = this.createRowSnapshot(row, id);
           row.isVoided = true;
           row.status = 'voided';
           row.version = (row.version || 1) + 1;
           row.voidedAt = new Date().toISOString();
           row.voidedBy = actorRole;
-          this.recordAudit('VOID', row.id, prevSnapshot, null, id);
           syncService.enqueue('row', row.id, 'VOID', row, {
             kachiId: id,
             staffName: actorRole,
@@ -3855,8 +3673,6 @@ export class StorageService {
     kachi.rows.push(newRow);
     kachi.updatedAt = nowIso;
     kachi.version = (kachi.version || 1) + 1;
-    const newSnapshot = this.createRowSnapshot(newRow, kachiId);
-    this.recordAudit('CREATE', newRow.id, null, newSnapshot, kachiId);
     this.markKachiDirty(kachiId, newRow.id);
     this.saveKachis();
 
@@ -3914,8 +3730,6 @@ export class StorageService {
 
     kachi.updatedAt = nowIso;
     kachi.version = (kachi.version || 1) + 1;
-    const newSnapshot = this.createRowSnapshot(newRow, kachiId);
-    this.recordAudit('CREATE', newRow.id, null, newSnapshot, kachiId);
     this.markKachiDirty(kachiId, newRow.id);
     this.saveKachis();
 
@@ -3951,7 +3765,6 @@ export class StorageService {
     const targetCustomer = this.getOrCreateCustomer(newCustomerName);
     const newCustomerId = targetCustomer.customerId;
 
-    const oldSnapshot = this.createRowSnapshot(row, kachiId);
     const nowIso = new Date().toISOString();
     const newQty = parseBengaliOrEnglishNumber(updates.quantity);
     const newRate = parseBengaliOrEnglishNumber(updates.rate);
@@ -3973,8 +3786,6 @@ export class StorageService {
     kachi.version = (kachi.version || 1) + 1;
     kachi.updatedAt = nowIso;
 
-    const newSnapshot = this.createRowSnapshot(row, kachiId);
-    this.recordAudit('UPDATE', row.id, oldSnapshot, newSnapshot, kachiId);
     this.markKachiDirty(kachiId, row.id);
     this.saveKachis();
 
@@ -4055,7 +3866,6 @@ export class StorageService {
         activeKachisCount: activeKachis.length,
         rowsCount: totalRowsCount,
         customersCount: this.customers.length,
-        auditLogsCount: this.auditLogs.length,
       },
       businessProfile: this.getBusinessProfile(),
       kachis: this.kachis,
@@ -4065,7 +3875,6 @@ export class StorageService {
       dueLedgers: this.dueLedgersMap,
       cashReceipts: this.cashReceipts,
       cashExpenses: this.cashExpenses,
-      auditLogs: this.auditLogs,
       chalanDeductionsMap: this.chalanDeductionsMap,
       chalanSupplierInfoMap: this.chalanSupplierInfoMap,
       chalanWorkingRowsMap: this.chalanWorkingRowsMap,
@@ -4118,7 +3927,6 @@ export class StorageService {
       dueLedgers: mapOf(this.dueLedgersMap as unknown as Record<string, unknown>),
       cashReceipts: byId(this.cashReceipts, 'id'),
       cashExpenses: byId(this.cashExpenses, 'id'),
-      auditLogs: byId(this.auditLogs, 'auditId'),
       kotiyanBakiPostings: byId(this.kotiyanBakiPostings, 'postingId'),
       chalanDeductions: mapOf(this.chalanDeductionsMap as unknown as Record<string, unknown>),
       chalanSupplierInfo: mapOf(this.chalanSupplierInfoMap as unknown as Record<string, unknown>),
@@ -4192,9 +4000,6 @@ export class StorageService {
         case 'cashExpenses':
           upsertArray(this.cashExpenses, 'id', id, value);
           break;
-        case 'auditLogs':
-          upsertArray(this.auditLogs, 'auditId', id, value);
-          break;
         case 'kotiyanBakiPostings':
           upsertArray(this.kotiyanBakiPostings, 'postingId', id, value);
           break;
@@ -4241,8 +4046,6 @@ export class StorageService {
     this.summaryCache.clear();
     this.chalanRecordsCache.clear();
     if (touched.has('kachis')) this.ensureConsistency(true);
-    // Remote changes are not local edits: do not audit them again
-    this.initAuditedSnapshots();
     this.refreshKachiRevisionSnapshots();
     for (const { id } of deletedKachiIds) {
       this.dirtyKachiIds.delete(id);
@@ -4267,7 +4070,6 @@ export class StorageService {
       if (touched.has('cashReceipts')) await this.saveCashReceipts();
       if (touched.has('cashExpenses')) await this.saveCashExpenses();
       if (touched.has('kotiyanBakiPostings')) await this.saveKotiyanBakiPostings();
-      if (touched.has('auditLogs')) await indexedDbService.saveAuditLogs(this.auditLogs);
       const chalanTouched = ['chalanDeductions', 'chalanSupplierInfo', 'chalanWorkingRows', 'chalanNumbers', 'meta'].some((s) =>
         touched.has(s)
       );
@@ -4445,9 +4247,6 @@ export class StorageService {
     const importedExpenses = Array.isArray(data.cashExpenses)
       ? (JSON.parse(JSON.stringify(data.cashExpenses)) as CashKhataExpense[])
       : [];
-    const importedLogs = Array.isArray(data.auditLogs)
-      ? (JSON.parse(JSON.stringify(data.auditLogs)) as TokaAuditRecord[])
-      : [];
 
     if (mode === 'replace') {
       this.kachis = importedKachis;
@@ -4455,7 +4254,6 @@ export class StorageService {
       this.dueLedgersMap = importedDueLedgers;
       this.cashReceipts = importedReceipts;
       this.cashExpenses = importedExpenses;
-      if (importedLogs.length > 0) this.auditLogs = importedLogs;
       if (typeof data.nextCustomerCodeSeq === 'number') {
         this.nextCustomerCodeSeq = data.nextCustomerCodeSeq;
       }
@@ -4515,11 +4313,6 @@ export class StorageService {
       importedExpenses.forEach((e) => { if (!eMap.has(e.id)) eMap.set(e.id, e); });
       this.cashExpenses = Array.from(eMap.values());
 
-      const logMap = new Map<string, TokaAuditRecord>();
-      this.auditLogs.forEach((l) => logMap.set(l.auditId, l));
-      importedLogs.forEach((l) => { if (!logMap.has(l.auditId)) logMap.set(l.auditId, l); });
-      this.auditLogs = Array.from(logMap.values());
-
       if (data.chalanDeductionsMap && typeof data.chalanDeductionsMap === 'object') {
         this.chalanDeductionsMap = { ...(data.chalanDeductionsMap as Record<string, ChalanDeductions>), ...this.chalanDeductionsMap };
       }
@@ -4542,7 +4335,6 @@ export class StorageService {
     this.dagSourceVersion++;
     this.dueSummaryCache.clear();
     this.ensureConsistency(true);
-    this.initAuditedSnapshots();
     this.refreshKachiRevisionSnapshots();
 
     // Persist everything cleanly via batched IndexedDB + safe LocalStorage mirror
@@ -4558,7 +4350,6 @@ export class StorageService {
     await this.saveDueLedgers();
     await this.saveCashReceipts();
     await this.saveCashExpenses();
-    await indexedDbService.saveAuditLogs(this.auditLogs);
     await indexedDbService.saveMetaValue('chalan_deductions', this.chalanDeductionsMap);
     await indexedDbService.saveMetaValue('chalan_supplier_info', this.chalanSupplierInfoMap);
     await indexedDbService.saveMetaValue('chalan_working_rows', this.chalanWorkingRowsMap);
@@ -4584,7 +4375,6 @@ export class StorageService {
     rowsCount: number;
     activeRowsCount: number;
     customersCount: number;
-    auditLogsCount: number;
     localStorageUsedKB: number;
     localStorageLimitReached: boolean;
     idbUsageBytes: number;
@@ -4618,7 +4408,6 @@ export class StorageService {
       rowsCount,
       activeRowsCount,
       customersCount: this.customers.length,
-      auditLogsCount: this.auditLogs.length,
       localStorageUsedKB: Math.round((lsChars * 2) / 1024),
       localStorageLimitReached: this.localStorageKachiLimitReached,
       idbUsageBytes: est?.usageBytes || 0,
@@ -4660,7 +4449,6 @@ export class StorageService {
     if (targetRow.isVoided) return true;
 
     const actorRole = this.getCurrentUserRole();
-    const prevSnapshot = this.createRowSnapshot(targetRow, kachiId);
     targetRow.isVoided = true;
     targetRow.status = 'voided';
     targetRow.version = (targetRow.version || 1) + 1;
@@ -4668,7 +4456,6 @@ export class StorageService {
     targetRow.updatedAt = targetRow.voidedAt;
     targetRow.voidedBy = actorRole;
 
-    this.recordAudit('VOID', rowId, prevSnapshot, null, kachiId);
     this.markKachiDirty(kachiId, rowId);
     this.saveKachis();
     syncService.enqueue('row', rowId, 'VOID', targetRow, {
@@ -4700,7 +4487,6 @@ export class StorageService {
     row.version = (row.version || 1) + 1;
     kachi.updatedAt = row.updatedAt;
     kachi.version = (kachi.version || 1) + 1;
-    this.recordAudit('RESTORE_ROW', row.id, null, this.createRowSnapshot(row, kachiId), kachiId);
     this.markKachiDirty(kachiId, row.id);
     this.saveKachis();
     try {
@@ -4730,7 +4516,6 @@ export class StorageService {
       r.updatedAt = kachi.updatedAt;
       r.version = (r.version || 1) + 1;
     });
-    this.recordAudit('RESTORE_KACHI', kachi.id, null, { id: kachi.id, name: kachi.name });
     this.markKachiDirty(kachiId);
     this.saveKachis();
     return true;
@@ -4744,7 +4529,6 @@ export class StorageService {
     entry.isDeleted = false;
     entry.deletedAt = undefined;
     entry.deletedBy = undefined;
-    this.recordAudit('RESTORE_DUE', id, null, { ...entry });
     this.saveDueLedgers();
     return true;
   }
@@ -4757,7 +4541,6 @@ export class StorageService {
     entry.isDeleted = false;
     entry.deletedAt = undefined;
     entry.deletedBy = undefined;
-    this.recordAudit('RESTORE_PAYMENT', id, null, { ...entry });
     this.saveDueLedgers();
     return true;
   }
@@ -4778,14 +4561,11 @@ export class StorageService {
       return false;
     }
 
-    const prevSnapshot = this.createRowSnapshot(targetRow, kachiId);
     kachi.rows.splice(rowIdx, 1);
     kachi.updatedAt = new Date().toISOString();
     kachi.version = (kachi.version || 1) + 1;
 
     this.dirtyRowIds.delete(rowId);
-    this.lastAuditedRowSnapshots.delete(rowId);
-    this.auditedRowIdsByKachi.get(kachiId)?.delete(rowId);
     this.kachiRevisionSnapshots.set(kachi.id, this.getKachiSignature(kachi));
 
     if (Array.isArray(this.chalanWorkingRowsMap[kachiId])) {
@@ -4822,7 +4602,6 @@ export class StorageService {
     const nextPromise = this.kachiWriteQueue.then(runDeleteTask, runDeleteTask);
     this.kachiWriteQueue = nextPromise;
 
-    this.recordAudit('PERMANENT_DELETE_ROW', rowId, prevSnapshot, null, kachiId);
     return true;
   }
 
@@ -4844,12 +4623,9 @@ export class StorageService {
     this.kachis.splice(idx, 1);
 
     this.dirtyKachiIds.delete(kachiId);
-    this.dirtyWholeKachiAuditIds.delete(kachiId);
     this.kachiRevisionSnapshots.delete(kachiId);
-    this.auditedRowIdsByKachi.delete(kachiId);
     for (const rid of rowIds) {
       this.dirtyRowIds.delete(rid);
-      this.lastAuditedRowSnapshots.delete(rid);
     }
 
     if (this.selectedChalanKachiId === kachiId) {
@@ -4900,13 +4676,6 @@ export class StorageService {
     const nextPromise = this.kachiWriteQueue.then(runDeleteTask, runDeleteTask);
     this.kachiWriteQueue = nextPromise;
 
-    this.recordAudit(
-      'PERMANENT_DELETE_KACHI',
-      kachiId,
-      { id: kachiId, kachiId, customer: target.name },
-      null,
-      kachiId
-    );
     return true;
   }
 
@@ -4921,7 +4690,6 @@ export class StorageService {
       return false;
     }
     this.cashReceipts.splice(idx, 1);
-    this.recordAudit('PERMANENT_DELETE_CASH_RECEIPT', id, { ...target }, null);
     this.saveCashReceipts();
     return true;
   }
@@ -4937,7 +4705,6 @@ export class StorageService {
       return false;
     }
     this.cashExpenses.splice(idx, 1);
-    this.recordAudit('PERMANENT_DELETE_CASH_EXPENSE', id, { ...target }, null);
     this.saveCashExpenses();
     return true;
   }
@@ -4958,7 +4725,6 @@ export class StorageService {
     ledger.dueEntries.forEach((d, i) => {
       d.serial = i + 1;
     });
-    this.recordAudit('PERMANENT_DELETE_DUE', id, { ...target }, null);
     this.saveDueLedgers();
     return true;
   }
@@ -4979,7 +4745,6 @@ export class StorageService {
     ledger.paymentEntries.forEach((p, i) => {
       p.serial = i + 1;
     });
-    this.recordAudit('PERMANENT_DELETE_PAYMENT', id, { ...target }, null);
     this.saveDueLedgers();
     return true;
   }
@@ -5033,7 +4798,6 @@ export class StorageService {
       return { success: false, message: 'অননুমোদিত: অন্য স্টাফের খতিয়ান এন্ট্রি সম্পাদনা করা যাবে না।' };
     }
 
-    const oldSnapshot = this.createRowSnapshot(row, kachiId);
 
     const trimmedCust = updates.customer.trim();
     let custId = updates.customerId || row.customerId;
@@ -5064,8 +4828,6 @@ export class StorageService {
     kachi.updatedAt = row.updatedAt;
     kachi.version = (kachi.version || 1) + 1;
 
-    const newSnapshot = this.createRowSnapshot(row, kachiId);
-    this.recordAudit('UPDATE', row.id, oldSnapshot, newSnapshot, kachiId);
     this.markKachiDirty(kachiId, row.id);
     this.saveKachis();
 
@@ -5545,212 +5307,9 @@ export class StorageService {
     targetRow.version = (targetRow.version || 1) + 1;
     kachi.updatedAt = targetRow.updatedAt;
     kachi.version = (kachi.version || 1) + 1;
-    const newSnapshot = this.createRowSnapshot(targetRow, kachiId);
-    this.recordAudit('CREATE', rowId, null, newSnapshot, kachiId);
     this.markKachiDirty(kachiId, rowId);
     this.saveKachis();
     return true;
-  }
-
-  public createRowSnapshot(row: KachiRow, kachiId?: string): TokaRowAuditValues {
-    const totalVal =
-      typeof row.total === 'number'
-        ? row.total
-        : calculateRowTotal(row.quantity, row.rate);
-    const qtyVal =
-      row.quantity !== undefined && row.quantity !== null ? row.quantity : '';
-    const rateVal =
-      row.rate !== undefined && row.rate !== null ? row.rate : '';
-    return {
-      rowId: row.id,
-      id: row.id,
-      kachiId: kachiId || '',
-      customerId: row.customerId || '',
-      customer: row.customer || '',
-      quantity: qtyVal,
-      rate: rateVal,
-      total: totalVal,
-      'পরিমাণ': qtyVal,
-      'দর': rateVal,
-      'মোট': totalVal,
-    };
-  }
-
-  public recordAudit(
-    action: AuditActionType,
-    rowId: string,
-    prevValues: TokaRowAuditValues | null,
-    newValues: TokaRowAuditValues | null,
-    kachiId?: string
-  ): TokaAuditRecord | null {
-    let changedFields: AuditChangedField[] = [];
-    if (action === 'UPDATE') {
-      changedFields = getRowChangedFields(prevValues, newValues);
-      if (changedFields.length === 0) {
-        return null;
-      }
-    }
-    const auditId = 'aud_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8);
-    const role = this.currentUserRole;
-    const record: TokaAuditRecord = {
-      auditId,
-      transactionId: rowId,
-      rowId,
-      kachiId: kachiId || prevValues?.kachiId || newValues?.kachiId || '',
-      action,
-      actionType: action,
-      type: action,
-      previousValues: prevValues ? { ...prevValues } : null,
-      prevValues: prevValues ? { ...prevValues } : null,
-      newValues: newValues ? { ...newValues } : null,
-      changedFields,
-      changedFieldsEnglish: getRowChangedFieldsEnglish(changedFields),
-      timestamp: new Date().toISOString(),
-      userIdentifier: role,
-      userId: role,
-      userRole: role,
-      employeeId: role,
-    };
-    this.auditLogs.push(record);
-    this.dirtyAuditLogs.push(record);
-    this.persistAuditLogs();
-    const targetKachiId = kachiId || prevValues?.kachiId || newValues?.kachiId || '';
-    if (newValues) {
-      this.lastAuditedRowSnapshots.set(rowId, { ...newValues });
-      if (targetKachiId) {
-        let set = this.auditedRowIdsByKachi.get(targetKachiId);
-        if (!set) {
-          set = new Set<string>();
-          this.auditedRowIdsByKachi.set(targetKachiId, set);
-        }
-        set.add(rowId);
-      }
-    } else if (action === 'VOID') {
-      this.lastAuditedRowSnapshots.delete(rowId);
-      if (targetKachiId) {
-        this.auditedRowIdsByKachi.get(targetKachiId)?.delete(rowId);
-      }
-    }
-    return record;
-  }
-
-  public detectAndAuditRowChanges(
-    targetKachiIds?: Set<string>,
-    targetRowIds?: Set<string>,
-    wholeKachiIds?: Set<string>
-  ): void {
-    const isPartial = Boolean(targetKachiIds && targetKachiIds.size > 0);
-    const hasSpecificRows = Boolean(targetRowIds && targetRowIds.size > 0);
-    const currentRowIds = new Set<string>();
-
-    for (const kachi of this.kachis) {
-      if (isPartial && !targetKachiIds!.has(kachi.id)) {
-        continue;
-      }
-
-      const forceFullKachiScan = !isPartial || !hasSpecificRows || Boolean(wholeKachiIds && wholeKachiIds.has(kachi.id));
-
-      if (kachi.isVoided) {
-        for (const row of kachi.rows) {
-          if (!row.isVoided) {
-            row.isVoided = true;
-          }
-          if (this.lastAuditedRowSnapshots.has(row.id)) {
-            const lastSnapshot = this.lastAuditedRowSnapshots.get(row.id)!;
-            this.recordAudit('VOID', row.id, lastSnapshot, null, kachi.id);
-          }
-        }
-        continue;
-      }
-
-      if (!forceFullKachiScan) {
-        // Fast O(dirtyRow) path: inspect only rows in targetRowIds inside this Kachi
-        const rowMap = new Map<string, KachiRow>();
-        for (const r of kachi.rows) {
-          if (targetRowIds!.has(r.id)) {
-            rowMap.set(r.id, r);
-          }
-        }
-        for (const r of rowMap.values()) {
-          if (r.isVoided) {
-            if (this.lastAuditedRowSnapshots.has(r.id)) {
-              const lastSnapshot = this.lastAuditedRowSnapshots.get(r.id)!;
-              this.recordAudit('VOID', r.id, lastSnapshot, null, kachi.id);
-            }
-            continue;
-          }
-          const lastSnapshot = this.lastAuditedRowSnapshots.get(r.id);
-          const currentSnapshot = this.createRowSnapshot(r, kachi.id);
-          if (!lastSnapshot) {
-            this.recordAudit('CREATE', r.id, null, currentSnapshot, kachi.id);
-          } else {
-            const changed = getRowChangedFields(lastSnapshot, currentSnapshot);
-            if (changed.length > 0) {
-              this.recordAudit('UPDATE', r.id, lastSnapshot, currentSnapshot, kachi.id);
-            }
-          }
-        }
-        continue;
-      }
-
-      const kachiActiveIds = isPartial ? new Set<string>() : currentRowIds;
-      for (const row of kachi.rows) {
-        if (row.isVoided) {
-          if (this.lastAuditedRowSnapshots.has(row.id)) {
-            const lastSnapshot = this.lastAuditedRowSnapshots.get(row.id)!;
-            this.recordAudit('VOID', row.id, lastSnapshot, null, kachi.id);
-          }
-          continue;
-        }
-        kachiActiveIds.add(row.id);
-        const lastSnapshot = this.lastAuditedRowSnapshots.get(row.id);
-        const currentSnapshot = this.createRowSnapshot(row, kachi.id);
-        if (!lastSnapshot) {
-          this.recordAudit('CREATE', row.id, null, currentSnapshot, kachi.id);
-        } else {
-          const changed = getRowChangedFields(lastSnapshot, currentSnapshot);
-          if (changed.length > 0) {
-            this.recordAudit('UPDATE', row.id, lastSnapshot, currentSnapshot, kachi.id);
-          }
-        }
-      }
-
-      if (isPartial) {
-        const auditedSet = this.auditedRowIdsByKachi.get(kachi.id);
-        if (auditedSet) {
-          for (const rid of Array.from(auditedSet)) {
-            if (!kachiActiveIds.has(rid)) {
-              const oldSnapshot = this.lastAuditedRowSnapshots.get(rid);
-              if (oldSnapshot) {
-                this.recordAudit('VOID', rid, oldSnapshot, null, kachi.id);
-              }
-            }
-          }
-        }
-      }
-    }
-
-    if (!isPartial) {
-      for (const [rowId, oldSnapshot] of this.lastAuditedRowSnapshots.entries()) {
-        if (!currentRowIds.has(rowId)) {
-          this.recordAudit('VOID', rowId, oldSnapshot, null, oldSnapshot.kachiId);
-        }
-      }
-    }
-  }
-
-  public getAuditLogs(): readonly TokaAuditRecord[] {
-    return [...this.auditLogs];
-  }
-
-  public getAuditLogsForRow(rowId: string): TokaAuditRecord[] {
-    return this.auditLogs.filter(
-      (log) => log.rowId === rowId || log.transactionId === rowId
-    );
-  }
-
-  public getAuditLogById(auditId: string): TokaAuditRecord | undefined {
-    return this.auditLogs.find((log) => log.auditId === auditId);
   }
 
   public updateRow(
@@ -5770,7 +5329,6 @@ export class StorageService {
     if (!row) return null;
     if (row.isVoided) return null;
     if (!this.canAccessRowForCurrentUser(row, kachi)) return null;
-    const prevSnapshot = this.createRowSnapshot(row, kachiId);
     const activeAuthor = this.getActiveAuthorName();
     row.recordedBy = activeAuthor;
     row.staffId = activeAuthor;
@@ -5794,8 +5352,6 @@ export class StorageService {
     row.syncPending = true;
     kachi.updatedAt = row.updatedAt;
     kachi.version = (kachi.version || 1) + 1;
-    const nextSnapshot = this.createRowSnapshot(row, kachiId);
-    this.recordAudit('UPDATE', row.id, prevSnapshot, nextSnapshot, kachiId);
     this.markKachiDirty(kachiId, row.id);
     this.saveKachis();
 

@@ -5,14 +5,13 @@
  */
 
 import { toast } from 'sonner';
-import { icon } from '@/src/lib/icons';
+import { flushSync } from 'react-dom';
+import { invalidateView } from '@/src/lib/viewStore';
 import { storageService } from '../../services/storage/storageService';
 import {
   toBengaliNumber,
   getFormattedBengaliDate,
   getFormattedBengaliTime,
-  formatPrintNumberBengali,
-  escapeHtml,
   parseBengaliOrEnglishNumber,
   bengaliToEnglishDigits,
   normalizeSearchText,
@@ -22,6 +21,7 @@ import {
 } from '../../utils/bengali';
 import { formatCustomerCode } from '../../utils/calculations';
 import type { Customer, KachiRow } from '../../types/index';
+import { buildCashMemoStandaloneDocument } from './components/CashMemoPrint';
 
 export interface CustomerCashMemoTransaction {
   kachiId: string;
@@ -134,46 +134,9 @@ export function getMemoDateFilterState(): {
   };
 }
 
-function syncMemoDateFilterUI(): void {
-  if (typeof document === 'undefined') return;
-  const state = getMemoDateFilterState();
-
-  const btnToday = document.getElementById('memo-date-mode-today');
-  const btnSingle = document.getElementById('memo-date-mode-single');
-  const btnRange = document.getElementById('memo-date-mode-range');
-  const singleWrap = document.getElementById('memo-single-date-wrap');
-  const rangeWrap = document.getElementById('memo-range-date-wrap');
-  const singleInput = document.getElementById('memo-single-date-input') as HTMLInputElement | null;
-  const fromInput = document.getElementById('memo-from-date-input') as HTMLInputElement | null;
-  const toInput = document.getElementById('memo-to-date-input') as HTMLInputElement | null;
-  const badge = document.getElementById('memo-active-date-badge');
-
-  const btnMap: Array<{ el: HTMLElement | null; active: boolean }> = [
-    { el: btnToday, active: state.mode === 'today' },
-    { el: btnSingle, active: state.mode === 'single' },
-    { el: btnRange, active: state.mode === 'range' },
-  ];
-  btnMap.forEach(({ el, active }) => {
-    if (!el) return;
-    el.className = `btn ${active ? 'btn-primary bg-[#166534] text-[#ffffff] [border:1px_solid_#14532d] [&&]:border-[#14532d] [&&]:font-bold hover:bg-[#14532d] hover:border-[#14532d]' : 'btn-secondary bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] hover:bg-[#f8fafc] [&&]:hover:border-[#94a3b8]'} btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-7 [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10`;
-  });
-
-  if (singleWrap) singleWrap.style.display = state.mode === 'single' ? 'flex' : 'none';
-  if (rangeWrap) rangeWrap.style.display = state.mode === 'range' ? 'flex' : 'none';
-
-  if (singleInput && singleInput.value !== state.singleDateKey) {
-    singleInput.value = state.singleDateKey;
-  }
-  if (fromInput && fromInput.value !== state.fromDateKey) {
-    fromInput.value = state.fromDateKey;
-  }
-  if (toInput && toInput.value !== state.toDateKey) {
-    toInput.value = state.toDateKey;
-  }
-  if (badge) {
-    const wd = !state.isRange ? getBengaliWeekdayName(state.singleDateKey) : '';
-    badge.textContent = wd ? `${state.badgeText} (${wd})` : state.badgeText;
-  }
+/** Re-render the cash-memo modal (React) from the current module state. */
+function refreshMemoModal(): void {
+  invalidateView('toka-memo');
 }
 
 export function setMemoDateFilterMode(mode: MemoDateFilterMode): void {
@@ -192,13 +155,7 @@ export function setMemoDateFilterMode(mode: MemoDateFilterMode): void {
     memoFromDateKey = memoFromDateKey || todayKey;
     memoToDateKey = memoToDateKey || memoFromDateKey;
   }
-  syncMemoDateFilterUI();
-  renderMemoCustomerList();
-  const customers = storageService.getCustomers();
-  const selected = currentSelectedCustomerId
-    ? customers.find((c) => c.customerId === currentSelectedCustomerId) || null
-    : null;
-  renderSelectedCustomerPreview(selected);
+  refreshMemoModal();
 }
 
 export function applyMemoSingleDate(dateStr: string): void {
@@ -209,26 +166,14 @@ export function applyMemoSingleDate(dateStr: string): void {
   memoSingleDateKey = canonical;
   memoFromDateKey = canonical;
   memoToDateKey = canonical;
-  syncMemoDateFilterUI();
-  renderMemoCustomerList();
-  const customers = storageService.getCustomers();
-  const selected = currentSelectedCustomerId
-    ? customers.find((c) => c.customerId === currentSelectedCustomerId) || null
-    : null;
-  renderSelectedCustomerPreview(selected);
+  refreshMemoModal();
 }
 
 export function applyMemoDateRange(fromStr?: string, toStr?: string): void {
   const todayKey = toCanonicalDateKey(new Date());
   ensureMemoDateState(false);
-  const fromEl = typeof document !== 'undefined'
-    ? (document.getElementById('memo-from-date-input') as HTMLInputElement | null)
-    : null;
-  const toEl = typeof document !== 'undefined'
-    ? (document.getElementById('memo-to-date-input') as HTMLInputElement | null)
-    : null;
-  const rawFrom = (fromStr !== undefined ? fromStr : (fromEl?.value || '')).trim();
-  const rawTo = (toStr !== undefined ? toStr : (toEl?.value || '')).trim();
+  const rawFrom = (fromStr !== undefined ? fromStr : memoFromDateKey || '').trim();
+  const rawTo = (toStr !== undefined ? toStr : memoToDateKey || '').trim();
   const cFrom = toCanonicalDateKey(rawFrom) || toCanonicalDateKey(rawTo) || todayKey;
   const cTo = toCanonicalDateKey(rawTo) || cFrom;
   const [normFrom, normTo] = cFrom <= cTo ? [cFrom, cTo] : [cTo, cFrom];
@@ -237,13 +182,7 @@ export function applyMemoDateRange(fromStr?: string, toStr?: string): void {
   memoFromDateKey = normFrom;
   memoToDateKey = normTo;
   memoSingleDateKey = normFrom;
-  syncMemoDateFilterUI();
-  renderMemoCustomerList();
-  const customers = storageService.getCustomers();
-  const selected = currentSelectedCustomerId
-    ? customers.find((c) => c.customerId === currentSelectedCustomerId) || null
-    : null;
-  renderSelectedCustomerPreview(selected);
+  refreshMemoModal();
 }
 
 /**
@@ -257,16 +196,17 @@ export function openCustomerCashMemoModal(): void {
   currentSearchQuery = '';
   ensureMemoDateState(true);
 
+  // Render synchronously so the search input exists (the content mounts on first open).
+  try {
+    flushSync(() => invalidateView('toka-memo'));
+  } catch {
+    invalidateView('toka-memo');
+  }
+
   const searchInput = document.getElementById('memo-customer-search-input') as HTMLInputElement | null;
   if (searchInput) {
     searchInput.value = '';
   }
-
-  syncMemoDateFilterUI();
-  // Update customer selection list
-  renderMemoCustomerList();
-  // Reset selected customer preview panel
-  renderSelectedCustomerPreview(null);
 
   modal.classList.add('active');
   setTimeout(() => {
@@ -283,6 +223,7 @@ export function closeCustomerCashMemoModal(): void {
     modal.classList.remove('active');
   }
   currentSelectedCustomerId = null;
+  refreshMemoModal();
 }
 
 /**
@@ -290,7 +231,7 @@ export function closeCustomerCashMemoModal(): void {
  */
 export function handleMemoCustomerSearch(query: string): void {
   currentSearchQuery = query || '';
-  renderMemoCustomerList();
+  refreshMemoModal();
 }
 
 /**
@@ -298,12 +239,7 @@ export function handleMemoCustomerSearch(query: string): void {
  */
 export function selectCustomerForCashMemo(customerId: string): void {
   currentSelectedCustomerId = customerId;
-  // Re-render list to highlight selected item
-  renderMemoCustomerList();
-
-  const customers = storageService.getCustomers();
-  const selected = customers.find((c) => c.customerId === customerId) || null;
-  renderSelectedCustomerPreview(selected);
+  refreshMemoModal();
 }
 
 /**
@@ -632,15 +568,32 @@ export function collectCustomerTokaTransactions(
   };
 }
 
-/**
- * Render customer list inside the modal with today's Toka activity indicators
- */
-function renderMemoCustomerList(): void {
-  const listContainer = document.getElementById('memo-customer-results-list');
-  const countBadge = document.getElementById('memo-customer-count-badge');
-  if (!listContainer) return;
+export interface MemoCustomerListItem {
+  customer: Customer;
+  codeDisplay: string;
+  txCount: number;
+  isSelected: boolean;
+}
 
-  const dateState = getMemoDateFilterState();
+export interface CashMemoModalViewModel {
+  dateState: ReturnType<typeof getMemoDateFilterState>;
+  /** Badge text incl. weekday for single days. */
+  dateBadgeText: string;
+  customers: MemoCustomerListItem[];
+  selected: {
+    customer: Customer;
+    codeDisplay: string;
+    memo: CustomerCashMemoData;
+  } | null;
+  paperSize: '58mm' | '80mm';
+  isPrinting: boolean;
+  canPrint: boolean;
+}
+
+/**
+ * Customers for the modal list (search + date filtered) with transaction counts, active ones first.
+ */
+function getMemoCustomerList(dateState: ReturnType<typeof getMemoDateFilterState>): MemoCustomerListItem[] {
   const customers = storageService.getCustomers();
   const kachis = storageService.getKachis(dateState.storageFilter);
 
@@ -688,175 +641,44 @@ function renderMemoCustomerList(): void {
     return a.name.localeCompare(b.name, 'bn');
   });
 
-  if (countBadge) {
-    countBadge.textContent = `${toBengaliNumber(filtered.length)} জন পাওয়া গেছে`;
-  }
-
-  if (filtered.length === 0) {
-    listContainer.innerHTML = `
-      <div style="text-align: center; padding: 18px 10px; color: #94a3b8; font-size: 13px;">
-        কোনো পার্টি পাওয়া যায়নি
-      </div>
-    `;
-    return;
-  }
-
-  listContainer.innerHTML = filtered
-    .map((c) => {
-      const isSelected = c.customerId === currentSelectedCustomerId;
-      const txCount = todayTxCountMap.get(c.customerId) || 0;
-      const hasTx = txCount > 0;
-      const pureCode = formatCustomerCode(c.customerCode);
-      const codeDisplay = pureCode ? toBengaliNumber(pureCode) : '';
-
-      return `
-        <div
-          class="memo-cust-item ${isSelected ? 'selected' : ''} not-print:[#customer-cash-memo-modal_&]:py-2.5! not-print:[#customer-cash-memo-modal_&]:px-3! not-print:[#customer-cash-memo-modal_&>div:first-child>span:first-child]:text-[16px]! not-print:[#customer-cash-memo-modal_&>div:first-child>span:last-child]:text-[13px]! not-print:[#customer-cash-memo-modal_&>div:last-child>span]:text-[13px]!"
-          onclick="window.selectCustomerForCashMemo('${escapeHtml(c.customerId)}')"
-          style="
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 8px 10px;
-            border-radius: 6px;
-            cursor: pointer;
-            background: ${isSelected ? '#dcfce7' : '#ffffff'};
-            border: 1.5px solid ${isSelected ? '#16a34a' : '#e2e8f0'};
-            transition: all 0.15s ease;
-          "
-          onmouseover="if (!this.classList.contains('selected')) { this.style.borderColor='#86efac'; this.style.background='#f0fdf4'; }"
-          onmouseout="if (!this.classList.contains('selected')) { this.style.borderColor='#e2e8f0'; this.style.background='#ffffff'; }"
-        >
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <span style="font-weight: 800; font-size: 13.5px; color: ${isSelected ? '#14532d' : '#0f172a'};">
-              ${escapeHtml(c.name)}
-            </span>
-            <span style="font-size: 11px; font-weight: 700; color: #166534; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 1px 6px; border-radius: 4px;">
-              কোড: ${codeDisplay}
-            </span>
-          </div>
-          <div>
-            ${
-              hasTx
-                ? `<span style="font-size: 11px; font-weight: 700; color: #15803d; background: #eefdf2; border: 1px solid #86efac; padding: 2px 7px; border-radius: 9999px;">
-                    ${dateState.isToday ? 'আজকের' : 'নির্বাচিত'} টোকা: ${toBengaliNumber(txCount)}
-                  </span>`
-                : `<span style="font-size: 11px; color: #94a3b8;">
-                    ${dateState.isToday ? 'আজ' : 'উক্ত তারিখে'} কোনো এন্ট্রি নেই
-                  </span>`
-            }
-          </div>
-        </div>
-      `;
-    })
-    .join('');
+  return filtered.map((c) => {
+    const pureCode = formatCustomerCode(c.customerCode);
+    return {
+      customer: c,
+      codeDisplay: pureCode ? toBengaliNumber(pureCode) : '',
+      txCount: todayTxCountMap.get(c.customerId) || 0,
+      isSelected: c.customerId === currentSelectedCustomerId,
+    };
+  });
 }
 
-/**
- * Render preview of selected customer's Toka transactions inside the modal
- */
-function renderSelectedCustomerPreview(customer: Customer | null): void {
-  const panel = document.getElementById('memo-selected-customer-panel');
-  const printBtn = document.getElementById('btn-print-cash-memo') as HTMLButtonElement | null;
-  if (!panel) return;
-
-  if (!customer) {
-    panel.innerHTML = `
-      <div style="font-size: 13.5px; color: #64748b; text-align: center; padding: 20px 10px;">
-        তালিকা থেকে পার্টি নির্বাচন করুন
-      </div>
-    `;
-    if (printBtn) {
-      printBtn.disabled = true;
-    }
-    return;
-  }
-
+/** Everything the cash-memo modal renders (pure: no DOM access). */
+export function getCashMemoModalViewModel(): CashMemoModalViewModel {
   const dateState = getMemoDateFilterState();
-  const memoData = collectCustomerTokaTransactions(customer, dateState.storageFilter);
-  const { transactions, totalQuantity, totalAmount } = memoData;
-  const pureCode = formatCustomerCode(customer.customerCode);
-  const codeDisplay = pureCode ? toBengaliNumber(pureCode) : '';
+  const wd = !dateState.isRange ? getBengaliWeekdayName(dateState.singleDateKey) : '';
 
-  if (transactions.length === 0) {
-    panel.innerHTML = `
-      <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid #bbf7d0;">
-        <div>
-          <span style="font-size: 11px; font-weight: 700; color: #166534; text-transform: uppercase;">নির্বাচিত পার্টি:</span>
-          <h4 style="font-size: 16px; font-weight: 800; color: #14532d; margin: 2px 0 0 0;">${escapeHtml(customer.name)}</h4>
-        </div>
-        <div>
-          <span style="background: #166534; color: #ffffff; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 700;">
-            কোড: ${codeDisplay}
-          </span>
-        </div>
-      </div>
-      <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 10px; text-align: center; color: #92400e; font-size: 13px; font-weight: 600;">
-        ${dateState.isToday ? 'এই পার্টির জন্য আজকের কোনো টোকা এন্ট্রি পাওয়া যায়নি।' : `“${escapeHtml(dateState.formattedDate)}” সময়ে এই পার্টির কোনো টোকা এন্ট্রি পাওয়া যায়নি।`}
-      </div>
-    `;
-    if (printBtn) {
-      printBtn.disabled = true;
-    }
-    return;
+  const customer = currentSelectedCustomerId
+    ? storageService.getCustomers().find((c) => c.customerId === currentSelectedCustomerId) || null
+    : null;
+  let selected: CashMemoModalViewModel['selected'] = null;
+  if (customer) {
+    const pureCode = formatCustomerCode(customer.customerCode);
+    selected = {
+      customer,
+      codeDisplay: pureCode ? toBengaliNumber(pureCode) : '',
+      memo: collectCustomerTokaTransactions(customer, dateState.storageFilter),
+    };
   }
 
-  if (printBtn) {
-    printBtn.disabled = false;
-  }
-
-  const rowsPreviewHtml = transactions
-    .map((tx) => {
-      const writerDisplay = (tx.staffName && tx.staffName.trim())
-        ? escapeHtml(tx.staffName.trim())
-        : (tx.recordedBy ? escapeHtml(tx.recordedBy) : tx.kachiName);
-      return `
-        <tr style="border-bottom: 1px dashed #cbd5e1;">
-          <td style="padding: 5px 6px; text-align: left; font-weight: 700; color: #166534;">${writerDisplay}</td>
-          <td style="padding: 5px 6px; text-align: right; font-weight: 700; color: #0f172a;">${toBengaliNumber(tx.quantity)}</td>
-          <td style="padding: 5px 6px; text-align: right; font-weight: 700; color: #0f172a;">৳ ${toBengaliNumber(tx.rate)}</td>
-          <td style="padding: 5px 6px; text-align: right; font-weight: 800; color: #14532d;">৳ ${formatPrintNumberBengali(tx.total)}</td>
-        </tr>
-      `;
-    })
-    .join('');
-
-  panel.innerHTML = `
-    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid #bbf7d0;">
-      <div>
-        <span style="font-size: 11px; font-weight: 700; color: #166534; text-transform: uppercase;">নির্বাচিত পার্টি:</span>
-        <h4 style="font-size: 16px; font-weight: 800; color: #14532d; margin: 2px 0 0 0;">${escapeHtml(customer.name)}</h4>
-      </div>
-      <div>
-        <span style="background: #166534; color: #ffffff; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 700;">
-          কোড: ${codeDisplay}
-        </span>
-      </div>
-    </div>
-    <div class="memo-table-scroll" style="max-height: 120px; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; margin-bottom: 6px; border: 1.2px solid #bbf7d0; border-radius: 6px; background: #ffffff;">
-      <table style="width: 100%; font-size: 11.5px; border-collapse: collapse;">
-        <thead style="position: sticky; top: 0; z-index: 2;">
-          <tr style="background: #eefdf2; color: #14532d; border-bottom: 1.2px solid #86efac;">
-            <th style="padding: 4px 6px; text-align: left; font-weight: 800;">কাঁচি / লেখক</th>
-            <th style="padding: 4px 6px; text-align: right; font-weight: 800;">বিরা</th>
-            <th style="padding: 4px 6px; text-align: right; font-weight: 800;">দর</th>
-            <th style="padding: 4px 6px; text-align: right; font-weight: 800;">মোট টাকা</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rowsPreviewHtml}
-        </tbody>
-      </table>
-    </div>
-    <div style="display: flex; justify-content: space-between; align-items: center; background: #ffffff; border: 1.2px solid #86efac; border-radius: 5px; padding: 5px 8px; font-size: 12px;">
-      <span style="font-weight: 700; color: #166534;">
-        মোট বিরা: <strong style="color: #0f172a;">${toBengaliNumber(totalQuantity)} বিরা</strong> (${toBengaliNumber(transactions.length)}টি এন্ট্রি)
-      </span>
-      <span style="font-weight: 800; color: #14532d; font-size: 13.5px;">
-        সর্বমোট: <strong style="color: #14532d;">৳ ${formatPrintNumberBengali(totalAmount)}</strong>
-      </span>
-    </div>
-  `;
+  return {
+    dateState,
+    dateBadgeText: wd ? `${dateState.badgeText} (${wd})` : dateState.badgeText,
+    customers: getMemoCustomerList(dateState),
+    selected,
+    paperSize: currentPosPaperSize,
+    isPrinting: isPrintingMemo,
+    canPrint: Boolean(selected && selected.memo.transactions.length > 0),
+  };
 }
 
 export let currentPosPaperSize: '58mm' | '80mm' = '80mm';
@@ -866,33 +688,7 @@ export let currentPosPaperSize: '58mm' | '80mm' = '80mm';
  */
 export function setPosReceiptPaperSize(size: '58mm' | '80mm'): void {
   currentPosPaperSize = size;
-  const btn58 = document.getElementById('memo-paper-btn-58mm');
-  const btn80 = document.getElementById('memo-paper-btn-80mm');
-  const badge = document.getElementById('memo-paper-badge');
-
-  if (btn58 && btn80) {
-    if (size === '58mm') {
-      btn58.classList.add('active');
-      btn58.style.background = '#15803d';
-      btn58.style.color = '#ffffff';
-
-      btn80.classList.remove('active');
-      btn80.style.background = 'transparent';
-      btn80.style.color = '#166534';
-    } else {
-      btn80.classList.add('active');
-      btn80.style.background = '#15803d';
-      btn80.style.color = '#ffffff';
-
-      btn58.classList.remove('active');
-      btn58.style.background = 'transparent';
-      btn58.style.color = '#166534';
-    }
-  }
-
-  if (badge) {
-    badge.textContent = size;
-  }
+  refreshMemoModal();
 }
 
 /**
@@ -913,26 +709,26 @@ export function confirmPrintCustomerCashMemo(
 
   if (isPrintingMemo) {
     if (printWin && !printWin.closed) {
-      try { printWin.close(); } catch (cErr) {}
+      try { printWin.close(); } catch {}
     }
     return;
   }
   if (!overrideMemoData && !currentSelectedCustomerId) {
-    if (printWin && !printWin.closed) try { printWin.close(); } catch (cErr) {}
+    if (printWin && !printWin.closed) try { printWin.close(); } catch {}
     toast.warning('প্রথমে একজন পার্টি নির্বাচন করুন');
     return;
   }
   const customers = storageService.getCustomers();
   const customer = overrideMemoData?.customer || customers.find((c) => c.customerId === currentSelectedCustomerId);
   if (!customer) {
-    if (printWin && !printWin.closed) try { printWin.close(); } catch (cErr) {}
-    toast.warning('পার্টির তথ্য পাওয়া যায়নি');
+    if (printWin && !printWin.closed) try { printWin.close(); } catch {}
+    toast.warning('পার্টির তথ্য পাওয়া যায়নি');
     return;
   }
   const activeDateState = getMemoDateFilterState();
   const memoData = overrideMemoData || collectCustomerTokaTransactions(customer, activeDateState.storageFilter);
   if (memoData.transactions.length === 0) {
-    if (printWin && !printWin.closed) try { printWin.close(); } catch (cErr) {}
+    if (printWin && !printWin.closed) try { printWin.close(); } catch {}
     toast.warning('এই পার্টির কোনো টোকা এন্ট্রি নেই');
     return;
   }
@@ -940,17 +736,12 @@ export function confirmPrintCustomerCashMemo(
   const paperSize = optSize || currentPosPaperSize || '80mm';
   currentPosPaperSize = paperSize;
   isPrintingMemo = true;
+  refreshMemoModal();
 
-  const printBtn = document.getElementById('btn-print-cash-memo') as HTMLButtonElement | null;
-  const printBtnText = document.getElementById('btn-print-cash-memo-text');
-  const origBtnText = printBtnText ? printBtnText.textContent : 'প্রিন্ট ক্যাশ মেমো';
-
-  if (printBtn) {
-    printBtn.disabled = true;
-  }
-  if (printBtnText) {
-    printBtnText.textContent = 'প্রস্তুত হচ্ছে...';
-  }
+  const finishPrinting = () => {
+    isPrintingMemo = false;
+    refreshMemoModal();
+  };
 
   try {
     // 1. Render into in-page container as fallback
@@ -998,19 +789,19 @@ export function confirmPrintCustomerCashMemo(
     }
 
     // 5. Instantly restore button state within 600ms
-    setTimeout(() => {
-      if (printBtn) printBtn.disabled = false;
-      if (printBtnText && origBtnText) printBtnText.textContent = origBtnText;
-      isPrintingMemo = false;
-    }, 600);
-
+    setTimeout(finishPrinting, 600);
   } catch (err) {
     console.error('[CASH MEMO PRINT] error in print processing:', err);
-    if (printWin && !printWin.closed) try { printWin.close(); } catch (cErr) {}
-    if (printBtn) printBtn.disabled = false;
-    if (printBtnText && origBtnText) printBtnText.textContent = origBtnText;
-    isPrintingMemo = false;
+    if (printWin && !printWin.closed) try { printWin.close(); } catch {}
+    finishPrinting();
   }
+}
+
+let memoPrintState: { data: CustomerCashMemoData; paperSize: '58mm' | '80mm' } | null = null;
+
+/** Receipt currently shown in the in-page print container (rendered by React through a portal). */
+export function getCashMemoPrintState(): { data: CustomerCashMemoData; paperSize: '58mm' | '80mm' } | null {
+  return memoPrintState;
 }
 
 /**
@@ -1020,111 +811,12 @@ export function renderCustomerCashMemoPrintContainer(
   data: CustomerCashMemoData,
   paperSize: '58mm' | '80mm' = currentPosPaperSize
 ): void {
-  const container = document.getElementById('customer-cash-memo-print-container');
-  if (!container) return;
-
-  const pureCode = formatCustomerCode(data.customer.customerCode);
-  const codeDisplay = pureCode ? toBengaliNumber(pureCode) : '';
-  const profile = storageService.getBusinessProfile();
-
-  const rowsHtml = data.transactions
-    .map((tx) => {
-      const writerDisplay = (tx.staffName && tx.staffName.trim())
-        ? escapeHtml(tx.staffName.trim())
-        : (tx.recordedBy ? escapeHtml(tx.recordedBy) : tx.kachiName);
-      return `
-        <tr class="pos-row">
-          <td class="pos-col-dag text-left w-[44%] [word-break:break-word]">${writerDisplay}</td>
-          <td class="pos-col-qty text-right w-[16%] font-bold">${toBengaliNumber(tx.quantity)}</td>
-          <td class="pos-col-rate text-right w-[18%] font-semibold">${toBengaliNumber(tx.rate)}</td>
-          <td class="pos-col-total text-right w-[22%] font-extrabold">${formatPrintNumberBengali(tx.total)}</td>
-        </tr>
-      `;
-    })
-    .join('');
-
-  container.innerHTML = `
-    <div class="pos-thermal-receipt pos-${paperSize} my-0 mx-auto bg-[#ffffff] text-[#000000] [font-family:Hind_Siliguri,SolaimanLipi,monospace,sans-serif] box-border text-left [&.pos-80mm]:py-[4mm] [&.pos-80mm]:px-[3mm] [&.pos-80mm]:w-[76mm] [&.pos-80mm]:[max-width:320px] [&.pos-80mm]:text-[13px] [&.pos-80mm]:leading-[1.35] [&&.pos-58mm]:py-[2mm] [&&.pos-58mm]:px-[1.5mm] [&&.pos-58mm]:w-[52mm] [&&.pos-58mm]:max-w-55 [&&.pos-58mm]:text-[11px] [&&.pos-58mm]:leading-tight print:[body.is-printing-pos-memo.paper-58mm_&]:py-[2mm]! print:[body.is-printing-pos-memo.paper-58mm_&]:px-[1mm]! print:[body.is-printing-pos-memo.paper-58mm_&]:w-[54mm]! print:[body.is-printing-pos-memo.paper-58mm_&]:max-w-[54mm]! print:[body.is-printing-pos-memo.paper-58mm_&]:text-[11px]! print:[body.is-printing-pos-memo.paper-80mm_&]:py-[3mm]! print:[body.is-printing-pos-memo.paper-80mm_&]:px-[2mm]! print:[body.is-printing-pos-memo.paper-80mm_&]:w-[76mm]! print:[body.is-printing-pos-memo.paper-80mm_&]:max-w-[76mm]! print:[body.is-printing-pos-memo.paper-80mm_&]:text-[13px]! print:[body.is-printing-pos-memo_&]:[box-shadow:none]! print:[body.is-printing-pos-memo_&]:[border:none]! print:[body.is-printing-pos-memo_&]:bg-[#ffffff]! print:[body.is-printing-pos-memo_&]:text-[#000000]!">
-      <!-- Header -->
-      <div class="pos-header text-center mb-0.5">
-        <div class="pos-shop-title text-[15px] font-black leading-[1.2] [.pos-thermal-receipt.pos-58mm_&]:text-[12.5px]">${escapeHtml((profile.ownerName || profile.aratName || '').replace(/^প্রোঃ\s*/, ''))}</div>
-      </div>
-
-      <div class="pos-divider my-1 mx-0 [border-top:1px_dashed_#000000] print:[body.is-printing-pos-memo_&]:border-[#000000]! print:[body.is-printing-pos-memo_&]:text-[#000000]!"></div>
-
-      <!-- Wholesaler & Date Info -->
-      <div class="pos-info-block text-[11.5px] leading-[1.35] [.pos-thermal-receipt.pos-58mm_&]:text-[10px] [.pos-thermal-receipt.pos-58mm_&]:leading-tight">
-        <div class="pos-info-row gap-1 flex justify-start items-baseline flex-wrap">
-          <span class="pos-lbl font-bold">পাইকার:</span>
-          <span class="pos-val-strong font-black text-[1.05em]">${escapeHtml(data.customer.name)}</span>
-        </div>
-        <div class="pos-info-row gap-1 flex justify-start items-baseline flex-wrap">
-          <span class="pos-lbl font-bold">কোড:</span>
-          <span class="pos-val font-semibold">${codeDisplay || '-'}</span>
-          <span class="pos-lbl-spacer my-0 mx-px text-[#555555] text-[10px]">|</span>
-          <span class="pos-lbl font-bold">মোবাইল:</span>
-          <span class="pos-val font-semibold">${toBengaliNumber(data.customer.mobile || '') || '-'}</span>
-        </div>
-        <div class="pos-info-row gap-1 flex justify-start items-baseline flex-wrap">
-          <span class="pos-lbl font-bold">তারিখ:</span>
-          <span class="pos-val font-semibold">${data.formattedDate}</span>
-          <span class="pos-lbl-spacer my-0 mx-px text-[#555555] text-[10px]">|</span>
-          <span class="pos-lbl font-bold">সময়:</span>
-          <span class="pos-val font-semibold">${data.formattedTime}</span>
-        </div>
-      </div>
-
-      <div class="pos-divider my-1 mx-0 [border-top:1px_dashed_#000000] print:[body.is-printing-pos-memo_&]:border-[#000000]! print:[body.is-printing-pos-memo_&]:text-[#000000]!"></div>
-
-      <!-- Itemized Toka Table -->
-      <table class="pos-table my-0.5 mx-0 w-full border-collapse [&_th]:py-0.75 [&_th]:px-0.5 [&_th]:text-[11.5px] [&_th]:font-extrabold [&_th]:[border-bottom:1px_dashed_#000000] [.pos-thermal-receipt.pos-58mm_&_th]:py-0.5 [.pos-thermal-receipt.pos-58mm_&_th]:px-px [.pos-thermal-receipt.pos-58mm_&_th]:text-[10px] [&&_td]:py-0.75 [&&_td]:px-0.5 [&&_td]:text-[11.5px] [&_td]:align-top [.pos-thermal-receipt.pos-58mm_&&_td]:py-0.5 [.pos-thermal-receipt.pos-58mm_&&_td]:px-px [.pos-thermal-receipt.pos-58mm_&&_td]:text-[10px] print:[body.is-printing-pos-memo_&_th]:border-[#000000]! print:[body.is-printing-pos-memo_&_th]:text-[#000000]! print:[body.is-printing-pos-memo_&&_td]:border-[#000000]! print:[body.is-printing-pos-memo_&&_td]:text-[#000000]!">
-        <thead>
-          <tr>
-            <th class="pos-col-dag text-left w-[44%] [word-break:break-word]">দাগ/লেখক</th>
-            <th class="pos-col-qty text-right w-[16%] font-bold">বিরা</th>
-            <th class="pos-col-rate text-right w-[18%] font-semibold">দর</th>
-            <th class="pos-col-total text-right w-[22%] font-extrabold">টাকা</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rowsHtml}
-        </tbody>
-      </table>
-
-      <div class="pos-divider my-1 mx-0 [border-top:1px_dashed_#000000] print:[body.is-printing-pos-memo_&]:border-[#000000]! print:[body.is-printing-pos-memo_&]:text-[#000000]!"></div>
-
-      <!-- Totals -->
-      <div class="pos-totals-block leading-[1.4]">
-        <div class="pos-totals-row flex justify-between items-baseline text-[11.5px] [.pos-thermal-receipt.pos-58mm_&]:text-[10px]">
-          <span>মোট বিরা:</span>
-          <span class="pos-val-strong font-black text-[1.05em]">${toBengaliNumber(data.totalQuantity)} বিরা (${toBengaliNumber(data.transactions.length)}টি এন্ট্রি)</span>
-        </div>
-        <div class="pos-grand-row flex justify-between items-baseline mt-0.5">
-          <span class="pos-grand-label text-[13.5px] font-black [.pos-thermal-receipt.pos-58mm_&]:text-[12px]">সর্বমোট টাকা:</span>
-          <span class="pos-grand-value text-[16.5px] font-black [.pos-thermal-receipt.pos-58mm_&]:text-[14.5px]">৳ ${formatPrintNumberBengali(data.totalAmount)}</span>
-        </div>
-      </div>
-
-      <div class="pos-divider my-1 mx-0 [border-top:1px_dashed_#000000] print:[body.is-printing-pos-memo_&]:border-[#000000]! print:[body.is-printing-pos-memo_&]:text-[#000000]!"></div>
-
-      <!-- Signatures & Footer -->
-      <div class="pos-signatures flex justify-between mt-3.5 pt-0.5 text-[10.5px] font-bold [.pos-thermal-receipt.pos-58mm_&]:mt-2.5 [.pos-thermal-receipt.pos-58mm_&]:text-[9.5px]">
-        <div class="pos-sig-box text-center w-[42%]">
-          <div class="pos-sig-line [border-top:1px_dashed_#000000] mb-0.5 print:[body.is-printing-pos-memo_&]:border-[#000000]! print:[body.is-printing-pos-memo_&]:text-[#000000]!"></div>
-          <span>ক্রেতার স্বাক্ষর</span>
-        </div>
-        <div class="pos-sig-box text-center w-[42%]">
-          <div class="pos-sig-line [border-top:1px_dashed_#000000] mb-0.5 print:[body.is-printing-pos-memo_&]:border-[#000000]! print:[body.is-printing-pos-memo_&]:text-[#000000]!"></div>
-          <span>আড়ত স্বাক্ষর</span>
-        </div>
-      </div>
-
-      <div class="pos-footer text-center mt-2 text-[10.5px] [.pos-thermal-receipt.pos-58mm_&]:mt-1.25 [.pos-thermal-receipt.pos-58mm_&]:text-[9.5px]" style="text-align: center; margin-top: 5px; padding-top: 3px; border-top: 1px dashed #cbd5e1;">
-        <div class="memo-footer-line" style="font-size: ${paperSize === '58mm' ? '9.5px' : '10.5px'}; font-weight: 600; color: #334155; line-height: 1.35; text-align: center; margin: 1px 0;">হিসাব যাচাই করে মূল্য পরিশোধ করুন • ধন্যবাদ, আবার আসবেন</div>
-        <div class="memo-footer-line memo-footer-branding" style="font-size: ${paperSize === '58mm' ? '9.5px' : '10.5px'}; font-weight: 700; color: #334155; line-height: 1.35; text-align: center; letter-spacing: 0.3px; margin: 1px 0;">Powered by amararot</div>
-      </div>
-    </div>
-  `;
+  memoPrintState = { data, paperSize };
+  try {
+    flushSync(() => invalidateView('toka-memo-print'));
+  } catch {
+    invalidateView('toka-memo-print');
+  }
 }
 
 /**
@@ -1134,373 +826,7 @@ export function buildCustomerCashMemoHtml(
   data: CustomerCashMemoData,
   paperSize: '58mm' | '80mm' = currentPosPaperSize
 ): string {
-  const is58mm = paperSize === '58mm';
-  const rowsHtml = data.transactions
-    .map((tx) => {
-      const writerDisplay = (tx.staffName && tx.staffName.trim())
-        ? escapeHtml(tx.staffName.trim())
-        : (tx.recordedBy ? escapeHtml(tx.recordedBy) : tx.kachiName);
-      return `
-        <tr class="memo-table-row">
-          <td class="memo-col-kachi">${writerDisplay}</td>
-          <td class="memo-col-qty">${toBengaliNumber(tx.quantity)}</td>
-          <td class="memo-col-rate">৳ ${toBengaliNumber(tx.rate)}</td>
-          <td class="memo-col-total">৳ ${formatPrintNumberBengali(tx.total)}</td>
-        </tr>
-      `;
-    })
-    .join('');
-
-  const pureCode = formatCustomerCode(data.customer.customerCode);
-  const codeDisplay = pureCode ? toBengaliNumber(pureCode) : '';
   const profile = storageService.getBusinessProfile();
-
-  const slipWidth = is58mm ? '54mm' : '80mm';
-  const slipPadding = is58mm ? '6px 5px' : '10px 12px';
-  const baseFontSize = is58mm ? '11px' : '12px';
-  const brandTitleSize = is58mm ? '15px' : '17.5px';
-
-  return `<!DOCTYPE html>
-<html lang="bn">
-<head>
-  <meta charset="UTF-8">
-  <title>ক্যাশ মেমো - ${escapeHtml(data.customer.name)} (${paperSize}) - ${data.formattedDate}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <style>
-    @page {
-      size: ${is58mm ? '58mm auto' : '80mm auto'};
-      margin: ${is58mm ? '2mm 1mm' : '3mm 3mm'};
-    }
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-    html, body {
-      width: 100%;
-      min-height: 100%;
-      height: auto;
-      margin: 0;
-      padding: 0;
-      background: #f8fafc;
-      color: #0f172a;
-      font-family: 'Hind Siliguri', 'SolaimanLipi', 'Kalpurush', -apple-system, BlinkMacSystemFont, sans-serif;
-      font-size: ${baseFontSize};
-      overflow-x: hidden;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      -webkit-print-color-adjust: exact !important;
-      print-color-adjust: exact !important;
-    }
-    @media print {
-      html, body {
-        overflow: visible !important;
-        background: #ffffff !important;
-        height: auto !important;
-      }
-      .no-print {
-        display: none !important;
-      }
-      .cash-memo-slip {
-        box-shadow: none !important;
-        border: 1px dashed #000000 !important;
-        margin: 0 auto !important;
-        width: ${slipWidth} !important;
-        max-width: ${slipWidth} !important;
-        page-break-inside: auto !important;
-        overflow: visible !important;
-        padding: ${slipPadding} !important;
-      }
-      .memo-table-row {
-        page-break-inside: avoid !important;
-        break-inside: avoid !important;
-      }
-    }
-    .memo-screen-toolbar {
-      position: sticky;
-      top: 0;
-      z-index: 100;
-      background: rgba(248, 250, 252, 0.96);
-      backdrop-filter: blur(4px);
-      padding: 10px 16px;
-      max-width: ${is58mm ? '300px' : '380px'};
-      margin: 0 auto;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      border-bottom: 1px solid #e2e8f0;
-    }
-    .memo-tool-btn {
-      font-family: inherit;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 7px 14px;
-      font-size: 13px;
-      font-weight: 700;
-      border-radius: 6px;
-      cursor: pointer;
-      border: none;
-    }
-    .memo-tool-btn-primary {
-      background: #15803d;
-      color: #ffffff;
-    }
-    .memo-tool-btn-primary:hover {
-      background: #166534;
-    }
-    .memo-tool-btn-close {
-      background: #e2e8f0;
-      color: #334155;
-    }
-    .memo-tool-btn-close:hover {
-      background: #cbd5e1;
-    }
-    .cash-memo-slip {
-      width: ${slipWidth};
-      max-width: ${slipWidth};
-      margin: 14px auto 30px auto;
-      background: #ffffff;
-      border: 1.5px solid #166534;
-      border-radius: 6px;
-      padding: ${slipPadding};
-      box-shadow: 0 4px 14px rgba(0,0,0,0.08);
-      position: relative;
-    }
-    .memo-bismillah {
-      text-align: center;
-      font-size: 10px;
-      font-weight: 700;
-      color: #166534;
-      margin-bottom: 2px;
-      letter-spacing: 0.3px;
-    }
-    .memo-brand-title {
-      text-align: center;
-      font-size: ${brandTitleSize};
-      font-weight: 800;
-      color: #14532d;
-      line-height: 1.2;
-    }
-    .memo-owner-title {
-      text-align: center;
-      font-size: 12px;
-      font-weight: 700;
-      color: #15803d;
-      margin-top: 2px;
-      margin-bottom: 2px;
-    }
-    .memo-founder-title {
-      font-size: 10.5px;
-      font-weight: 600;
-      color: #166534;
-      margin-top: 1px;
-      text-align: center;
-    }
-    .memo-subtitle {
-      text-align: center;
-      font-size: 10.5px;
-      font-weight: 600;
-      color: #166534;
-      margin-bottom: 4px;
-    }
-    .memo-badge-wrap {
-      text-align: center;
-      margin: 4px 0 6px 0;
-    }
-    .memo-badge {
-      display: inline-block;
-      background: #14532d;
-      color: #ffffff;
-      font-size: 11px;
-      font-weight: 800;
-      padding: 2px 10px;
-      border-radius: 4px;
-      letter-spacing: 0.3px;
-    }
-    .memo-info-box {
-      background: #f0fdf4;
-      border: 1px solid #86efac;
-      border-radius: 5px;
-      padding: 5px 6px;
-      margin-bottom: 6px;
-    }
-    .memo-info-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      font-size: 11px;
-      line-height: 1.35;
-    }
-    .memo-info-lbl {
-      color: #166534;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-    .memo-info-val {
-      font-weight: 800;
-      color: #0f172a;
-      text-align: right;
-    }
-    .memo-cust-name-val {
-      font-size: 13px;
-      color: #14532d;
-    }
-    .memo-table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-bottom: 6px;
-      font-size: 10.5px;
-    }
-    .memo-table th {
-      background: #f0fdf4;
-      border-top: 1.2px solid #166534;
-      border-bottom: 1.2px solid #166534;
-      padding: 3px 2px;
-      font-weight: 800;
-      color: #14532d;
-      font-size: 10px;
-    }
-    .memo-table td {
-      padding: 3px 2px;
-      border-bottom: 1px dashed #cbd5e1;
-      color: #0f172a;
-      vertical-align: middle;
-    }
-    .memo-table tbody tr:nth-child(even) {
-      background-color: #f7fee7;
-    }
-    .memo-table tbody tr:last-child td {
-      border-bottom: 1.2px solid #166534;
-    }
-    .memo-col-kachi {
-      text-align: left;
-      font-weight: 700;
-      color: #166534;
-      width: 32%;
-    }
-    .memo-col-qty {
-      text-align: right;
-      font-weight: 700;
-      width: 20%;
-    }
-    .memo-col-rate {
-      text-align: right;
-      font-weight: 700;
-      width: 22%;
-    }
-    .memo-col-total {
-      text-align: right;
-      font-weight: 800;
-      color: #14532d;
-      width: 26%;
-    }
-    .memo-summary-box {
-      background: #f0fdf4;
-      border: 1.2px solid #166534;
-      border-radius: 5px;
-      padding: 5px 6px;
-      margin-bottom: 6px;
-    }
-    .memo-summary-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 11.5px;
-      line-height: 1.35;
-    }
-    .memo-summary-grand {
-      border-top: 1px dashed #86efac;
-      margin-top: 3px;
-      padding-top: 3px;
-    }
-    .memo-grand-lbl {
-      font-weight: 800;
-      color: #14532d;
-      font-size: 12.5px;
-    }
-    .memo-grand-val {
-      font-weight: 800;
-      color: #14532d;
-      font-size: 15px;
-    }
-    .memo-footer {
-      text-align: center;
-      border-top: 1px dotted #cbd5e1;
-      padding-top: 5px;
-      margin-top: 5px;
-      font-size: 9px;
-      color: #64748b;
-      line-height: 1.3;
-    }
-  </style>
-</head>
-<body>
-  <div class="memo-screen-toolbar no-print print:hidden!">
-    <button type="button" class="memo-tool-btn memo-tool-btn-primary" onclick="window.print()">
-      ${icon('printer')} প্রিন্ট করুন (${paperSize})
-    </button>
-    <button type="button" class="memo-tool-btn memo-tool-btn-close" onclick="window.close()">
-      ${icon('x')} বন্ধ করুন
-    </button>
-  </div>
-  <div class="cash-memo-slip" id="cash-memo-slip">
-    <div class="memo-header-simple" style="text-align: center; padding-bottom: 5px; margin-bottom: 6px; border-bottom: 1.5px solid #166534;">
-      <div class="memo-brand-title">${escapeHtml((profile.ownerName || profile.aratName || '').replace(/^প্রোঃ\s*/, ''))}</div>
-    </div>
-    <div class="memo-info-box">
-      <div class="memo-info-row">
-        <span class="memo-info-lbl">তারিখ:</span>
-        <span class="memo-info-val">${data.formattedDate} (${data.formattedTime})</span>
-      </div>
-      <div class="memo-info-row">
-        <span class="memo-info-lbl">পাইকারের নাম:</span>
-        <span class="memo-info-val memo-cust-name-val">${escapeHtml(data.customer.name)}</span>
-      </div>
-      <div class="memo-info-row">
-        <span class="memo-info-lbl">Customer Code :</span>
-        <span class="memo-info-val">${codeDisplay || '-'}</span>
-      </div>
-    </div>
-    <table class="memo-table">
-      <thead>
-        <tr>
-          <th class="memo-col-kachi">কাঁচি / লেখক</th>
-          <th class="memo-col-qty">বিরা</th>
-          <th class="memo-col-rate">দর</th>
-          <th class="memo-col-total">মোট টাকা</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${rowsHtml}
-      </tbody>
-    </table>
-    <div class="memo-summary-box">
-      <div class="memo-summary-row">
-        <span class="memo-info-lbl">মোট বিরা:</span>
-        <span class="memo-info-val">${toBengaliNumber(data.totalQuantity)} বিরা (${toBengaliNumber(data.transactions.length)}টি এন্ট্রি)</span>
-      </div>
-      <div class="memo-summary-row memo-summary-grand">
-        <span class="memo-grand-lbl">সর্বমোট প্রদেয়:</span>
-        <span class="memo-grand-val">৳ ${formatPrintNumberBengali(data.totalAmount)}</span>
-      </div>
-    </div>
-    <div class="memo-footer" style="text-align: center; margin-top: 5px; padding-top: 3px; border-top: 1px dashed #cbd5e1;">
-      <div class="memo-footer-line" style="font-size: ${is58mm ? '9.5px' : '10.5px'}; font-weight: 600; color: #334155; line-height: 1.35; text-align: center; margin: 1px 0;">হিসাব যাচাই করে মূল্য পরিশোধ করুন • ধন্যবাদ, আবার আসবেন</div>
-      <div class="memo-footer-line memo-footer-branding" style="font-size: ${is58mm ? '9.5px' : '10.5px'}; font-weight: 700; color: #334155; line-height: 1.35; text-align: center; letter-spacing: 0.3px; margin: 1px 0;">Powered by amararot</div>
-    </div>
-  </div>
-  <script>
-    window.addEventListener('load', function() {
-      setTimeout(function() {
-        window.focus();
-        window.print();
-      }, 350);
-    });
-  </script>
-</body>
-</html>`;
+  const shopTitle = (profile.ownerName || profile.aratName || '').replace(/^প্রোঃ\s*/, '');
+  return buildCashMemoStandaloneDocument(data, paperSize, shopTitle);
 }

@@ -1,69 +1,134 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { RefreshCw, RotateCcw, Trash2, TriangleAlert, X } from 'lucide-react';
-import { callGlobal } from '../../lib/globalActions';
+import { cn } from '@/src/lib/utils';
+import type { DeletedItem } from '../../services/storage/storageService';
+import { toBengaliNumber } from '../../utils/bengali';
 import { Button } from '../ui/button';
+import {
+  closePermanentDeleteConfirmModal,
+  closeRestoreConfirmModal,
+  confirmPermanentDeleteItem,
+  confirmRestoreItem,
+} from './restoreManager';
+import { usePendingRestoreItems } from './data/useRestoreData';
+import { formatDeletedAt } from './data/format';
+
+/** Open/close is still toggled by restoreManager via the `active` class; the content is React. */
+const OVERLAY_CLASS = 'modal-overlay fixed inset-0 z-999 hidden items-center justify-center bg-slate-900/45 p-4 [&.active]:flex print:hidden!';
 
 export function RestoreModals() {
+  const { restore, permanentDelete } = usePendingRestoreItems();
   return (
     <>
-      <div className={'modal-overlay p-4 inset-0 fixed bg-[rgba(15,23,42,0.45)] hidden items-center justify-center z-999 [&.active]:flex print:hidden!'} id={'modal-restore-confirm'}>
-      <div className={'modal-box max-sm:max-h-[92vh] max-sm:overflow-y-auto p-5.5 bg-[#ffffff] rounded-lg [border:1px_solid_#e2e8f0] [box-shadow:0_10px_25px_-5px_rgba(0,0,0,0.15)] w-full max-w-115 [#customer-cash-memo-modal_&]:m-auto [#customer-cash-memo-modal_&]:w-full [#customer-cash-memo-modal_&]:max-w-145 [#customer-cash-memo-modal_&]:max-h-[85vh] [#customer-cash-memo-modal_&]:flex [#customer-cash-memo-modal_&]:flex-col [#customer-cash-memo-modal_&]:rounded-[10px] [#customer-cash-memo-modal_&]:bg-[#ffffff] [#customer-cash-memo-modal_&]:p-0!'} style={{maxWidth: "440px"}}>
-        <div className={'modal-header text-[18px] font-bold text-[#0f172a] mb-3.5 flex justify-between items-center [#customer-cash-memo-modal_&]:py-3.5 [#customer-cash-memo-modal_&]:px-4.5 [#customer-cash-memo-modal_&]:bg-[#f8fafc] [#customer-cash-memo-modal_&]:[border-bottom:1px_solid_#e2e8f0] not-print:[#add-kachi-modal_&]:text-[20px] not-print:[#edit-kachi-modal_&]:text-[20px] not-print:[#select-chalan-modal_&]:text-[20px] not-print:[#customer-cash-memo-modal_&&]:text-[20px]'} style={{background: "#f0fdf4", borderBottom: "1.5px solid #86efac"}}>
-          <div style={{display: "flex", alignItems: "center", gap: "8px"}}>
-            <span style={{fontSize: "20px"}}><RotateCcw size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /></span>
-            <span style={{fontSize: "16px", fontWeight: "800", color: "#14532d"}}>হিসাব রিস্টোর নিশ্চিতকরণ</span>
-          </div>
-          <Button variant="unstyled" size="none" className={'modal-close-x bg-transparent [border:none] text-[20px] text-[#94a3b8] cursor-pointer hover:text-[#0f172a]'} onClick={() => callGlobal("closeRestoreConfirmModal")}><X size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /></Button>
-        </div>
-        <div className={'modal-body gap-3 mb-4.5 flex flex-col [#customer-cash-memo-modal_&]:py-3.5 [#customer-cash-memo-modal_&]:px-4.5 [#customer-cash-memo-modal_&]:overflow-y-auto not-print:[#select-chalan-modal_&_p]:text-[15.5px]! not-print:[#select-chalan-modal_&_p]:font-bold'} style={{padding: "16px"}}>
-          <div style={{fontSize: "32px", textAlign: "center", marginBottom: "8px"}}><RefreshCw size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /></div>
-          <p id={'restore-confirm-text'} style={{fontSize: "14.5px", color: "#0f172a", fontWeight: "600", textAlign: "center", lineHeight: "1.5"}}>
-            আপনি কি নিশ্চিত যে এই মুছে ফেলা এন্ট্রিটি পুনরুজ্জীবিত (Restore) করতে চান?
-          </p>
-          <p style={{fontSize: "12px", color: "#64748b", textAlign: "center", marginTop: "6px"}}>
-            রিস্টোর করার পর এটি পুনরায় সক্রিয় তালিকায় অন্তর্ভুক্ত হবে এবং সংশ্লিষ্ট আর্থিক হিসাবে যোগ হবে।
-          </p>
-        </div>
-        <div className={'modal-footer gap-2.5 flex justify-end [#customer-cash-memo-modal_&]:py-3 [#customer-cash-memo-modal_&]:px-4.5 [#customer-cash-memo-modal_&]:bg-[#f8fafc] [#customer-cash-memo-modal_&]:[border-top:1px_solid_#e2e8f0]'} style={{gap: "10px"}}>
-          <Button variant="unstyled" size="none" className={'btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]'} style={{flex: "1"}} onClick={() => callGlobal("closeRestoreConfirmModal")}>বাতিল</Button>
-          <Button variant="unstyled" size="none" className={'btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]'} style={{flex: "1", backgroundColor: "#15803d", fontWeight: "700"}} onClick={() => callGlobal("confirmRestoreItem")}>হ্যাঁ, রিস্টোর করুন</Button>
-        </div>
-      </div>
-    </div>
-
-    {/*  ==============================================  */}
-    {/*  MODAL: Permanent Delete Confirm Modal           */}
-    {/*  ==============================================  */}
-    <div className={'modal-overlay p-4 inset-0 fixed bg-[rgba(15,23,42,0.45)] hidden items-center justify-center z-999 [&.active]:flex print:hidden!'} id={'modal-permanent-delete-confirm'}>
-      <div className={'modal-box max-sm:max-h-[92vh] max-sm:overflow-y-auto p-5.5 bg-[#ffffff] rounded-lg [border:1px_solid_#e2e8f0] [box-shadow:0_10px_25px_-5px_rgba(0,0,0,0.15)] w-full max-w-115 [#customer-cash-memo-modal_&]:m-auto [#customer-cash-memo-modal_&]:w-full [#customer-cash-memo-modal_&]:max-w-145 [#customer-cash-memo-modal_&]:max-h-[85vh] [#customer-cash-memo-modal_&]:flex [#customer-cash-memo-modal_&]:flex-col [#customer-cash-memo-modal_&]:rounded-[10px] [#customer-cash-memo-modal_&]:bg-[#ffffff] [#customer-cash-memo-modal_&]:p-0!'} style={{maxWidth: "460px"}}>
-        <div className={'modal-header text-[18px] font-bold text-[#0f172a] mb-3.5 flex justify-between items-center [#customer-cash-memo-modal_&]:py-3.5 [#customer-cash-memo-modal_&]:px-4.5 [#customer-cash-memo-modal_&]:bg-[#f8fafc] [#customer-cash-memo-modal_&]:[border-bottom:1px_solid_#e2e8f0] not-print:[#add-kachi-modal_&]:text-[20px] not-print:[#edit-kachi-modal_&]:text-[20px] not-print:[#select-chalan-modal_&]:text-[20px] not-print:[#customer-cash-memo-modal_&&]:text-[20px]'} style={{background: "#fef2f2", borderBottom: "1.5px solid #fca5a5"}}>
-          <div style={{display: "flex", alignItems: "center", gap: "8px"}}>
-            <span style={{fontSize: "20px"}}><TriangleAlert size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /></span>
-            <span style={{fontSize: "16px", fontWeight: "800", color: "#991b1b"}}>স্থায়ীভাবে মুছে ফেলা নিশ্চিতকরণ</span>
-          </div>
-          <Button variant="unstyled" size="none" className={'modal-close-x bg-transparent [border:none] text-[20px] text-[#94a3b8] cursor-pointer hover:text-[#0f172a]'} onClick={() => callGlobal("closePermanentDeleteConfirmModal")}><X size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /></Button>
-        </div>
-        <div className={'modal-body gap-3 mb-4.5 flex flex-col [#customer-cash-memo-modal_&]:py-3.5 [#customer-cash-memo-modal_&]:px-4.5 [#customer-cash-memo-modal_&]:overflow-y-auto not-print:[#select-chalan-modal_&_p]:text-[15.5px]! not-print:[#select-chalan-modal_&_p]:font-bold'} style={{padding: "16px"}}>
-          <div style={{fontSize: "32px", textAlign: "center", marginBottom: "8px"}}><Trash2 size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /></div>
-          <p id={'permanent-delete-confirm-text'} style={{fontSize: "14.5px", color: "#991b1b", fontWeight: "700", textAlign: "center", lineHeight: "1.55"}}>
-            আপনি কি নিশ্চিত? এই হিসাব স্থায়ীভাবে মুছে যাবে এবং আর ফিরিয়ে আনা যাবে না।
-          </p>
-          <p style={{fontSize: "12px", color: "#64748b", textAlign: "center", marginTop: "6px"}}>
-            স্থায়ীভাবে মুছে ফেললে এটি Restore তালিকা থেকেও সম্পূর্ণভাবে মুছে যাবে। সক্রিয় কোনো হিসাবে এর প্রভাব পড়বে না।
-          </p>
-          <div id={'permanent-delete-confirm-detail'}></div>
-        </div>
-        <div className={'modal-footer gap-2.5 flex justify-end [#customer-cash-memo-modal_&]:py-3 [#customer-cash-memo-modal_&]:px-4.5 [#customer-cash-memo-modal_&]:bg-[#f8fafc] [#customer-cash-memo-modal_&]:[border-top:1px_solid_#e2e8f0]'} style={{gap: "10px"}}>
-          <Button variant="unstyled" size="none" className={'btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]'} style={{flex: "1", fontWeight: "700"}} onClick={() => callGlobal("closePermanentDeleteConfirmModal")}>বাতিল</Button>
-          <Button variant="unstyled" size="none" className={'btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]'} id={'btn-confirm-permanent-delete'} style={{flex: "1", backgroundColor: "#dc2626", borderColor: "#b91c1c", color: "#ffffff", fontWeight: "700"}} onClick={() => callGlobal("confirmPermanentDeleteItem")}>হ্যাঁ, স্থায়ীভাবে মুছে ফেলুন</Button>
-        </div>
-      </div>
-    </div>
-
-    {/*  ==============================================  */}
-    {/*  MODAL: Legacy Due/Payment Import (amararot.com)  */}
-    {/*  ==============================================  */}
+      <ConfirmModal
+        id="modal-restore-confirm"
+        icon={<RotateCcw className="size-5" aria-hidden />}
+        title="হিসাব রিস্টোর নিশ্চিতকরণ"
+        tone="green"
+        bigIcon={<RefreshCw className="mx-auto size-8 text-green-700" aria-hidden />}
+        textId="restore-confirm-text"
+        text="আপনি কি নিশ্চিত যে এই মুছে ফেলা এন্ট্রিটি পুনরুজ্জীবিত (Restore) করতে চান?"
+        note="রিস্টোর করার পর এটি পুনরায় সক্রিয় তালিকায় অন্তর্ভুক্ত হবে এবং সংশ্লিষ্ট আর্থিক হিসাবে যোগ হবে।"
+        item={restore}
+        detailId="restore-confirm-detail"
+        onClose={closeRestoreConfirmModal}
+        confirm={
+          <Button className="flex-1 font-bold" onClick={confirmRestoreItem}>
+            হ্যাঁ, রিস্টোর করুন
+          </Button>
+        }
+      />
+      <ConfirmModal
+        id="modal-permanent-delete-confirm"
+        icon={<TriangleAlert className="size-5" aria-hidden />}
+        title="স্থায়ীভাবে মুছে ফেলা নিশ্চিতকরণ"
+        tone="red"
+        bigIcon={<Trash2 className="mx-auto size-8 text-red-600" aria-hidden />}
+        textId="permanent-delete-confirm-text"
+        text="আপনি কি নিশ্চিত? এই হিসাব স্থায়ীভাবে মুছে যাবে এবং আর ফিরিয়ে আনা যাবে না।"
+        note="স্থায়ীভাবে মুছে ফেললে এটি Restore তালিকা থেকেও সম্পূর্ণভাবে মুছে যাবে। সক্রিয় কোনো হিসাবে এর প্রভাব পড়বে না।"
+        item={permanentDelete}
+        detailId="permanent-delete-confirm-detail"
+        onClose={closePermanentDeleteConfirmModal}
+        confirm={
+          <Button id="btn-confirm-permanent-delete" variant="destructive" className="flex-1 font-bold" onClick={confirmPermanentDeleteItem}>
+            হ্যাঁ, স্থায়ীভাবে মুছে ফেলুন
+          </Button>
+        }
+      />
     </>
+  );
+}
+
+interface ConfirmModalProps {
+  id: string;
+  icon: ReactNode;
+  bigIcon: ReactNode;
+  title: string;
+  tone: 'green' | 'red';
+  textId: string;
+  text: string;
+  note: string;
+  item: DeletedItem | null;
+  detailId: string;
+  onClose: () => void;
+  confirm: ReactNode;
+}
+
+function ConfirmModal({ id, icon, bigIcon, title, tone, textId, text, note, item, detailId, onClose, confirm }: ConfirmModalProps) {
+  const red = tone === 'red';
+  return (
+    <div className={OVERLAY_CLASS} id={id}>
+      <div className="modal-box w-full max-w-110 rounded-lg border border-slate-200 bg-white shadow-xl max-sm:max-h-[92vh] max-sm:overflow-y-auto">
+        <div className={cn('flex items-center justify-between rounded-t-lg border-b-[1.5px] px-4 py-3', red ? 'border-red-300 bg-red-50' : 'border-green-300 bg-green-50')}>
+          <div className={cn('flex items-center gap-2 text-base font-extrabold', red ? 'text-red-800' : 'text-green-900')}>
+            {icon}
+            <span>{title}</span>
+          </div>
+          <Button variant="ghost" size="icon" className="size-8 text-slate-400 hover:text-slate-900" onClick={onClose} aria-label="বন্ধ করুন">
+            <X className="size-5" aria-hidden />
+          </Button>
+        </div>
+        <div className="flex flex-col gap-1.5 p-4">
+          {bigIcon}
+          <p id={textId} className={cn('text-center text-[14.5px] leading-normal', red ? 'font-bold text-red-800' : 'font-semibold text-slate-900')}>
+            {text}
+          </p>
+          <p className="text-center text-xs text-slate-500">{note}</p>
+          <div id={detailId}>{item && <ItemDetail item={item} red={red} />}</div>
+        </div>
+        <div className="flex justify-end gap-2.5 px-4 pb-4">
+          <Button variant="outline" className="flex-1 font-bold" onClick={onClose}>
+            বাতিল
+          </Button>
+          {confirm}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ItemDetail({ item, red }: { item: DeletedItem; red: boolean }) {
+  const lines: [string, string][] = [
+    ['ধরন', item.typeName],
+    ['শিরোনাম', item.title],
+    ['বিবরণ', item.detail],
+    ['তারিখ', red ? item.date || '—' : item.date],
+  ];
+  if (item.amount !== undefined) lines.push(['টাকার পরিমাণ', `৳ ${toBengaliNumber(item.amount.toLocaleString('en-US'))}`]);
+  if (item.quantity !== undefined) lines.push(['বিরা', String(toBengaliNumber(item.quantity))]);
+  return (
+    <div className={cn('mt-3 rounded-md border p-3 text-left text-[13.5px] leading-normal text-slate-800', red ? 'border-red-200 bg-red-50' : 'border-slate-300 bg-slate-50')}>
+      {lines.map(([label, value]) => (
+        <div key={label}>
+          <strong>{label}:</strong> {value}
+        </div>
+      ))}
+      <div className="mt-1.5 text-xs text-slate-500">
+        মুছেছেন: {item.deletedBy} • {formatDeletedAt(item.deletedAt, red ? '—' : '')}
+      </div>
+    </div>
   );
 }

@@ -7,21 +7,21 @@
  * - Searchable customer selection (Party ID binding)
  * - Chronological ascending sort by date upon saving
  * - Audit log & Batch ID tracking with duplicate protection
+ *
+ * The modal contents are rendered by React (LegacyImportModal) from getLegacyImportViewModel();
+ * state changes call invalidateView('baki-import').
  */
 
-import { icon } from '@/src/lib/icons';
+import { invalidateView } from '@/src/lib/viewStore';
 import { storageService } from '../../services/storage/storageService';
 import {
   toBengaliNumber,
   parseBengaliOrEnglishNumber,
   englishToBengaliDigits,
   bengaliToEnglishDigits,
-  escapeHtml,
   toDisplayDate,
-  toCanonicalDateKey,
-  parseDateStringToDate
+  toCanonicalDateKey
 } from '../../utils/bengali';
-import { formatCustomerCode } from '../../utils/calculations';
 import { showToast, renderBakiView } from './bakiManager';
 import type { Customer, DueEntry, PaymentEntry } from '../../types/index';
 
@@ -38,14 +38,80 @@ export interface ParsedImportRow {
   errorMessage?: string;
 }
 
+export interface ImportResultData {
+  customerName: string;
+  customerCode: string;
+  batchId: string;
+  dueCount: number;
+  paymentCount: number;
+  dueTotal: number;
+  paymentTotal: number;
+  beforeNet: number;
+  afterNet: number;
+}
+
+export interface LegacyImportViewModel {
+  importType: 'due' | 'payment';
+  targetCustomerId: string;
+  customerOptions: Customer[];
+  searchQuery: string;
+  pasteText: string;
+  previewVisible: boolean;
+  rows: ParsedImportRow[];
+  validCount: number;
+  warnCount: number;
+  dueCount: number;
+  payCount: number;
+  dueSum: number;
+  paySum: number;
+  result: ImportResultData | null;
+}
+
 let activeImportType: 'due' | 'payment' = 'due';
 let targetCustomerId: string = '';
 let parsedRows: ParsedImportRow[] = [];
 let lastExecutedBatchId: string = '';
+let customerSearchQuery = '';
+let customerOptions: Customer[] = [];
+let pasteText = '';
+let previewVisible = false;
+let importResult: ImportResultData | null = null;
+
+function refreshImportModal(): void {
+  invalidateView('baki-import');
+}
+
+/** Pure data for the legacy import + result modals (no DOM). */
+export function getLegacyImportViewModel(): LegacyImportViewModel {
+  const valid = parsedRows.filter((r) => r.isValid);
+  const dues = valid.filter((r) => r.type === 'due');
+  const pays = valid.filter((r) => r.type === 'payment');
+  return {
+    importType: activeImportType,
+    targetCustomerId,
+    customerOptions,
+    searchQuery: customerSearchQuery,
+    pasteText,
+    previewVisible,
+    rows: parsedRows,
+    validCount: valid.length,
+    warnCount: parsedRows.filter((r) => r.hasDuplicateWarning || r.isMissingDescription).length,
+    dueCount: dues.length,
+    payCount: pays.length,
+    dueSum: dues.reduce((s, r) => s + r.amount, 0),
+    paySum: pays.reduce((s, r) => s + r.amount, 0),
+    result: importResult,
+  };
+}
+
+export function setLegacyImportPasteText(text: string): void {
+  pasteText = text;
+  refreshImportModal();
+}
 
 export function openLegacyImportModal(preselectedCustId?: string): void {
   if (!storageService.canPerformAction('baki', 'create')) {
-    showToast('বকেয়া ইম্পোর্ট করার অনুমতি নেই।', 'warning');
+    showToast('বকেয়া ইম্পোর্ট করার অনুমতি নেই।', 'warning');
     return;
   }
   const modal = document.getElementById('modal-legacy-import');
@@ -57,17 +123,11 @@ export function openLegacyImportModal(preselectedCustId?: string): void {
   // Reset state
   parsedRows = [];
   activeImportType = 'due';
-
-  const textarea = (document.getElementById('import-paste-textarea') ||
-    document.getElementById('legacy-import-textarea')) as HTMLTextAreaElement | null;
-  if (textarea) textarea.value = '';
-
-  const searchInput = document.getElementById('import-customer-search-input') as HTMLInputElement | null;
-  if (searchInput) searchInput.value = '';
+  pasteText = '';
+  customerSearchQuery = '';
+  previewVisible = false;
 
   populateCustomerDropdown(customers, targetCustomerId);
-  updateImportTypeTabsUI();
-  hidePreviewTable();
 
   modal.classList.add('active');
 }
@@ -76,25 +136,17 @@ export function closeLegacyImportModal(): void {
   const modal = document.getElementById('modal-legacy-import');
   if (modal) modal.classList.remove('active');
   parsedRows = [];
+  refreshImportModal();
 }
 
 export function populateCustomerDropdown(customers: Customer[], selectedId: string): void {
-  const custSelect = (document.getElementById('import-customer-select') ||
-    document.getElementById('legacy-import-cust-select')) as HTMLSelectElement | null;
-  if (!custSelect) return;
-
-  custSelect.innerHTML = customers
-    .map(
-      (c) => `
-      <option value="${c.customerId}" ${c.customerId === selectedId ? 'selected' : ''}>
-        ${escapeHtml(c.name)} (কোড: ${toBengaliNumber(formatCustomerCode(c.customerCode))}) ${c.address ? `• ${escapeHtml(c.address)}` : ''}
-      </option>
-    `
-    )
-    .join('');
+  customerOptions = customers;
+  targetCustomerId = selectedId;
+  refreshImportModal();
 }
 
 export function handleLegacyImportCustSearch(query: string): void {
+  customerSearchQuery = query;
   const customers = storageService.getCustomers();
   const q = (query || '').trim().toLowerCase();
   const qBengali = englishToBengaliDigits(q);
@@ -114,12 +166,8 @@ export function handleLegacyImportCustSearch(query: string): void {
     );
   });
 
-  const custSelect = (document.getElementById('import-customer-select') ||
-    document.getElementById('legacy-import-cust-select')) as HTMLSelectElement | null;
-
   if (filtered.length > 0) {
     populateCustomerDropdown(filtered, filtered[0].customerId);
-    targetCustomerId = filtered[0].customerId;
   } else {
     populateCustomerDropdown(customers, targetCustomerId);
   }
@@ -127,52 +175,9 @@ export function handleLegacyImportCustSearch(query: string): void {
 
 export function setLegacyImportType(type: 'due' | 'payment'): void {
   activeImportType = type;
-  updateImportTypeTabsUI();
+  refreshImportModal();
   if (parsedRows.length > 0) {
     parseAndValidatePastedText();
-  }
-}
-
-function updateImportTypeTabsUI(): void {
-  const tabDueBtn = (document.getElementById('import-type-btn-due') ||
-    document.getElementById('legacy-import-tab-due')) as HTMLButtonElement | null;
-  const tabPayBtn = (document.getElementById('import-type-btn-payment') ||
-    document.getElementById('legacy-import-tab-pay')) as HTMLButtonElement | null;
-  const textarea = (document.getElementById('import-paste-textarea') ||
-    document.getElementById('legacy-import-textarea')) as HTMLTextAreaElement | null;
-
-  if (activeImportType === 'due') {
-    if (tabDueBtn) {
-      tabDueBtn.style.backgroundColor = '#fee2e2';
-      tabDueBtn.style.borderColor = '#ef4444';
-      tabDueBtn.style.color = '#b91c1c';
-      tabDueBtn.style.borderWidth = '2px';
-    }
-    if (tabPayBtn) {
-      tabPayBtn.style.backgroundColor = '#ffffff';
-      tabPayBtn.style.borderColor = '#cbd5e1';
-      tabPayBtn.style.color = '#475569';
-      tabPayBtn.style.borderWidth = '1.5px';
-    }
-    if (textarea && !textarea.value) {
-      textarea.placeholder = `amararot.com থেকে টেবিল বা টেক্সট পেস্ট করুন। যেমন:\n1\t15/09/2026\t5000\tবাকি\t18/09/2026\t2000\tজমা\n\nঅথবা ব্লক:\n15/09/2026\n5000\nপূর্বের বাকি`;
-    }
-  } else {
-    if (tabPayBtn) {
-      tabPayBtn.style.backgroundColor = '#dcfce7';
-      tabPayBtn.style.borderColor = '#15803d';
-      tabPayBtn.style.color = '#15803d';
-      tabPayBtn.style.borderWidth = '2px';
-    }
-    if (tabDueBtn) {
-      tabDueBtn.style.backgroundColor = '#ffffff';
-      tabDueBtn.style.borderColor = '#cbd5e1';
-      tabDueBtn.style.color = '#475569';
-      tabDueBtn.style.borderWidth = '1.5px';
-    }
-    if (textarea && !textarea.value) {
-      textarea.placeholder = `amararot.com থেকে টেবিল বা টেক্সট পেস্ট করুন। যেমন:\n1\t24/09/2026\t200000\tনগদ জমা\n2\t26/09/2026\t142000\tব্যাংক জমা`;
-    }
   }
 }
 
@@ -181,6 +186,8 @@ export function handleImportCustomerChange(newCustId: string): void {
   if (parsedRows.length > 0) {
     checkDuplicateWarnings();
     renderPreviewTable();
+  } else {
+    refreshImportModal();
   }
 }
 
@@ -247,9 +254,7 @@ function isHeaderLine(line: string): boolean {
  * 4. Bengali and English digits
  */
 export function parseAndValidatePastedText(): void {
-  const textarea = (document.getElementById('import-paste-textarea') ||
-    document.getElementById('legacy-import-textarea')) as HTMLTextAreaElement | null;
-  const rawText = (textarea?.value || '').trim();
+  const rawText = (pasteText || '').trim();
 
   if (!rawText) {
     showToast('অনুগ্রহ করে amararot.com থেকে কপি করা টেক্সট পেস্ট করুন', 'warning');
@@ -513,156 +518,8 @@ function checkDuplicateWarnings(): void {
 }
 
 function renderPreviewTable(): void {
-  const container = document.getElementById('import-preview-section');
-  const confirmBtn = document.getElementById('btn-confirm-legacy-import') as HTMLButtonElement | null;
-  if (!container) return;
-
-  container.style.display = 'block';
-
-  const validCount = parsedRows.filter((r) => r.isValid).length;
-  const warnCount = parsedRows.filter((r) => r.hasDuplicateWarning || r.isMissingDescription).length;
-  const dueCount = parsedRows.filter((r) => r.isValid && r.type === 'due').length;
-  const payCount = parsedRows.filter((r) => r.isValid && r.type === 'payment').length;
-  const dueSum = parsedRows.filter((r) => r.isValid && r.type === 'due').reduce((s, r) => s + r.amount, 0);
-  const paySum = parsedRows.filter((r) => r.isValid && r.type === 'payment').reduce((s, r) => s + r.amount, 0);
-
-  if (confirmBtn) {
-    confirmBtn.disabled = validCount === 0;
-  }
-
-  container.innerHTML = `
-    <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 12px; margin-bottom: 10px;">
-      <!-- Summary Bar -->
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
-        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-          <span style="background: #f0fdf4; color: #166534; border: 1.5px solid #86efac; padding: 4px 10px; border-radius: 6px; font-weight: 800; font-size: 13px;">
-            মোট শনাক্ত: ${toBengaliNumber(parsedRows.length)} টি
-          </span>
-          <span style="background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 12.5px;">
-            ${icon('dotRed')} বাকি: ${toBengaliNumber(dueCount)} টি (৳ ${toBengaliNumber(dueSum.toLocaleString('en-US'))})
-          </span>
-          <span style="background: #dcfce7; color: #15803d; border: 1px solid #86efac; padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 12.5px;">
-            ${icon('dotGreen')} জমা: ${toBengaliNumber(payCount)} টি (৳ ${toBengaliNumber(paySum.toLocaleString('en-US'))})
-          </span>
-          ${
-            warnCount > 0
-              ? `<span style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a; padding: 4px 8px; border-radius: 6px; font-weight: 700; font-size: 12px;">
-                  ${icon('alert')} সতর্কতা: ${toBengaliNumber(warnCount)} টি
-                </span>`
-              : ''
-          }
-        </div>
-        <button
-          type="button"
-          class="btn btn-secondary btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-7 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
-          onclick="window.addEmptyImportRow()"
-          style="font-size: 12px; font-weight: 700; padding: 4px 10px;"
-        >
-          + নতুন সারি যোগ করুন
-        </button>
-      </div>
-
-      <!-- Preview Table -->
-      <div style="max-height: 280px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 6px;">
-        <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
-          <thead style="background: #f1f5f9; position: sticky; top: 0; z-index: 10;">
-            <tr style="border-bottom: 1.5px solid #cbd5e1; text-align: left; color: #475569;">
-              <th style="padding: 6px 8px; width: 45px; text-align: center;">ক্র</th>
-              <th style="padding: 6px 8px; width: 120px;">তারিখ</th>
-              <th style="padding: 6px 8px; width: 110px; text-align: right;">টাকার পরিমাণ (৳)</th>
-              <th style="padding: 6px 8px; width: 100px;">ধরন</th>
-              <th style="padding: 6px 8px;">বিবরণ</th>
-              <th style="padding: 6px 8px; width: 115px; text-align: center;">অবস্থা</th>
-              <th style="padding: 6px 8px; width: 40px; text-align: center;">বাদ</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${parsedRows
-              .map((row, idx) => {
-                let statusHtml = '';
-                if (!row.isValid) {
-                  statusHtml = `<span style="color: #dc2626; font-weight: 800; font-size: 11px; background: #fee2e2; border: 1px solid #fca5a5; padding: 2px 4px; border-radius: 4px;">${icon('circleX')} ত্রুটি</span>`;
-                } else if (row.hasDuplicateWarning) {
-                  statusHtml = `<span style="color: #b45309; font-weight: 700; font-size: 11px; background: #fef3c7; border: 1px solid #fde68a; padding: 2px 4px; border-radius: 4px;" title="একই তারিখ ও টাকার অঙ্ক বিদ্যমান">${icon('alert')} ডুপ্লিকেট?</span>`;
-                } else if (row.isMissingDescription) {
-                  statusHtml = `<span style="color: #92400e; font-weight: 700; font-size: 11px; background: #ffedd5; border: 1px solid #fed7aa; padding: 2px 4px; border-radius: 4px;">${icon('alert')} নোট নেই</span>`;
-                } else {
-                  statusHtml = `<span style="color: #15803d; font-weight: 700; font-size: 11px; background: #dcfce7; border: 1px solid #bbf7d0; padding: 2px 4px; border-radius: 4px;">${icon('check')} সঠিক</span>`;
-                }
-
-                return `
-                  <tr style="border-bottom: 1px solid #f1f5f9; background: ${row.hasDuplicateWarning ? '#fffbeb' : '#ffffff'};">
-                    <td style="padding: 4px 6px; text-align: center; font-weight: 700; color: #64748b;">
-                      ${toBengaliNumber(idx + 1)}
-                    </td>
-                    <td style="padding: 4px 6px;">
-                      <input
-                        type="text"
-                        class="input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
-                        value="${escapeHtml(row.date)}"
-                        onchange="window.updateImportRowField('${row.id}', 'date', this.value)"
-                        style="font-size: 12px; padding: 2px 4px; width: 100%; font-weight: 600;"
-                      />
-                    </td>
-                    <td style="padding: 4px 6px;">
-                      <input
-                        type="text"
-                        class="input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
-                        value="${row.amount}"
-                        onchange="window.updateImportRowField('${row.id}', 'amount', this.value)"
-                        style="font-size: 13px; padding: 2px 4px; width: 100%; font-weight: 800; text-align: right; color: ${row.type === 'due' ? '#b91c1c' : '#15803d'};"
-                      />
-                    </td>
-                    <td style="padding: 4px 6px;">
-                      <select
-                        class="input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
-                        onchange="window.updateImportRowField('${row.id}', 'type', this.value)"
-                        style="font-size: 12px; padding: 2px 4px; width: 100%; font-weight: 700; color: ${row.type === 'due' ? '#b91c1c' : '#15803d'};"
-                      >
-                        <option value="due" ${row.type === 'due' ? 'selected' : ''}>বাকি</option>
-                        <option value="payment" ${row.type === 'payment' ? 'selected' : ''}>জমা</option>
-                      </select>
-                    </td>
-                    <td style="padding: 4px 6px;">
-                      <input
-                        type="text"
-                        class="input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
-                        value="${escapeHtml(row.description)}"
-                        placeholder="বিবরণ..."
-                        onchange="window.updateImportRowField('${row.id}', 'description', this.value)"
-                        style="font-size: 12px; padding: 2px 4px; width: 100%;"
-                      />
-                    </td>
-                    <td style="padding: 4px 6px; text-align: center;">
-                      ${statusHtml}
-                    </td>
-                    <td style="padding: 4px 6px; text-align: center;">
-                      <button
-                        type="button"
-                        class="btn-row-delete [#chalan-items-table_&]:w-8.5! [#chalan-items-table_&]:h-8.5! [#chalan-items-table_&]:text-[16px]! max-lg:[#chalan-items-table_&]:w-9.5! max-lg:[#chalan-items-table_&]:h-9.5! max-lg:[#chalan-items-table_&]:text-[17px]! p-1 bg-transparent [border:none] text-[#94a3b8] cursor-pointer [&&]:rounded-sm inline-flex items-center justify-center [transition:color_0.15s_ease,background-color_0.15s_ease] text-[14px] w-6.5 h-6.5 hover:text-[#ef4444] hover:bg-[#fee2e2] print:hidden! not-print:[#view-toka_&]:w-7 not-print:[#view-toka_&]:h-7 not-print:[#view-toka_&]:text-[16px] not-print:[#view-toka_&]:mt-1.5"
-                        onclick="window.deleteImportRow('${row.id}')"
-                        title="এই সারিটি বাদ দিন"
-                        style="color: #ef4444; border: none; background: transparent; cursor: pointer; font-size: 14px;"
-                      >
-                        ${icon('x')}
-                      </button>
-                    </td>
-                  </tr>
-                `;
-              })
-              .join('')}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  `;
-}
-
-function hidePreviewTable(): void {
-  const container = document.getElementById('import-preview-section');
-  const confirmBtn = document.getElementById('btn-confirm-legacy-import') as HTMLButtonElement | null;
-  if (container) container.style.display = 'none';
-  if (confirmBtn) confirmBtn.disabled = true;
+  previewVisible = true;
+  refreshImportModal();
 }
 
 export function updateImportRowField(
@@ -796,19 +653,6 @@ export function confirmSaveLegacyImport(): void {
   });
 
   storageService.saveDueLedgers();
-  storageService.recordAudit(
-    'LEGACY_IMPORT',
-    batchId,
-    null,
-    {
-      customerId: cust.customerId,
-      customerName: cust.name,
-      dueCount: dueImportCount,
-      dueTotal: dueImportTotal,
-      paymentCount: paymentImportCount,
-      paymentTotal: paymentImportTotal
-    }
-  );
 
   lastExecutedBatchId = batchId;
   closeLegacyImportModal();
@@ -833,78 +677,15 @@ export function confirmSaveLegacyImport(): void {
     afterNet: afterSummary.balance
   });
 }
-
-function openImportResultModal(data: {
-  customerName: string;
-  customerCode: string;
-  batchId: string;
-  dueCount: number;
-  paymentCount: number;
-  dueTotal: number;
-  paymentTotal: number;
-  beforeNet: number;
-  afterNet: number;
-}): void {
+function openImportResultModal(data: ImportResultData): void {
   const modal = document.getElementById('modal-legacy-import-result');
   if (!modal) return;
-
-  const contentEl =
-    document.getElementById('import-result-modal-body') ||
-    document.getElementById('legacy-import-result-content');
-
-  if (contentEl) {
-    contentEl.innerHTML = `
-      <div style="text-align: center; margin-bottom: 14px;">
-        <div style="font-size: 38px;">${icon('party')}</div>
-        <h3 style="font-size: 18px; font-weight: 800; color: #15803d; margin: 6px 0;">আমদানি সফলভাবে সম্পন্ন হয়েছে!</h3>
-        <p style="font-size: 13px; color: #475569;">
-          পাইকার <strong>${escapeHtml(data.customerName)}</strong> (কোড: ${toBengaliNumber(formatCustomerCode(data.customerCode))})-এর লেনদেন ইতিহাসে তথ্য সংরক্ষিত হয়েছে।
-        </p>
-      </div>
-      <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; font-size: 13px; line-height: 1.6; margin-bottom: 14px;">
-        <div style="display: flex; justify-content: space-between;">
-          <span>মোট আমদানি করা বাকি এন্ট্রি:</span>
-          <strong>${toBengaliNumber(data.dueCount)} টি (৳ ${toBengaliNumber(data.dueTotal.toLocaleString('en-US'))})</strong>
-        </div>
-        <div style="display: flex; justify-content: space-between;">
-          <span>মোট আমদানি করা জমা এন্ট্রি:</span>
-          <strong>${toBengaliNumber(data.paymentCount)} টি (৳ ${toBengaliNumber(data.paymentTotal.toLocaleString('en-US'))})</strong>
-        </div>
-        <div style="border-top: 1px dashed #cbd5e1; margin: 8px 0; padding-top: 8px;"></div>
-        <div style="display: flex; justify-content: space-between;">
-          <span>পূর্বের নিট বাকি:</span>
-          <span style="font-weight: 700;">৳ ${toBengaliNumber(data.beforeNet.toLocaleString('en-US'))}</span>
-        </div>
-        <div style="display: flex; justify-content: space-between; font-size: 14.5px; font-weight: 800; color: #15803d;">
-          <span>নতুন চূড়ান্ত নিট বাকি:</span>
-          <span>৳ ${toBengaliNumber(data.afterNet.toLocaleString('en-US'))}</span>
-        </div>
-        <div style="font-size: 11px; color: #94a3b8; margin-top: 6px;">
-          ব্যাচ আইডি: ${escapeHtml(data.batchId)}
-        </div>
-      </div>
-    `;
-  }
+  importResult = data;
+  refreshImportModal();
   modal.classList.add('active');
 }
 
 export function closeImportResultModal(): void {
   const modal = document.getElementById('modal-legacy-import-result');
   if (modal) modal.classList.remove('active');
-}
-
-// Global window registrations
-if (typeof window !== 'undefined') {
-  const g = window as any;
-  g.openLegacyImportModal = openLegacyImportModal;
-  g.closeLegacyImportModal = closeLegacyImportModal;
-  g.setLegacyImportType = setLegacyImportType;
-  g.handleImportCustomerChange = handleImportCustomerChange;
-  g.handleLegacyImportCustSearch = handleLegacyImportCustSearch;
-  g.parseAndValidatePastedText = parseAndValidatePastedText;
-  g.updateImportRowField = updateImportRowField;
-  g.deleteImportRow = deleteImportRow;
-  g.addEmptyImportRow = addEmptyImportRow;
-  g.confirmSaveLegacyImport = confirmSaveLegacyImport;
-  g.closeImportResultModal = closeImportResultModal;
 }

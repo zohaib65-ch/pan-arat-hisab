@@ -1,16 +1,22 @@
 /**
- * Chalan (কাঁচি বিক্রয় চালান) Manager
+ * Chalan (কাঁচি বিক্রয় চালান) Manager
  * Implements Kachi-specific sales chalan with:
  * - Direct opening from specific Kachi
  * - 4-column sales table: দর, বিরা, মোট টাকা
  * - Auto-calculated 12% commission
- * - User-editable expenses: পানি, হাসিল, ভাড়া, বেচাল, অন্যান্য
+ * - User-editable expenses: পানি, হাসিল, ভাড়া, বেচাল, অন্যান্য
  * - Clear calculation: পণ্যমূল্য - মোট কর্তন + বৃদ্ধি - হাওলাদ = সর্বমোট টাকা
  * - Two identical copies on single physical A4 page
+ *
+ * The screen itself is rendered by React (ChalanView.tsx). This module keeps the state, the
+ * business logic and exposes pure view-model getters; `invalidateView('chalan')` re-renders the screen.
+ * The print templates further below remain HTML strings because they are written into a standalone
+ * print window document (and the in-page print fallback container) together with print-tuned CSS.
  */
 
 import { toast } from 'sonner';
 import { icon } from '@/src/lib/icons';
+import { invalidateView } from '@/src/lib/viewStore';
 import { storageService } from '../../services/storage/storageService';
 import { authService } from '../../services/auth/authService';
 import {
@@ -19,7 +25,6 @@ import {
   getFormattedBengaliTime,
   parseBengaliOrEnglishNumber,
   englishToBengaliDigits,
-  bengaliToEnglishDigits,
   escapeHtml,
   getFormattedToday
 } from '../../utils/bengali';
@@ -29,7 +34,6 @@ import {
   calculateChalanAfterKorton,
   calculateChalanAfterHowlad,
   calculateChalanWithBriddhi,
-  calculateChalanFinalGrandTotal,
   calculateChalanGrandTotal,
   formatCurrency
 } from '../../utils/calculations';
@@ -40,22 +44,23 @@ import type {
   ChalanRow,
   ChalanSupplierInfo,
   ChalanPermissionConfig,
-  ChalanRecord,
-  UserRole
+  ChalanRecord
 } from '../../types/index';
 
 export const CHALAN_EXPENSE_FIELDS: Array<{ key: keyof ChalanDeductions; label: string }> = [
   { key: 'pani', label: 'পানি' },
   { key: 'hasil', label: 'হাসিল' },
-  { key: 'bhara', label: 'ভাড়া' },
+  { key: 'bhara', label: 'ভাড়া' },
   { key: 'bechal', label: 'বেচাল' },
   { key: 'onnano', label: 'কুলি' },
 ];
 
+export type ChalanDateFilterMode = 'today' | 'all' | 'custom' | 'range';
+
 // --- Chalan Hub State ---
 const CHALAN_HUB_PAGE_SIZE = 50;
 let chalanActiveSubView: 'hub' | 'sheet' = 'hub';
-let chalanDateFilterMode: 'today' | 'all' | 'custom' | 'range' = 'today';
+let chalanDateFilterMode: ChalanDateFilterMode = 'today';
 let chalanCustomDateVal = '';
 let chalanDateRangeVal: { from: string; to: string } = { from: '', to: '' };
 let chalanStaffFilterVal = 'all';
@@ -65,6 +70,21 @@ let chalanSearchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 let pendingChalanPrintSync: { timer: ReturnType<typeof setTimeout> | null; kachiId: string } | null = null;
 let isModeratorPermsOpen = false;
 let chalanLastRenderedUserId: string | null = null;
+
+// --- React render state ---
+/** Bumped on every full render so React remounts the screen (fresh uncontrolled inputs). */
+let chalanMountKey = 0;
+/** Kachi resolved by the last full sheet render. */
+let chalanSheetKachiId: string | null = null;
+let chalanSheetDateSubtitle = '';
+let chalanPrintBusy = false;
+let chalanPrintError = '';
+let chalanPrintErrorTimer: ReturnType<typeof setTimeout> | null = null;
+let isChalanSelectorOpen = false;
+
+function refreshChalanView(): void {
+  invalidateView('chalan');
+}
 
 export function flushPendingChalanPrintRender(): void {
   if (!pendingChalanPrintSync) return;
@@ -95,7 +115,7 @@ function scheduleChalanPrintCopiesSync(kachiId: string): void {
 
 export function loadMoreChalanHubRows(): void {
   chalanHubRenderLimit += CHALAN_HUB_PAGE_SIZE;
-  renderChalanHubRowsOnly();
+  refreshChalanView();
 }
 
 export function openChalanHub(): void {
@@ -137,7 +157,7 @@ export function printChalanDirect(kachiId: string): void {
   }, 150);
 }
 
-export function setChalanDateFilterMode(mode: 'today' | 'all' | 'custom' | 'range'): void {
+export function setChalanDateFilterMode(mode: ChalanDateFilterMode): void {
   chalanDateFilterMode = mode;
   chalanHubRenderLimit = CHALAN_HUB_PAGE_SIZE;
   renderChalanHub();
@@ -165,14 +185,11 @@ export function setChalanSearchQuery(query: string): void {
   chalanSearchQueryVal = (query || '').trim();
   chalanHubRenderLimit = CHALAN_HUB_PAGE_SIZE;
 
+  // Clearing via the reset button: empty the (uncontrolled) search box and keep focus there.
   const searchInput = document.getElementById('chalan-search-input') as HTMLInputElement | null;
   if (searchInput && query === '' && searchInput.value !== '') {
     searchInput.value = '';
     searchInput.focus();
-  }
-  const resetBtn = document.getElementById('chalan-search-reset-btn');
-  if (resetBtn) {
-    resetBtn.style.display = chalanSearchQueryVal ? 'inline-flex' : 'none';
   }
 
   if (chalanSearchDebounceTimer) {
@@ -180,20 +197,14 @@ export function setChalanSearchQuery(query: string): void {
     chalanSearchDebounceTimer = null;
   }
 
-  const hasHubDom = Boolean(document.getElementById('chalan-hub-tbody'));
-  if (!hasHubDom) {
-    renderChalanHub();
-    return;
-  }
-
   if (!chalanSearchQueryVal) {
-    renderChalanHubRowsOnly();
+    refreshChalanView();
     return;
   }
 
   chalanSearchDebounceTimer = setTimeout(() => {
     chalanSearchDebounceTimer = null;
-    renderChalanHubRowsOnly();
+    refreshChalanView();
   }, 100);
 }
 
@@ -207,7 +218,7 @@ export function handleToggleModeratorPerm(permKey: keyof ChalanPermissionConfig,
   renderChalanHub();
 }
 
-function formatCurrencyBengali(amount: number | string): string {
+export function formatCurrencyBengali(amount: number | string): string {
   const parsed = typeof amount === 'number' ? amount : (parseBengaliOrEnglishNumber(amount) || 0);
   const val = typeof parsed === 'number' && !isNaN(parsed) ? parsed : 0;
   const formatted = val.toLocaleString('en-US', {
@@ -262,88 +273,24 @@ export function openChalanView(kachiId?: string, forcedMode?: 'hub' | 'sheet'): 
   switchView('chalan', kachiId);
 }
 
+/** Totals re-render through React; the in-page print copies are synced shortly after. */
 export function updateChalanLiveCalculations(kachiId: string): void {
   const kachi = storageService.findKachiById(kachiId);
   if (!kachi || !storageService.canAccessKachiForCurrentUser(kachi)) return;
-
-  const workingRows = storageService.getChalanWorkingRows(kachiId);
-  let totalBira = 0;
-  let ponnoMulya = 0;
-
-  workingRows.forEach((r) => {
-    const q = Number(parseBengaliOrEnglishNumber(r.quantity)) || 0;
-    const rate = Number(parseBengaliOrEnglishNumber(r.rate)) || 0;
-    totalBira += q;
-    ponnoMulya += q * rate;
-  });
-
-  const deductions = storageService.getChalanDeductions(kachiId);
-  const rawPct = deductions.commissionPercent !== undefined && deductions.commissionPercent !== ''
-    ? Number(parseBengaliOrEnglishNumber(deductions.commissionPercent))
-    : 12;
-  const pct = !isNaN(rawPct) && rawPct >= 0 ? rawPct : 12;
-  const commission = calculateChalanCommission(ponnoMulya, pct);
-  const totalDeductions = calculateTotalChalanDeductions(commission, deductions);
-
-  const afterKorton = calculateChalanAfterKorton(ponnoMulya, totalDeductions);
-  const numHowlad = Number(parseBengaliOrEnglishNumber(deductions.howlad)) || 0;
-  const numBriddhi = Number(parseBengaliOrEnglishNumber(deductions.briddhi)) || 0;
-  const afterHowlad = calculateChalanAfterHowlad(afterKorton, numHowlad);
-  const withBriddhi = calculateChalanWithBriddhi(afterKorton, numBriddhi);
-  const sorbomot = calculateChalanGrandTotal(ponnoMulya, totalDeductions, numBriddhi, numHowlad);
-
-  const komishonDisplay = (document.getElementById('deduct-commission-display') ||
-    document.getElementById('deduct-komishon-input')) as HTMLInputElement | null;
-  if (komishonDisplay) {
-    komishonDisplay.value = formatCurrencyBengali(commission);
-  }
-
-  const pctBengali = toBengaliNumber(pct);
-  const badgeTag = document.getElementById('deduct-commission-rate-tag');
-  if (badgeTag) badgeTag.textContent = `হার: ${pctBengali}%`;
-  const badgeHeader = document.getElementById('chalan-commission-badge-text');
-  if (badgeHeader) badgeHeader.textContent = `কমিশন: ${pctBengali}%`;
-  const hintEl = document.getElementById('deduct-commission-hint');
-  if (hintEl) hintEl.textContent = `মোট পণ্যমূল্যের ${pctBengali}% কমিশন`;
-
-  const statRows = document.getElementById('chalan-stat-rows');
-  const statQty = document.getElementById('chalan-stat-qty');
-  const statTotal = document.getElementById('chalan-stat-total');
-  if (statRows) statRows.textContent = toBengaliNumber(workingRows.length) + ' টি';
-  if (statQty) statQty.textContent = toBengaliNumber(totalBira);
-  if (statTotal) statTotal.textContent = '৳ ' + formatCurrencyBengali(ponnoMulya);
-
-  const footerBira = document.getElementById('chalan-total-bira-display');
-  const footerPonno = document.getElementById('chalan-ponno-mulya-display');
-  if (footerBira) footerBira.textContent = toBengaliNumber(totalBira);
-  if (footerPonno) footerPonno.textContent = '৳ ' + formatCurrencyBengali(ponnoMulya);
-
-  const inlineAfterKorton = document.getElementById('chalan-after-korton-inline');
-  if (inlineAfterKorton) inlineAfterKorton.textContent = '৳ ' + formatCurrencyBengali(afterKorton);
-
-  const summaryPonno = document.getElementById('chalan-summary-ponno');
-  const summaryBiraNote = document.getElementById('chalan-summary-bira-note');
-  const summaryKorton = document.getElementById('chalan-summary-korton');
-  const summaryKortonNote = document.getElementById('chalan-summary-korton-note');
-  const summaryAfterKorton = document.getElementById('chalan-summary-after-korton');
-  const summaryBriddhi = document.getElementById('chalan-summary-briddhi');
-  const summaryWithBriddhi = document.getElementById('chalan-summary-with-briddhi');
-  const summaryHowlad = document.getElementById('chalan-summary-howlad');
-  const summaryAfterHowlad = document.getElementById('chalan-summary-after-howlad');
-  const summarySorbomot = document.getElementById('chalan-summary-sorbomot');
-
-  if (summaryPonno) summaryPonno.textContent = '৳ ' + formatCurrencyBengali(ponnoMulya);
-  if (summaryBiraNote) summaryBiraNote.textContent = `মোট বিরা: ${toBengaliNumber(totalBira)}`;
-  if (summaryKorton) summaryKorton.textContent = '৳ ' + formatCurrencyBengali(totalDeductions);
-  if (summaryKortonNote) summaryKortonNote.textContent = `কমিশন (${pctBengali}%) + খরচ`;
-  if (summaryAfterKorton) summaryAfterKorton.textContent = '৳ ' + formatCurrencyBengali(afterKorton);
-  if (summaryHowlad) summaryHowlad.textContent = '৳ ' + formatCurrencyBengali(numHowlad);
-  if (summaryAfterHowlad) summaryAfterHowlad.textContent = '৳ ' + formatCurrencyBengali(afterHowlad);
-  if (summaryBriddhi) summaryBriddhi.textContent = '৳ ' + formatCurrencyBengali(numBriddhi);
-  if (summaryWithBriddhi) summaryWithBriddhi.textContent = '৳ ' + formatCurrencyBengali(withBriddhi);
-  if (summarySorbomot) summarySorbomot.textContent = '৳ ' + formatCurrencyBengali(sorbomot);
-
+  refreshChalanView();
   scheduleChalanPrintCopiesSync(kachiId);
+}
+
+/** Normalises typed digits to Bengali directly in the (uncontrolled) input, keeping the caret. */
+function syncInputValue(elementId: string, value: string): void {
+  const inputElem = document.getElementById(elementId) as HTMLInputElement | null;
+  if (inputElem && inputElem.value !== value) {
+    const selStart = inputElem.selectionStart;
+    inputElem.value = value;
+    if (selStart !== null) {
+      inputElem.setSelectionRange(selStart, selStart);
+    }
+  }
 }
 
 export function handleDeductionChange(field: keyof ChalanDeductions, value: string): void {
@@ -352,17 +299,7 @@ export function handleDeductionChange(field: keyof ChalanDeductions, value: stri
   if (!kachiId || !storageService.canAccessKachiForCurrentUser(storageService.findKachiById(kachiId))) return;
 
   const bengaliVal = englishToBengaliDigits(value).replace(/[^০-৯0-9.,\-]/g, '');
-  const inputElem = (field === 'commissionPercent'
-    ? document.getElementById('deduct-commission-percent-input')
-    : document.getElementById(`deduct-${field}-input`)) as HTMLInputElement | null;
-
-  if (inputElem && inputElem.value !== bengaliVal) {
-    const selStart = inputElem.selectionStart;
-    inputElem.value = bengaliVal;
-    if (selStart !== null) {
-      inputElem.setSelectionRange(selStart, selStart);
-    }
-  }
+  syncInputValue(field === 'commissionPercent' ? 'deduct-commission-percent-input' : `deduct-${field}-input`, bengaliVal);
 
   if (field === 'onnano' || field === 'kuli') {
     storageService.saveChalanDeductions(kachiId, { onnano: bengaliVal, kuli: bengaliVal });
@@ -382,25 +319,10 @@ export function handleChalanRowQtyChange(rowId: string, value: string): void {
   if (!row) return;
 
   const bengaliVal = englishToBengaliDigits(value).replace(/[^০-৯0-9.,]/g, '');
-  const inputElem = document.getElementById(`chalan-row-qty-${rowId}`) as HTMLInputElement | null;
-  if (inputElem && inputElem.value !== bengaliVal) {
-    const selStart = inputElem.selectionStart;
-    inputElem.value = bengaliVal;
-    if (selStart !== null) {
-      inputElem.setSelectionRange(selStart, selStart);
-    }
-  }
+  syncInputValue(`chalan-row-qty-${rowId}`, bengaliVal);
 
   row.quantity = bengaliVal;
   storageService.saveChalanWorkingRows(kachiId, workingRows);
-
-  const q = Number(parseBengaliOrEnglishNumber(row.quantity)) || 0;
-  const rate = Number(parseBengaliOrEnglishNumber(row.rate)) || 0;
-  const rowTotalEl = document.getElementById(`chalan-row-total-${rowId}`);
-  if (rowTotalEl) {
-    rowTotalEl.textContent = '৳ ' + formatCurrencyBengali(q * rate);
-  }
-
   updateChalanLiveCalculations(kachiId);
 }
 
@@ -507,25 +429,10 @@ export function handleChalanRowRateChange(rowId: string, value: string): void {
   if (!row) return;
 
   const bengaliVal = englishToBengaliDigits(value).replace(/[^০-৯0-9.,]/g, '');
-  const inputElem = document.getElementById(`chalan-row-rate-${rowId}`) as HTMLInputElement | null;
-  if (inputElem && inputElem.value !== bengaliVal) {
-    const selStart = inputElem.selectionStart;
-    inputElem.value = bengaliVal;
-    if (selStart !== null) {
-      inputElem.setSelectionRange(selStart, selStart);
-    }
-  }
+  syncInputValue(`chalan-row-rate-${rowId}`, bengaliVal);
 
   row.rate = bengaliVal;
   storageService.saveChalanWorkingRows(kachiId, workingRows);
-
-  const q = Number(parseBengaliOrEnglishNumber(row.quantity)) || 0;
-  const rate = Number(parseBengaliOrEnglishNumber(row.rate)) || 0;
-  const rowTotalEl = document.getElementById(`chalan-row-total-${rowId}`);
-  if (rowTotalEl) {
-    rowTotalEl.textContent = '৳ ' + formatCurrencyBengali(q * rate);
-  }
-
   updateChalanLiveCalculations(kachiId);
 }
 
@@ -553,50 +460,17 @@ export function handleChalanAddRow(): void {
 interface ChalanDagClickTrack {
   rowId: string;
   time: number;
-  timer: any;
+  timer: ReturnType<typeof setTimeout>;
 }
 
 let chalanClickTracker: ChalanDagClickTrack | null = null;
 let lastChalanDblClickTime = 0;
 let lastChalanDblClickRowId = '';
 
-export function updateChalanDagLines(kachiId: string): void {
-  const workingRows = storageService.getChalanWorkingRows(kachiId);
-  workingRows.forEach((r, idx) => {
-    const isMarked = Boolean(r.isSameDag);
-    const isGroupStart = Boolean(r.isDagGroupStart);
-
-    let connectUp = false;
-    if (isMarked && !isGroupStart && idx > 0) {
-      const prevRow = workingRows[idx - 1];
-      if (prevRow && prevRow.isSameDag) {
-        connectUp = true;
-      }
-    }
-    let connectDown = false;
-    if (isMarked && idx < workingRows.length - 1) {
-      const nextRow = workingRows[idx + 1];
-      if (nextRow && nextRow.isSameDag && !nextRow.isDagGroupStart) {
-        connectDown = true;
-      }
-    }
-
-    const dagClasses = [
-      'btn-same-dag-vertical [#chalan-items-table_&]:h-10.5! [#chalan-items-table_&]:min-h-10.5! [#chalan-items-table_&]:w-4! [#chalan-items-table_&]:min-w-4! max-lg:[#chalan-items-table_&]:h-11.5! max-lg:[#chalan-items-table_&]:min-h-11.5! max-lg:[#chalan-items-table_&]:w-4.5! max-lg:[#chalan-items-table_&]:min-w-4.5! p-0 inline-flex items-stretch justify-center w-3.5 min-w-3.5 h-8.5 min-h-8.5 bg-transparent [border:none] cursor-pointer [outline:none] relative shrink-0 [transition:background-color_0.15s_ease] hover:bg-[rgba(22,163,74,0.08)] hover:rounded-[3px] not-print:[#view-toka_&]:h-10.5 not-print:[#view-toka_&]:min-h-10.5',
-      isMarked ? 'is-active' : '',
-      isGroupStart ? 'is-group-start' : '',
-      connectUp ? 'conn-up' : '',
-      connectDown ? 'conn-down' : '',
-    ].filter(Boolean).join(' ');
-
-    const btn = document.getElementById(`chalan-same-dag-btn-${r.id}`);
-    if (btn) {
-      btn.className = dagClasses;
-      btn.title = isMarked
-        ? (isGroupStart ? 'গ্রুপ শুরু (একই দাগ)' : 'একই দাগে যুক্ত')
-        : 'একই দাগ চিহ্নিত করতে ক্লিক করুন';
-    }
-  });
+/** Same-dag markers are derived in the sheet view model; just re-render. */
+export function updateChalanDagLines(kachiId?: string): void {
+  void kachiId;
+  refreshChalanView();
 }
 
 export function handleToggleChalanSameDagMark(rowId: string, event?: Event): void {
@@ -663,12 +537,6 @@ function executeChalanSameDagDblClick(rowId: string): void {
   if (!kachiId) return;
   storageService.toggleChalanRowDagGroupStart(kachiId, rowId);
   updateChalanDagLines(kachiId);
-}
-
-if (typeof window !== 'undefined') {
-  (window as any).handleToggleChalanSameDagMark = handleToggleChalanSameDagMark;
-  (window as any).handleChalanSameDagDblClick = handleChalanSameDagDblClick;
-  (window as any).updateChalanDagLines = updateChalanDagLines;
 }
 
 export function handleChalanDeleteRow(rowId: string): void {
@@ -749,496 +617,283 @@ function getFilteredChalanHubData() {
   };
 }
 
-function buildChalanHubRowsAndFooter(
-  records: ChalanRecord[],
-  totalBira: number,
-  totalPonno: number,
-  totalGrand: number
-): { tbodyHtml: string; tfootHtml: string; loadMoreHtml: string } {
-  const visibleRecords = records.slice(0, chalanHubRenderLimit);
-  const remaining = records.length - visibleRecords.length;
+// ---------------------------------------------------------------------------
+// View models (pure, no DOM) consumed by the React components
+// ---------------------------------------------------------------------------
 
-  const tbodyHtml =
-    records.length === 0
-      ? `
-        <tr>
-          <td colspan="10" style="text-align: center; padding: 36px 20px; color: #64748b; background: #f8fafc;">
-            <div style="font-size: 28px; margin-bottom: 6px;">${icon('fileText')}</div>
-            <div style="font-weight: 700; font-size: 15px; color: #334155;">কোনো চালান পাওয়া যায়নি</div>
-            <div style="font-size: 13px; color: #94a3b8; margin-top: 4px;">নির্বাচিত ফিল্টার বা সার্চ দিয়ে কোনো চালান মিলেনি।</div>
-          </td>
-        </tr>
-      `
-      : visibleRecords
-          .map((rec, rIdx) => {
-            const bg = rIdx % 2 === 0 ? '#ffffff' : '#fafaf9';
-            const sName = rec.supplierInfo.name || rec.kachiName;
-            const sPhone = rec.supplierInfo.phone ? toBengaliNumber(rec.supplierInfo.phone) : '';
-            const sAddr = rec.supplierInfo.address || '';
+export type ChalanRoleBanner =
+  | { kind: 'admin'; label: string }
+  | { kind: 'moderator'; canViewAll: boolean }
+  | { kind: 'staff'; staffName: string };
 
-            return `
-              <tr style="border-bottom: 1px solid #f1f5f9; background: ${bg};" onmouseover="this.style.background='#f0fdf4';" onmouseout="this.style.background='${bg}';">
-                <td style="text-align: center; padding: 10px 12px; font-weight: 800; color: #166534;">
-                  <span style="background: #eefdf2; border: 1px solid #86efac; padding: 2px 8px; border-radius: 4px; font-size: 12.5px;">
-                    ${escapeHtml(rec.chalanNo)}
-                  </span>
-                </td>
-                <td style="text-align: center; padding: 10px 12px; font-size: 12.5px; font-weight: 600; color: #475569;">
-                  ${escapeHtml(rec.date)}
-                </td>
-                <td style="padding: 10px 12px; font-weight: 700; color: #0f172a;">
-                  ${escapeHtml(rec.kachiName)}
-                </td>
-                <td style="padding: 10px 12px; font-weight: 700; color: #0369a1;">
-                  ${icon('user')} ${escapeHtml(rec.assignedStaffName)}
-                </td>
-                <td style="padding: 10px 12px;">
-                  <div style="font-weight: 700; color: #0f172a;">${escapeHtml(sName)}</div>
-                  ${sAddr ? `<div style="font-size: 11.5px; color: #64748b;">${icon('mapPin')} ${escapeHtml(sAddr)}</div>` : ''}
-                  ${sPhone ? `<div style="font-size: 11.5px; color: #64748b;">${icon('phone')} ${sPhone}</div>` : ''}
-                </td>
-                <td style="text-align: right; padding: 10px 12px; font-weight: 800; color: #0f172a;">
-                  ${toBengaliNumber(rec.totalBira)}
-                </td>
-                <td style="text-align: right; padding: 10px 12px; font-weight: 700; color: #475569;">
-                  ৳ ${formatCurrencyBengali(rec.ponnoMulya)}
-                </td>
-                <td style="text-align: right; padding: 10px 12px; font-weight: 700; color: #b91c1c;">
-                  ৳ ${formatCurrencyBengali(rec.totalDeductions)}
-                </td>
-                <td style="text-align: right; padding: 10px 12px; font-weight: 800; font-size: 15px; color: #15803d;">
-                  ৳ ${formatCurrencyBengali(rec.grandTotal)}
-                </td>
-                <td style="text-align: center; padding: 10px 12px;">
-                  <div style="display: inline-flex; gap: 6px; align-items: center;">
-                    <button
-                      type="button"
-                      class="btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]"
-                      onclick="window.openChalanSheet('${escapeHtml(rec.kachiId)}')"
-                      style="padding: 4px 9px; font-size: 12px; font-weight: 700;"
-                      title="এই চালানটি খুলুন ও বিস্তারিত দেখুন"
-                    >
-                      খুলুন
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
-                      onclick="window.printChalanDirect('${escapeHtml(rec.kachiId)}')"
-                      style="padding: 4px 9px; font-size: 12px; font-weight: 700;"
-                      title="এই চালানটি সরাসরি প্রিন্ট করুন"
-                    >
-                      ${icon('printer')} প্রিন্ট
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            `;
-          })
-          .join('');
-
-  const tfootHtml = `
-    <tr style="background: #f0fdf4; border-top: 2px solid #86efac; font-weight: 800;">
-      <td colspan="5" style="text-align: right; padding: 12px 14px; font-size: 14px; color: #166534;">
-        সর্বমোট (${toBengaliNumber(records.length)}টি চালান):
-      </td>
-      <td style="text-align: right; padding: 12px 14px; font-size: 15px; color: #0284c7;">
-        ${toBengaliNumber(totalBira)}
-      </td>
-      <td style="text-align: right; padding: 12px 14px; font-size: 14px; color: #475569;">
-        ৳ ${formatCurrencyBengali(totalPonno)}
-      </td>
-      <td></td>
-      <td style="text-align: right; padding: 12px 14px; font-size: 16px; color: #15803d;">
-        ৳ ${formatCurrencyBengali(totalGrand)}
-      </td>
-      <td></td>
-    </tr>
-  `;
-
-  const loadMoreHtml =
-    remaining > 0
-      ? `
-        <div style="padding: 12px; text-align: center; background: #f8fafc; border-top: 1px solid #e2e8f0;">
-          <button
-            type="button"
-            class="btn btn-secondary btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-7 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
-            onclick="window.loadMoreChalanHubRows()"
-            style="font-weight: 700; color: #166534; border-color: #86efac; background: #f0fdf4; padding: 6px 18px;"
-          >
-            আরও ${toBengaliNumber(remaining)}টি চালান দেখুন (${toBengaliNumber(visibleRecords.length)}/${toBengaliNumber(records.length)})
-          </button>
-        </div>
-      `
-      : '';
-
-  return { tbodyHtml, tfootHtml, loadMoreHtml };
+export interface ChalanHubViewModel {
+  roleBanner: ChalanRoleBanner;
+  arotBannerLine: string;
+  isSuperAdmin: boolean;
+  isModeratorPermsOpen: boolean;
+  modPerms: ChalanPermissionConfig;
+  canViewAll: boolean;
+  staffList: string[];
+  dateFilterMode: ChalanDateFilterMode;
+  customDate: string;
+  dateRange: { from: string; to: string };
+  staffFilter: string;
+  searchQuery: string;
+  records: ChalanRecord[];
+  visibleRecords: ChalanRecord[];
+  remaining: number;
+  totalChalans: number;
+  totalBira: number;
+  totalPonno: number;
+  totalGrand: number;
 }
 
-function renderChalanHubRowsOnly(): void {
-  const tbody = document.getElementById('chalan-hub-tbody');
-  const tfoot = document.getElementById('chalan-hub-tfoot');
-  if (!tbody || !tfoot) {
-    renderChalanHub();
-    return;
-  }
-
-  const { records, totalChalans, totalBira, totalPonno, totalGrand } = getFilteredChalanHubData();
-  const { tbodyHtml, tfootHtml, loadMoreHtml } = buildChalanHubRowsAndFooter(records, totalBira, totalPonno, totalGrand);
-
-  tbody.innerHTML = tbodyHtml;
-  tfoot.innerHTML = tfootHtml;
-
-  const loadMoreWrap = document.getElementById('chalan-hub-load-more-wrap');
-  if (loadMoreWrap) loadMoreWrap.innerHTML = loadMoreHtml;
-
-  const statCount = document.getElementById('chalan-hub-stat-count');
-  const statBira = document.getElementById('chalan-hub-stat-bira');
-  const statPonno = document.getElementById('chalan-hub-stat-ponno');
-  const statGrand = document.getElementById('chalan-hub-stat-grand');
-  if (statCount) statCount.textContent = `${toBengaliNumber(totalChalans)} টি`;
-  if (statBira) statBira.textContent = `${toBengaliNumber(totalBira)} বীরা`;
-  if (statPonno) statPonno.textContent = `৳ ${formatCurrencyBengali(totalPonno)}`;
-  if (statGrand) statGrand.textContent = `৳ ${formatCurrencyBengali(totalGrand)}`;
-}
-
-export function renderChalanHub(): void {
-  const container = document.getElementById('chalan-hub-container');
-  if (!container) return;
-
+export function getChalanHubViewModel(): ChalanHubViewModel {
   const currentUserRole = storageService.getCurrentUserRole();
   const authUser = authService.getCurrentUser();
   const activeStaff = storageService.getActiveAuthorName();
   const canViewAll = storageService.canUserViewAllChalans(currentUserRole);
-  const modPerms = storageService.getModeratorChalanPermissions();
-
   const { records, totalChalans, totalBira, totalPonno, totalGrand } = getFilteredChalanHubData();
-  const { tbodyHtml, tfootHtml, loadMoreHtml } = buildChalanHubRowsAndFooter(records, totalBira, totalPonno, totalGrand);
+  const visibleRecords = records.slice(0, chalanHubRenderLimit);
 
-  const allStaff = storageService.getStaffList();
-  const staffOptionsHtml = allStaff
-    .map((s) => `<option value="${escapeHtml(s)}" ${chalanStaffFilterVal === s ? 'selected' : ''}>${escapeHtml(s)}</option>`)
-    .join('');
-
-  // Role banner text
-  let roleBannerHtml = '';
   const isAdminBanner = authUser
     ? authUser.role === 'platform_super_admin' || authUser.role === 'arot_admin'
     : currentUserRole === 'super_admin';
   const isModBanner = authUser ? authUser.role === 'moderator' : currentUserRole === 'moderator';
-  if (isAdminBanner) {
-    roleBannerHtml = `
-      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-        <span class="role-badge badge-admin py-0.5 px-1.5 text-[11px] font-bold rounded-sm bg-[#f1f5f9] text-[#334155] [&.badge-admin]:bg-[#fef3c7] [&.badge-admin]:text-[#92400e] [&.badge-admin]:[border:1px_solid_#fde68a] [&.badge-employee]:bg-[#e0f2fe] [&.badge-employee]:text-[#0369a1] [&.badge-employee]:[border:1px_solid_#bae6fd] print:hidden!" style="font-size: 12.5px; padding: 4px 10px;">${authUser?.role === 'arot_admin' ? 'আড়ত অ্যাডমিন' : 'সুপার অ্যাডমিন'}</span>
-        <span style="font-size: 13px; font-weight: 700; color: #166534; background: #f0fdf4; border: 1px solid #86efac; padding: 3px 8px; border-radius: 5px;">
-          আড়তের সকল স্টাফের কেন্দ্রীয় চালান সংরক্ষণাগার (View All Staff Chalan)
-        </span>
-      </div>
-    `;
-  } else if (isModBanner) {
-    roleBannerHtml = `
-      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-        <span class="role-badge py-0.5 px-1.5 text-[11px] font-bold rounded-sm bg-[#f1f5f9] text-[#334155] [&.badge-admin]:bg-[#fef3c7] [&.badge-admin]:text-[#92400e] [&.badge-admin]:[border:1px_solid_#fde68a] [&.badge-employee]:bg-[#e0f2fe] [&.badge-employee]:text-[#0369a1] [&.badge-employee]:[border:1px_solid_#bae6fd] print:hidden!" style="background: #0284c7; color: #ffffff; font-size: 12.5px; padding: 4px 10px;">মডারেটর</span>
-        <span style="font-size: 13px; font-weight: 700; color: ${canViewAll ? '#166534' : '#b45309'}; background: ${canViewAll ? '#f0fdf4' : '#fffbeb'}; border: 1px solid ${canViewAll ? '#86efac' : '#fde68a'}; padding: 3px 8px; border-radius: 5px;">
-          ${canViewAll ? 'অনুমতিপ্রাপ্ত: সকল স্টাফের চালান দর্শন সক্রিয় (View All Staff Chalan)' : 'অনুমতি নেই: শুধুমাত্র নিজস্ব চালান দর্শন (View Own Chalan)'}
-        </span>
-      </div>
-    `;
+  const roleBanner: ChalanRoleBanner = isAdminBanner
+    ? { kind: 'admin', label: authUser?.role === 'arot_admin' ? 'আড়ত অ্যাডমিন' : 'সুপার অ্যাডমিন' }
+    : isModBanner
+      ? { kind: 'moderator', canViewAll }
+      : { kind: 'staff', staffName: activeStaff };
+
+  return {
+    roleBanner,
+    arotBannerLine: storageService.getFormattedArotBannerLine(),
+    isSuperAdmin: currentUserRole === 'super_admin',
+    isModeratorPermsOpen,
+    modPerms: storageService.getModeratorChalanPermissions(),
+    canViewAll,
+    staffList: storageService.getStaffList(),
+    dateFilterMode: chalanDateFilterMode,
+    customDate: chalanCustomDateVal,
+    dateRange: chalanDateRangeVal,
+    staffFilter: chalanStaffFilterVal,
+    searchQuery: chalanSearchQueryVal,
+    records,
+    visibleRecords,
+    remaining: records.length - visibleRecords.length,
+    totalChalans,
+    totalBira,
+    totalPonno,
+    totalGrand,
+  };
+}
+
+export interface ChalanSourceRowVM {
+  id: string;
+  dag: string;
+  customer: string;
+  quantity: number;
+  rate: number;
+  total: number;
+}
+
+export interface ChalanWorkingRowVM {
+  id: string;
+  qtyDisplay: string;
+  rateDisplay: string;
+  total: number;
+  isMarked: boolean;
+  isGroupStart: boolean;
+  connectUp: boolean;
+  connectDown: boolean;
+}
+
+export interface ChalanSheetViewModel {
+  kachi: Kachi;
+  kachis: Kachi[];
+  roleTag: { label: string; isAdmin: boolean };
+  dateSubtitle: string;
+  arotBannerLine: string;
+  supplier: { name: string; phone: string; address: string };
+  sourceRows: ChalanSourceRowVM[];
+  sourceTotalBira: number;
+  sourceTotalAmount: number;
+  workingRows: ChalanWorkingRowVM[];
+  /** Initial (Bengali) values of the deduction inputs, keyed by input field. */
+  deductionInputs: Record<string, string>;
+  commissionPct: number;
+  totalBira: number;
+  ponnoMulya: number;
+  commission: number;
+  totalDeductions: number;
+  afterKorton: number;
+  howlad: number;
+  afterHowlad: number;
+  briddhi: number;
+  withBriddhi: number;
+  sorbomot: number;
+  printBusy: boolean;
+  printError: string;
+}
+
+function displayVal(val: unknown): string {
+  return val !== '' && val !== undefined && val !== null ? toBengaliNumber(val as string | number) : '';
+}
+
+export function getChalanSheetViewModel(): ChalanSheetViewModel | null {
+  const kachi = chalanSheetKachiId ? storageService.findKachiById(chalanSheetKachiId) : undefined;
+  if (!kachi || !storageService.canAccessKachiForCurrentUser(kachi)) return null;
+
+  const kachis = storageService
+    .getKachis()
+    .filter((k) => !k.isVoided && storageService.canAccessKachiForCurrentUser(k));
+
+  const currentUserRole = storageService.getCurrentUserRole();
+  const authUser = authService.getCurrentUser();
+  let roleTag: { label: string; isAdmin: boolean };
+  if (authUser?.role === 'platform_super_admin') {
+    roleTag = { label: authService.isReadOnlyInspection() ? 'সুপার অ্যাডমিন (রিড-অনলি)' : 'সুপার অ্যাডমিন (সম্পাদনা)', isAdmin: true };
+  } else if (authUser?.role === 'arot_admin' || currentUserRole === 'super_admin') {
+    roleTag = { label: 'আড়ত অ্যাডমিন', isAdmin: true };
+  } else if (authUser?.role === 'moderator' || currentUserRole === 'moderator') {
+    roleTag = { label: 'মডারেটর', isAdmin: false };
   } else {
-    roleBannerHtml = `
-      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-        <span class="role-badge badge-employee py-0.5 px-1.5 text-[11px] font-bold rounded-sm bg-[#f1f5f9] text-[#334155] [&.badge-admin]:bg-[#fef3c7] [&.badge-admin]:text-[#92400e] [&.badge-admin]:[border:1px_solid_#fde68a] [&.badge-employee]:bg-[#e0f2fe] [&.badge-employee]:text-[#0369a1] [&.badge-employee]:[border:1px_solid_#bae6fd] print:hidden!" style="font-size: 12.5px; padding: 4px 10px;">স্টাফ / লেখক: ${escapeHtml(activeStaff)}</span>
-        <span style="font-size: 13px; font-weight: 700; color: #166534; background: #f0fdf4; border: 1px solid #86efac; padding: 3px 8px; border-radius: 5px;">
-          শুধুমাত্র আপনার তৈরি করা কাঁচির চালান (View Own Chalan)
-        </span>
-      </div>
-    `;
+    roleTag = { label: 'স্টাফ', isAdmin: false };
   }
 
-  container.innerHTML = `
-    <div class="ledger-paper-card p-6 bg-[#ffffff] [border:1px_solid_#cbd5e1] [&&]:rounded-lg mb-6 [box-shadow:0_1px_4px_rgba(0,0,0,0.05)]" style="margin-bottom: 24px; padding: 22px;">
-      <!-- Header -->
-      <div class="ledger-paper-header gap-3 flex flex-col pb-4 [border-bottom:1px_solid_#e2e8f0] mb-4.5 sm:flex-row sm:justify-between sm:items-center" style="border-bottom: 2px solid #86efac; padding-bottom: 16px; margin-bottom: 20px;">
-        <div>
-          <div style="margin-bottom: 6px;">
-            ${roleBannerHtml}
-          </div>
-          <div style="font-size: 13.5px; font-weight: 700; color: #15803d; margin-bottom: 2px;">
-            ${escapeHtml(storageService.getFormattedArotBannerLine())}
-          </div>
-          <h2 class="ledger-paper-title text-[22px] font-bold text-[#0f172a]" style="color: #14532d; font-size: 24px;">কেন্দ্রীয় আড়ত চালান ব্যবস্থাপনা ও আর্কাইভ</h2>
-          <p class="ledger-paper-subtitle text-[13.5px] text-[#64748b]" style="font-size: 13.5px; color: #475569;">
-            আড়তের সকল স্টাফের তৈরি করা বিক্রয় চালানের কেন্দ্রীয় ডিজিটাল সংরক্ষণ ও পুনঃমুদ্রণ
-          </p>
-        </div>
-        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-          ${currentUserRole === 'super_admin' ? `
-            <button
-              type="button"
-              class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
-              onclick="window.toggleModeratorPermsPanel()"
-              style="font-weight: 700; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;"
-            >
-              ${icon('settings')} মডারেটর পারমিশন সেটিংস ${isModeratorPermsOpen ? '▲' : '▼'}
-            </button>
-          ` : ''}
-          <button
-            type="button"
-            class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
-            onclick="window.switchView('toka')"
-            style="font-weight: 700; font-size: 13px;"
-          >
-            ← দৈনিক টোকায় ফিরুন
-          </button>
-        </div>
-      </div>
+  const supplierInfo = storageService.getChalanSupplierInfo(kachi.id);
+  const cleanMetaPhone = (supplierInfo.phone || '').trim() === '০১XXXXXXXXX' ? '' : (supplierInfo.phone || '').trim();
 
-      <!-- Admin Moderator Permission Config Panel -->
-      ${currentUserRole === 'super_admin' && isModeratorPermsOpen ? `
-        <div style="background: #faf5ff; border: 1.5px solid #d8b4fe; border-radius: 8px; padding: 16px 20px; margin-bottom: 22px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px dashed #d8b4fe; padding-bottom: 8px;">
-            <h4 style="font-size: 15px; font-weight: 800; color: #581c87; margin: 0;">
-              ${icon('shield')} মডারেটর (Moderator) ভূমিকা পারমিশন নিয়ন্ত্রণ
-            </h4>
-            <span style="font-size: 12px; color: #6b21a8; font-weight: 600;">সুপার অ্যাডমিন দ্বারা সংরক্ষিত</span>
-          </div>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px;">
-            <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #3b0764; cursor: pointer;">
-              <input
-                type="checkbox"
-                ${modPerms.canViewAllStaffChalan ? 'checked' : ''}
-                onchange="window.handleToggleModeratorPerm('canViewAllStaffChalan', this.checked)"
-                style="width: 17px; height: 17px; cursor: pointer;"
-              />
-              <span>সকল স্টাফের চালান দেখতে পারবে (View All Staff Chalan)</span>
-            </label>
-            <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #3b0764; cursor: pointer;">
-              <input
-                type="checkbox"
-                ${modPerms.canCreateChalan ? 'checked' : ''}
-                onchange="window.handleToggleModeratorPerm('canCreateChalan', this.checked)"
-                style="width: 17px; height: 17px; cursor: pointer;"
-              />
-              <span>নতুন চালান তৈরি করতে পারবে (Create Chalan)</span>
-            </label>
-            <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #3b0764; cursor: pointer;">
-              <input
-                type="checkbox"
-                ${modPerms.canEditChalan ? 'checked' : ''}
-                onchange="window.handleToggleModeratorPerm('canEditChalan', this.checked)"
-                style="width: 17px; height: 17px; cursor: pointer;"
-              />
-              <span>চালান এডিট করতে পারবে (Edit Chalan)</span>
-            </label>
-            <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #3b0764; cursor: pointer;">
-              <input
-                type="checkbox"
-                ${modPerms.canDeleteChalan ? 'checked' : ''}
-                onchange="window.handleToggleModeratorPerm('canDeleteChalan', this.checked)"
-                style="width: 17px; height: 17px; cursor: pointer;"
-              />
-              <span>চালান বাতিল / মুছতে পারবে (Delete Chalan)</span>
-            </label>
-            <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #3b0764; cursor: pointer;">
-              <input
-                type="checkbox"
-                ${modPerms.canPrintChalan ? 'checked' : ''}
-                onchange="window.handleToggleModeratorPerm('canPrintChalan', this.checked)"
-                style="width: 17px; height: 17px; cursor: pointer;"
-              />
-              <span>চালান প্রিন্ট করতে পারবে (Print Chalan)</span>
-            </label>
-          </div>
-        </div>
-      ` : ''}
+  const restrictSourceRows =
+    authService.isAuthenticated() &&
+    !storageService.canUserViewAllChalans(currentUserRole) &&
+    !authService.canAccessOwnedRecord(kachi);
+  let sourceTotalBira = 0;
+  let sourceTotalAmount = 0;
+  const sourceRows: ChalanSourceRowVM[] = kachi.rows
+    .filter((r) => !r.isVoided && (!restrictSourceRows || storageService.canAccessRowForCurrentUser(r)))
+    .map((r, idx) => {
+      const q = Number(parseBengaliOrEnglishNumber(r.quantity)) || 0;
+      const rate = Number(parseBengaliOrEnglishNumber(r.rate)) || 0;
+      sourceTotalBira += q;
+      sourceTotalAmount += q * rate;
+      return {
+        id: r.id || `src-${idx}`,
+        dag: r.biraToka ? toBengaliNumber(r.biraToka) : '-',
+        customer: r.customer || 'নাম নেই',
+        quantity: q,
+        rate,
+        total: q * rate,
+      };
+    });
 
-      <!-- Stats Bar -->
-      <div class="ledger-stats-bar py-3.5 px-4 gap-3 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] bg-[#f8fafc] [border:1px_solid_#e2e8f0] [&&]:rounded-md mb-5 print:hidden!" style="background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 8px; padding: 16px 20px; margin-bottom: 22px;">
-        <div class="ledger-stat-box gap-0.5 flex flex-col">
-          <span class="ledger-stat-label text-[12px] text-[#64748b] font-medium" style="color: #166534; font-weight: 700;">মোট চালান সংখ্যা</span>
-          <span class="ledger-stat-val text-[17px] font-bold text-[#0f172a]" id="chalan-hub-stat-count" style="color: #0f172a; font-size: 22px;">${toBengaliNumber(totalChalans)} টি</span>
-        </div>
-        <div class="ledger-stat-box gap-0.5 flex flex-col">
-          <span class="ledger-stat-label text-[12px] text-[#64748b] font-medium" style="color: #166534; font-weight: 700;">মোট বিক্রিত বিরা</span>
-          <span class="ledger-stat-val text-[17px] font-bold text-[#0f172a]" id="chalan-hub-stat-bira" style="color: #0284c7; font-size: 22px; font-weight: 800;">${toBengaliNumber(totalBira)} বীরা</span>
-        </div>
-        <div class="ledger-stat-box gap-0.5 flex flex-col">
-          <span class="ledger-stat-label text-[12px] text-[#64748b] font-medium" style="color: #166534; font-weight: 700;">সর্বমোট পণ্যমূল্য</span>
-          <span class="ledger-stat-val text-[17px] font-bold text-[#0f172a]" id="chalan-hub-stat-ponno" style="color: #059669; font-size: 22px; font-weight: 800;">৳ ${formatCurrencyBengali(totalPonno)}</span>
-        </div>
-        <div class="ledger-stat-box gap-0.5 flex flex-col">
-          <span class="ledger-stat-label text-[12px] text-[#64748b] font-medium" style="color: #166534; font-weight: 700;">সর্বমোট চালানের টাকা</span>
-          <span class="ledger-stat-val text-[17px] font-bold text-[#0f172a]" id="chalan-hub-stat-grand" style="color: #15803d; font-size: 24px; font-weight: 800;">৳ ${formatCurrencyBengali(totalGrand)}</span>
-        </div>
-      </div>
+  const rows = storageService.getChalanWorkingRows(kachi.id);
+  let totalBira = 0;
+  let ponnoMulya = 0;
+  const workingRows: ChalanWorkingRowVM[] = rows.map((r, idx) => {
+    const q = Number(parseBengaliOrEnglishNumber(r.quantity)) || 0;
+    const rate = Number(parseBengaliOrEnglishNumber(r.rate)) || 0;
+    totalBira += q;
+    ponnoMulya += q * rate;
+    const isMarked = Boolean(r.isSameDag);
+    const isGroupStart = Boolean(r.isDagGroupStart);
+    const prevRow = idx > 0 ? rows[idx - 1] : undefined;
+    const nextRow = idx < rows.length - 1 ? rows[idx + 1] : undefined;
+    return {
+      id: r.id,
+      qtyDisplay: displayVal(r.quantity),
+      rateDisplay: displayVal(r.rate),
+      total: q * rate,
+      isMarked,
+      isGroupStart,
+      connectUp: isMarked && !isGroupStart && Boolean(prevRow?.isSameDag),
+      connectDown: isMarked && Boolean(nextRow?.isSameDag && !nextRow.isDagGroupStart),
+    };
+  });
 
-      <!-- Filters & Search Bar -->
-      <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 14px 18px; margin-bottom: 20px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;">
-          <!-- Date Filter Segment -->
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <span style="font-size: 13px; font-weight: 700; color: #166534;">${icon('calendar')} তারিখ ফিল্টার:</span>
-            <div style="display: inline-flex; border: 1.5px solid #16a34a; border-radius: 6px; overflow: hidden; background: #ffffff;">
-              <button
-                type="button"
-                class="btn-date-filter not-print:[#view-toka_&]:py-1.5! not-print:[#view-toka_&]:px-3.5! not-print:[#view-toka_&]:text-[14.5px]! not-print:[#view-toka_&]:font-bold!"
-                onclick="window.setChalanDateFilterMode('today')"
-                style="border: none; background: ${chalanDateFilterMode === 'today' ? '#15803d' : 'transparent'}; color: ${chalanDateFilterMode === 'today' ? '#ffffff' : '#166534'}; padding: 5px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer;"
-              >
-                আজকের চালান
-              </button>
-              <button
-                type="button"
-                class="btn-date-filter not-print:[#view-toka_&]:py-1.5! not-print:[#view-toka_&]:px-3.5! not-print:[#view-toka_&]:text-[14.5px]! not-print:[#view-toka_&]:font-bold!"
-                onclick="window.setChalanDateFilterMode('all')"
-                style="border: none; background: ${chalanDateFilterMode === 'all' ? '#15803d' : 'transparent'}; color: ${chalanDateFilterMode === 'all' ? '#ffffff' : '#166534'}; padding: 5px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer;"
-              >
-                সব চালান
-              </button>
-              <button
-                type="button"
-                class="btn-date-filter not-print:[#view-toka_&]:py-1.5! not-print:[#view-toka_&]:px-3.5! not-print:[#view-toka_&]:text-[14.5px]! not-print:[#view-toka_&]:font-bold!"
-                onclick="window.setChalanDateFilterMode('custom')"
-                style="border: none; background: ${chalanDateFilterMode === 'custom' ? '#15803d' : 'transparent'}; color: ${chalanDateFilterMode === 'custom' ? '#ffffff' : '#166534'}; padding: 5px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer;"
-              >
-                নির্দিষ্ট তারিখ
-              </button>
-              <button
-                type="button"
-                class="btn-date-filter not-print:[#view-toka_&]:py-1.5! not-print:[#view-toka_&]:px-3.5! not-print:[#view-toka_&]:text-[14.5px]! not-print:[#view-toka_&]:font-bold!"
-                onclick="window.setChalanDateFilterMode('range')"
-                style="border: none; background: ${chalanDateFilterMode === 'range' ? '#15803d' : 'transparent'}; color: ${chalanDateFilterMode === 'range' ? '#ffffff' : '#166534'}; padding: 5px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer;"
-              >
-                তারিখের পরিসীমা (Range)
-              </button>
-            </div>
+  const deductions = storageService.getChalanDeductions(kachi.id);
+  const rawPct = deductions.commissionPercent !== undefined && deductions.commissionPercent !== ''
+    ? Number(parseBengaliOrEnglishNumber(deductions.commissionPercent))
+    : 12;
+  const pct = !isNaN(rawPct) && rawPct >= 0 ? rawPct : 12;
+  const commission = calculateChalanCommission(ponnoMulya, pct);
+  const totalDeductions = calculateTotalChalanDeductions(commission, deductions);
+  const afterKorton = calculateChalanAfterKorton(ponnoMulya, totalDeductions);
+  const numHowlad = Number(parseBengaliOrEnglishNumber(deductions.howlad)) || 0;
+  const numBriddhi = Number(parseBengaliOrEnglishNumber(deductions.briddhi)) || 0;
 
-            <!-- Custom Date Input -->
-            ${chalanDateFilterMode === 'custom' ? `
-              <div style="display: inline-flex; align-items: center; gap: 6px;">
-                <input
-                  type="text"
-                  id="chalan-custom-date-input"
-                  class="input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
-                  placeholder="DD/MM/YYYY"
-                  value="${escapeHtml(chalanCustomDateVal)}"
-                  onchange="window.applyChalanCustomDate(this.value)"
-                  style="width: 125px; padding: 4px 8px; font-size: 12.5px; font-weight: 700;"
-                />
-              </div>
-            ` : ''}
+  const deductionInputs: Record<string, string> = {
+    commissionPercent: deductions.commissionPercent !== undefined && deductions.commissionPercent !== ''
+      ? toBengaliNumber(deductions.commissionPercent)
+      : '১২',
+    briddhi: deductions.briddhi !== undefined && deductions.briddhi !== null ? toBengaliNumber(deductions.briddhi) : '',
+    howlad: deductions.howlad !== undefined && deductions.howlad !== null ? toBengaliNumber(deductions.howlad) : '',
+  };
+  CHALAN_EXPENSE_FIELDS.forEach(({ key }) => {
+    const val = deductions[key];
+    deductionInputs[key] = val !== undefined && val !== null ? toBengaliNumber(val as string | number) : '';
+  });
 
-            <!-- Date Range Inputs -->
-            ${chalanDateFilterMode === 'range' ? `
-              <div style="display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                <input
-                  type="text"
-                  id="chalan-range-from-input"
-                  class="input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
-                  placeholder="শুরু: DD/MM/YYYY"
-                  value="${escapeHtml(chalanDateRangeVal.from)}"
-                  style="width: 135px; padding: 4px 8px; font-size: 12px; font-weight: 700;"
-                />
-                <span style="font-size: 12px; font-weight: 700;">থেকে</span>
-                <input
-                  type="text"
-                  id="chalan-range-to-input"
-                  class="input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
-                  placeholder="শেষ: DD/MM/YYYY"
-                  value="${escapeHtml(chalanDateRangeVal.to)}"
-                  style="width: 135px; padding: 4px 8px; font-size: 12px; font-weight: 700;"
-                />
-                <button
-                  type="button"
-                  class="btn btn-secondary btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-7 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
-                  onclick="window.applyChalanDateRange((document.getElementById('chalan-range-from-input') as HTMLInputElement).value, (document.getElementById('chalan-range-to-input') as HTMLInputElement).value)"
-                  style="padding: 4px 10px; font-size: 12px;"
-                >
-                  ফিল্টার
-                </button>
-              </div>
-            ` : ''}
-          </div>
+  return {
+    kachi,
+    kachis,
+    roleTag,
+    dateSubtitle: chalanSheetDateSubtitle,
+    arotBannerLine: storageService.getFormattedArotBannerLine(),
+    supplier: {
+      name: supplierInfo.name || '',
+      phone: cleanMetaPhone ? toBengaliNumber(cleanMetaPhone) : '',
+      address: supplierInfo.address || '',
+    },
+    sourceRows,
+    sourceTotalBira,
+    sourceTotalAmount,
+    workingRows,
+    deductionInputs,
+    commissionPct: pct,
+    totalBira,
+    ponnoMulya,
+    commission,
+    totalDeductions,
+    afterKorton,
+    howlad: numHowlad,
+    afterHowlad: calculateChalanAfterHowlad(afterKorton, numHowlad),
+    briddhi: numBriddhi,
+    withBriddhi: calculateChalanWithBriddhi(afterKorton, numBriddhi),
+    sorbomot: calculateChalanGrandTotal(ponnoMulya, totalDeductions, numBriddhi, numHowlad),
+    printBusy: chalanPrintBusy,
+    printError: chalanPrintError,
+  };
+}
 
-          <!-- Staff Dropdown (if authorized) -->
-          ${canViewAll ? `
-            <div style="display: flex; align-items: center; gap: 8px;">
-              <span style="font-size: 13px; font-weight: 700; color: #166534;">লেখক/স্টাফ:</span>
-              <select
-                id="chalan-staff-filter-select"
-                class="input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
-                onchange="window.setChalanStaffFilter(this.value)"
-                style="padding: 5px 10px; font-size: 13px; font-weight: 700; cursor: pointer; min-width: 130px;"
-              >
-                <option value="all" ${chalanStaffFilterVal === 'all' ? 'selected' : ''}>সব স্টাফ (আড়ত)</option>
-                ${staffOptionsHtml}
-              </select>
-            </div>
-          ` : ''}
-        </div>
+export interface ChalanScreenState {
+  mode: 'hub' | 'sheet';
+  mountKey: number;
+}
 
-        <!-- Live Search Box -->
-        <div style="margin-top: 12px; display: flex; gap: 10px; align-items: center;">
-          <input
-            type="text"
-            id="chalan-search-input"
-            class="input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
-            placeholder="চালান নং, কাঁচির নাম, মহাজন, ঠিকানা, মোবাইল বা স্টাফের নাম দিয়ে খুঁজুন..."
-            value="${escapeHtml(chalanSearchQueryVal)}"
-            oninput="window.setChalanSearchQuery(this.value)"
-            style="flex: 1; padding: 8px 12px; font-size: 13.5px; font-weight: 600; border-radius: 6px;"
-          />
-          <button
-            type="button"
-            id="chalan-search-reset-btn"
-            class="btn btn-secondary btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-7 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
-            onclick="window.setChalanSearchQuery('')"
-            style="padding: 6px 12px; font-size: 12px; display: ${chalanSearchQueryVal ? 'inline-flex' : 'none'};"
-          >
-            রিসেট
-          </button>
-        </div>
-      </div>
+export function getChalanScreenState(): ChalanScreenState {
+  return { mode: chalanActiveSubView, mountKey: chalanMountKey };
+}
 
-      <!-- Chalan Table -->
-      <div style="border: 1.5px solid #cbd5e1; border-radius: 8px; overflow-x: auto; background: #ffffff;">
-        <table style="width: 100%; border-collapse: collapse; font-size: 13.5px;">
-          <thead>
-            <tr style="background: #f1f5f9; color: #1e293b; border-bottom: 1.5px solid #cbd5e1;">
-              <th style="padding: 10px 12px; width: 110px; text-align: center; font-weight: 800;">চালান নং</th>
-              <th style="padding: 10px 12px; width: 120px; text-align: center; font-weight: 800;">তারিখ</th>
-              <th style="padding: 10px 12px; width: 130px; text-align: left; font-weight: 800;">কাঁচির নাম</th>
-              <th style="padding: 10px 12px; width: 110px; text-align: left; font-weight: 800;">লেখক / স্টাফ</th>
-              <th style="padding: 10px 12px; text-align: left; font-weight: 800;">মহাজন / পার্টি</th>
-              <th style="padding: 10px 12px; width: 85px; text-align: right; font-weight: 800;">মোট বিরা</th>
-              <th style="padding: 10px 12px; width: 110px; text-align: right; font-weight: 800;">পণ্যমূল্য</th>
-              <th style="padding: 10px 12px; width: 110px; text-align: right; font-weight: 800;">কর্তন</th>
-              <th style="padding: 10px 12px; width: 130px; text-align: right; font-weight: 800; color: #15803d;">সর্বমোট টাকা</th>
-              <th style="padding: 10px 12px; width: 160px; text-align: center; font-weight: 800;">অ্যাকশন</th>
-            </tr>
-          </thead>
-          <tbody id="chalan-hub-tbody">
-            ${tbodyHtml}
-          </tbody>
-          <tfoot id="chalan-hub-tfoot">
-            ${tfootHtml}
-          </tfoot>
-        </table>
-        <div id="chalan-hub-load-more-wrap">${loadMoreHtml}</div>
-      </div>
-    </div>
-  `;
+/** Re-renders the hub (filters/permissions changed). */
+export function renderChalanHub(): void {
+  refreshChalanView();
+}
+
+function showChalanHub(): void {
+  chalanActiveSubView = 'hub';
+  chalanMountKey++;
+  refreshChalanView();
 }
 
 export function renderChalanView(kachiId?: string, forcedMode?: 'hub' | 'sheet'): void {
-  const hubContainer = document.getElementById('chalan-hub-container');
-  const sheetContainer = document.getElementById('chalan-sheet-container');
   const activeAuthUserId = authService.getCurrentUser()?.userId || null;
   if (activeAuthUserId !== chalanLastRenderedUserId) {
     chalanLastRenderedUserId = activeAuthUserId;
     chalanStaffFilterVal = 'all';
     chalanSearchQueryVal = '';
     chalanActiveSubView = forcedMode || (kachiId ? 'sheet' : 'hub');
-    if (hubContainer) hubContainer.innerHTML = '';
   } else if (forcedMode) {
     chalanActiveSubView = forcedMode;
   } else if (kachiId) {
@@ -1246,9 +901,7 @@ export function renderChalanView(kachiId?: string, forcedMode?: 'hub' | 'sheet')
   }
 
   if (chalanActiveSubView === 'hub') {
-    if (hubContainer) hubContainer.style.display = 'block';
-    if (sheetContainer) sheetContainer.style.display = 'none';
-    renderChalanHub();
+    showChalanHub();
     return;
   }
 
@@ -1257,10 +910,7 @@ export function renderChalanView(kachiId?: string, forcedMode?: 'hub' | 'sheet')
     const requestedKachi = storageService.findKachiById(kachiId);
     if (requestedKachi && !storageService.canAccessKachiForCurrentUser(requestedKachi)) {
       toast.warning('অননুমোদিত: অন্য স্টাফের চালান দেখা বা পরিবর্তন করা যাবে না।');
-      chalanActiveSubView = 'hub';
-      if (hubContainer) hubContainer.style.display = 'block';
-      if (sheetContainer) sheetContainer.style.display = 'none';
-      renderChalanHub();
+      showChalanHub();
       return;
     }
   }
@@ -1272,266 +922,14 @@ export function renderChalanView(kachiId?: string, forcedMode?: 'hub' | 'sheet')
   const kachi =
     (preferredId ? kachis.find((k) => k.id === preferredId) : undefined) || kachis[0];
   if (!kachi) {
-    chalanActiveSubView = 'hub';
-    if (hubContainer) hubContainer.style.display = 'block';
-    if (sheetContainer) sheetContainer.style.display = 'none';
-    renderChalanHub();
+    showChalanHub();
     return;
   }
   storageService.setSelectedChalanKachiId(kachi.id);
 
-  if (hubContainer) hubContainer.style.display = 'none';
-  if (sheetContainer) sheetContainer.style.display = 'block';
-
-  const switcher = document.getElementById('chalan-kachi-switcher') as HTMLSelectElement | null;
-  if (switcher) {
-    switcher.innerHTML = '';
-    kachis.forEach((k) => {
-      const opt = document.createElement('option');
-      opt.value = k.id;
-      opt.textContent = `কাঁচি: ${k.name}`;
-      if (k.id === kachi.id) opt.selected = true;
-      switcher.appendChild(opt);
-    });
-  }
-
-  const titleDisplay = document.getElementById('chalan-title-display');
-  const kachiTag = document.getElementById('chalan-kachi-tag');
-  const roleTag = document.getElementById('chalan-role-tag');
-  const dateSubtitle = document.getElementById('chalan-date-subtitle');
-
-  if (titleDisplay) titleDisplay.textContent = `কাঁচি চালান: ${kachi.name}`;
-  if (kachiTag) kachiTag.textContent = `কাঁচি: ${kachi.name}`;
-
-  const currentUserRole = storageService.getCurrentUserRole();
-  const authUser = authService.getCurrentUser();
-  if (roleTag) {
-    if (authUser?.role === 'platform_super_admin') {
-      roleTag.textContent = authService.isReadOnlyInspection() ? 'সুপার অ্যাডমিন (রিড-অনলি)' : 'সুপার অ্যাডমিন (সম্পাদনা)';
-      roleTag.className = 'role-badge badge-admin py-0.5 px-1.5 text-[11px] font-bold rounded-sm bg-[#f1f5f9] text-[#334155] [&.badge-admin]:bg-[#fef3c7] [&.badge-admin]:text-[#92400e] [&.badge-admin]:[border:1px_solid_#fde68a] [&.badge-employee]:bg-[#e0f2fe] [&.badge-employee]:text-[#0369a1] [&.badge-employee]:[border:1px_solid_#bae6fd] print:hidden!';
-    } else if (authUser?.role === 'arot_admin' || currentUserRole === 'super_admin') {
-      roleTag.textContent = 'আড়ত অ্যাডমিন';
-      roleTag.className = 'role-badge badge-admin py-0.5 px-1.5 text-[11px] font-bold rounded-sm bg-[#f1f5f9] text-[#334155] [&.badge-admin]:bg-[#fef3c7] [&.badge-admin]:text-[#92400e] [&.badge-admin]:[border:1px_solid_#fde68a] [&.badge-employee]:bg-[#e0f2fe] [&.badge-employee]:text-[#0369a1] [&.badge-employee]:[border:1px_solid_#bae6fd] print:hidden!';
-    } else if (authUser?.role === 'moderator' || currentUserRole === 'moderator') {
-      roleTag.textContent = 'মডারেটর';
-      roleTag.className = 'role-badge badge-employee py-0.5 px-1.5 text-[11px] font-bold rounded-sm bg-[#f1f5f9] text-[#334155] [&.badge-admin]:bg-[#fef3c7] [&.badge-admin]:text-[#92400e] [&.badge-admin]:[border:1px_solid_#fde68a] [&.badge-employee]:bg-[#e0f2fe] [&.badge-employee]:text-[#0369a1] [&.badge-employee]:[border:1px_solid_#bae6fd] print:hidden!';
-    } else {
-      roleTag.textContent = 'স্টাফ';
-      roleTag.className = 'role-badge badge-employee py-0.5 px-1.5 text-[11px] font-bold rounded-sm bg-[#f1f5f9] text-[#334155] [&.badge-admin]:bg-[#fef3c7] [&.badge-admin]:text-[#92400e] [&.badge-admin]:[border:1px_solid_#fde68a] [&.badge-employee]:bg-[#e0f2fe] [&.badge-employee]:text-[#0369a1] [&.badge-employee]:[border:1px_solid_#bae6fd] print:hidden!';
-    }
-  }
-
-  const formattedToday = getFormattedBengaliDate();
-  const formattedTimeNow = getFormattedBengaliTime();
-  if (dateSubtitle) {
-    dateSubtitle.textContent = `তারিখ: ${formattedToday} (${formattedTimeNow})`;
-  }
-
-  const supplierInfo = storageService.getChalanSupplierInfo(kachi.id);
-  const nameInput = document.getElementById('chalan-meta-name-input') as HTMLInputElement | null;
-  const phoneInput = document.getElementById('chalan-meta-phone-input') as HTMLInputElement | null;
-  const addressInput = document.getElementById('chalan-meta-address-input') as HTMLInputElement | null;
-
-  const cleanMetaPhone = (supplierInfo.phone || '').trim() === '০১XXXXXXXXX' ? '' : (supplierInfo.phone || '').trim();
-  if (nameInput) nameInput.value = supplierInfo.name || '';
-  if (phoneInput) phoneInput.value = cleanMetaPhone ? toBengaliNumber(cleanMetaPhone) : '';
-  if (addressInput) addressInput.value = supplierInfo.address || '';
-
-  const restrictSourceRows =
-    authService.isAuthenticated() &&
-    !storageService.canUserViewAllChalans(currentUserRole) &&
-    !authService.canAccessOwnedRecord(kachi);
-  const sourceActiveRows = kachi.rows.filter(
-    (r) => !r.isVoided && (!restrictSourceRows || storageService.canAccessRowForCurrentUser(r))
-  );
-  let srcTotalBira = 0;
-  let srcTotalAmount = 0;
-
-  sourceActiveRows.forEach((r) => {
-    const q = Number(parseBengaliOrEnglishNumber(r.quantity)) || 0;
-    const rate = Number(parseBengaliOrEnglishNumber(r.rate)) || 0;
-    srcTotalBira += q;
-    srcTotalAmount += q * rate;
-  });
-
-  const srcNameEl = document.getElementById('source-toka-kachi-name');
-  const srcBiraEl = document.getElementById('source-toka-total-bira');
-  const srcAmountEl = document.getElementById('source-toka-total-amount');
-  const srcTbody = document.getElementById('source-toka-tbody');
-
-  if (srcNameEl) srcNameEl.textContent = kachi.name;
-  if (srcBiraEl) srcBiraEl.textContent = toBengaliNumber(srcTotalBira);
-  if (srcAmountEl) srcAmountEl.textContent = '৳ ' + formatCurrencyBengali(srcTotalAmount);
-
-  if (srcTbody) {
-    srcTbody.innerHTML = '';
-    if (sourceActiveRows.length === 0) {
-      srcTbody.innerHTML = `
-        <tr>
-          <td colspan="5" style="text-align: center; color: #94a3b8; padding: 16px; font-size: 13px;">
-            টোকাতে কোনো এন্ট্রি নেই
-          </td>
-        </tr>
-      `;
-    } else {
-      sourceActiveRows.forEach((r) => {
-        const q = Number(parseBengaliOrEnglishNumber(r.quantity)) || 0;
-        const rate = Number(parseBengaliOrEnglishNumber(r.rate)) || 0;
-        const total = q * rate;
-        const biraTokaVal = r.biraToka ? toBengaliNumber(r.biraToka) : '-';
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td class="src-toka-cell-dag" style="text-align: center; font-weight: 700; color: #166534;">${escapeHtml(biraTokaVal)}</td>
-          <td class="src-toka-cell-cust [#source-toka-table_&]:text-[15.5px]! [#source-toka-table_&]:font-bold! max-lg:[#source-toka-table_&]:text-[16.5px]!" style="font-weight: 700; color: #0f172a;">${escapeHtml(r.customer || 'নাম নেই')}</td>
-          <td class="src-toka-cell-qty [#source-toka-table_&]:text-[15.5px]! [#source-toka-table_&]:font-extrabold! max-lg:[#source-toka-table_&]:text-[16.5px]!" style="text-align: right; font-weight: 800; color: #0f172a;">${toBengaliNumber(q)}</td>
-          <td class="src-toka-cell-rate" style="text-align: right; font-weight: 700; color: #0f172a;">৳ ${toBengaliNumber(rate)}</td>
-          <td class="src-toka-cell-total [#source-toka-table_&]:text-[15.5px]! [#source-toka-table_&]:font-extrabold! max-lg:[#source-toka-table_&]:text-[16.5px]!" style="text-align: right; font-weight: 800; color: #166534;">৳ ${formatCurrencyBengali(total)}</td>
-        `;
-        srcTbody.appendChild(tr);
-      });
-    }
-  }
-
-  const workingRows = storageService.getChalanWorkingRows(kachi.id);
-  const tbody = document.getElementById('chalan-tbody');
-  if (tbody) {
-    tbody.innerHTML = '';
-    if (workingRows.length === 0) {
-      tbody.innerHTML = `
-        <tr>
-          <td colspan="4" style="text-align: center; color: #94a3b8; padding: 24px; font-size: 14px;">
-            কোনো রো নেই। "+ নতুন রো" বাটনে ক্লিক করুন।
-          </td>
-        </tr>
-      `;
-    } else {
-      workingRows.forEach((r, idx) => {
-        const q = Number(parseBengaliOrEnglishNumber(r.quantity)) || 0;
-        const rate = Number(parseBengaliOrEnglishNumber(r.rate)) || 0;
-        const rowTotal = q * rate;
-        const qtyDisplay = r.quantity !== '' && r.quantity !== undefined && r.quantity !== null
-          ? toBengaliNumber(r.quantity)
-          : '';
-        const rateDisplay = r.rate !== '' && r.rate !== undefined && r.rate !== null
-          ? toBengaliNumber(r.rate)
-          : '';
-
-        const isMarked = Boolean(r.isSameDag);
-        const isGroupStart = Boolean(r.isDagGroupStart);
-
-        let connectUp = false;
-        if (isMarked && !isGroupStart && idx > 0) {
-          const prevRow = workingRows[idx - 1];
-          if (prevRow && prevRow.isSameDag) {
-            connectUp = true;
-          }
-        }
-        let connectDown = false;
-        if (isMarked && idx < workingRows.length - 1) {
-          const nextRow = workingRows[idx + 1];
-          if (nextRow && nextRow.isSameDag && !nextRow.isDagGroupStart) {
-            connectDown = true;
-          }
-        }
-
-        const dagClasses = [
-          'btn-same-dag-vertical [#chalan-items-table_&]:h-10.5! [#chalan-items-table_&]:min-h-10.5! [#chalan-items-table_&]:w-4! [#chalan-items-table_&]:min-w-4! max-lg:[#chalan-items-table_&]:h-11.5! max-lg:[#chalan-items-table_&]:min-h-11.5! max-lg:[#chalan-items-table_&]:w-4.5! max-lg:[#chalan-items-table_&]:min-w-4.5! p-0 inline-flex items-stretch justify-center w-3.5 min-w-3.5 h-8.5 min-h-8.5 bg-transparent [border:none] cursor-pointer [outline:none] relative shrink-0 [transition:background-color_0.15s_ease] hover:bg-[rgba(22,163,74,0.08)] hover:rounded-[3px] not-print:[#view-toka_&]:h-10.5 not-print:[#view-toka_&]:min-h-10.5',
-          isMarked ? 'is-active' : '',
-          isGroupStart ? 'is-group-start' : '',
-          connectUp ? 'conn-up' : '',
-          connectDown ? 'conn-down' : '',
-        ].filter(Boolean).join(' ');
-
-        const tr = document.createElement('tr');
-        tr.id = `chalan-row-wrap-${r.id}`;
-        tr.innerHTML = `
-          <td class="col-qty w-19.5 min-w-19.5 max-w-19.5 box-border align-top! not-print:[#view-toka_&]:w-22.5 not-print:[#view-toka_&]:min-w-22.5 not-print:[#view-toka_&]:max-w-22.5 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:w-26 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:min-w-24 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:max-w-30 not-print:lg:[#view-toka_.kachi-card.is-horizontally-full_&]:w-30" style="text-align: right; width: 140px;">
-            <div class="bira-input-with-dag-wrap gap-1 flex items-center justify-end relative w-full">
-              <input
-                type="text"
-                inputmode="decimal"
-                id="chalan-row-qty-${r.id}"
-                class="input-num input-qty-rate w-full [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] text-right tracking-[0.02em] [font-variant-numeric:tabular-nums] py-0.75! px-1.5! m-0! h-8.5! min-h-8.5! max-h-8.5! text-[16.5px]! text-[#0f172a]! box-border! font-extrabold! [#chalan-items-table_&]:py-1.25! [#chalan-items-table_&]:px-2.5! [#chalan-items-table_&]:h-10.5! [#chalan-items-table_&]:min-h-10.5! [#chalan-items-table_&]:max-h-10.5! [#chalan-items-table_&]:text-[17.5px]! [#chalan-items-table_&]:font-extrabold! [#chalan-items-table_&]:[border-width:1.5px]! [#chalan-items-table_&]:rounded-md! max-lg:[#chalan-items-table_&]:py-1.5! max-lg:[#chalan-items-table_&]:px-3! max-lg:[#chalan-items-table_&]:h-11.5! max-lg:[#chalan-items-table_&]:min-h-11.5! max-lg:[#chalan-items-table_&]:max-h-11.5! max-lg:[#chalan-items-table_&]:text-[18.5px]! [.bira-input-with-dag-wrap_&]:flex-[1_1_auto] [.bira-input-with-dag-wrap_&]:min-w-0 not-print:[#view-toka_&]:py-1! not-print:[#view-toka_&]:px-1.75! not-print:[#view-toka_&]:h-10.5! not-print:[#view-toka_&]:min-h-10.5! not-print:[#view-toka_&]:max-h-10.5! not-print:[#view-toka_&]:text-[19px]! not-print:[#view-toka_&]:font-extrabold!"
-                value="${escapeHtml(qtyDisplay)}"
-                placeholder="০০"
-                oninput="window.handleChalanRowQtyChange('${r.id}', this.value)"
-                onkeydown="window.handleChalanCellKeyDown(event, '${r.id}', 0)"
-                ondblclick="window.handleChalanSameDagDblClick('${r.id}', event)"
-              />
-              <button
-                type="button"
-                tabindex="-1"
-                class="${dagClasses}"
-                id="chalan-same-dag-btn-${r.id}"
-                title="${isMarked ? (isGroupStart ? 'গ্রুপ শুরু (একই দাগ)' : 'একই দাগে যুক্ত') : 'একই দাগ চিহ্নিত করতে ক্লিক করুন'}"
-                onmousedown="event.preventDefault(); event.stopPropagation();"
-                onclick="window.handleToggleChalanSameDagMark('${r.id}', event)"
-                ondblclick="window.handleChalanSameDagDblClick('${r.id}', event)"
-              >
-                <span class="same-dag-v-line m-auto block w-0.75 h-4.5 bg-[#cbd5e1] rounded-xs [transition:background-color_0.15s_ease,width_0.15s_ease] [.btn-same-dag-vertical.is-active_&]:bg-[#16a34a] [.btn-same-dag-vertical.is-active_&]:w-1 [.btn-same-dag-vertical.is-active_&]:[box-shadow:0_0_2px_rgba(22,163,74,0.5)] [.btn-same-dag-vertical.is-active_&]:z-2 [.btn-same-dag-vertical.is-active:not(.conn-up):not(.conn-down)_&]:my-auto [.btn-same-dag-vertical.is-active:not(.conn-up):not(.conn-down)_&]:h-5 [.btn-same-dag-vertical.is-active:not(.conn-up):not(.conn-down)_&]:rounded-[3px] [.btn-same-dag-vertical.is-active:not(.conn-up).conn-down_&&]:h-[calc(50%+8px)] [.btn-same-dag-vertical.is-active:not(.conn-up).conn-down_&&]:mt-auto [.btn-same-dag-vertical.is-active:not(.conn-up).conn-down_&&]:-mb-1.25 [.btn-same-dag-vertical.is-active:not(.conn-up).conn-down_&&]:rounded-tl-[3px] [.btn-same-dag-vertical.is-active:not(.conn-up).conn-down_&&]:rounded-tr-[3px] [.btn-same-dag-vertical.is-active.conn-up:not(.conn-down)_&&&]:h-[calc(50%+8px)] [.btn-same-dag-vertical.is-active.conn-up:not(.conn-down)_&&&]:-mt-1.25 [.btn-same-dag-vertical.is-active.conn-up:not(.conn-down)_&&&]:mb-auto [.btn-same-dag-vertical.is-active.conn-up:not(.conn-down)_&&]:rounded-bl-[3px] [.btn-same-dag-vertical.is-active.conn-up:not(.conn-down)_&&]:rounded-br-[3px] [.btn-same-dag-vertical.is-active.conn-up.conn-down_&&&&]:-my-1.25 [.btn-same-dag-vertical.is-active.conn-up.conn-down_&&&&]:h-[calc(100%+10px)] [.btn-same-dag-vertical.is-active.conn-up.conn-down_&&&]:rounded-none"></span>
-              </button>
-            </div>
-          </td>
-          <td class="col-rate w-20.5 min-w-20.5 max-w-20.5 box-border align-top! not-print:[#view-toka_&]:w-23.5 not-print:[#view-toka_&]:min-w-23.5 not-print:[#view-toka_&]:max-w-23.5 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:w-27 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:min-w-24.5 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:max-w-31 not-print:lg:[#view-toka_.kachi-card.is-horizontally-full_&]:w-31" style="text-align: right; width: 130px;">
-            <input
-              type="text"
-              inputmode="decimal"
-              id="chalan-row-rate-${r.id}"
-              class="input-num input-qty-rate w-full [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] text-right tracking-[0.02em] [font-variant-numeric:tabular-nums] py-0.75! px-1.5! m-0! h-8.5! min-h-8.5! max-h-8.5! text-[16.5px]! text-[#0f172a]! box-border! font-extrabold! [#chalan-items-table_&]:py-1.25! [#chalan-items-table_&]:px-2.5! [#chalan-items-table_&]:h-10.5! [#chalan-items-table_&]:min-h-10.5! [#chalan-items-table_&]:max-h-10.5! [#chalan-items-table_&]:text-[17.5px]! [#chalan-items-table_&]:font-extrabold! [#chalan-items-table_&]:[border-width:1.5px]! [#chalan-items-table_&]:rounded-md! max-lg:[#chalan-items-table_&]:py-1.5! max-lg:[#chalan-items-table_&]:px-3! max-lg:[#chalan-items-table_&]:h-11.5! max-lg:[#chalan-items-table_&]:min-h-11.5! max-lg:[#chalan-items-table_&]:max-h-11.5! max-lg:[#chalan-items-table_&]:text-[18.5px]! [.bira-input-with-dag-wrap_&]:flex-[1_1_auto] [.bira-input-with-dag-wrap_&]:min-w-0 not-print:[#view-toka_&]:py-1! not-print:[#view-toka_&]:px-1.75! not-print:[#view-toka_&]:h-10.5! not-print:[#view-toka_&]:min-h-10.5! not-print:[#view-toka_&]:max-h-10.5! not-print:[#view-toka_&]:text-[19px]! not-print:[#view-toka_&]:font-extrabold!"
-              value="${escapeHtml(rateDisplay)}"
-              placeholder="দর"
-              oninput="window.handleChalanRowRateChange('${r.id}', this.value)"
-              onkeydown="window.handleChalanCellKeyDown(event, '${r.id}', 1)"
-            />
-          </td>
-          <td id="chalan-row-total-${r.id}" style="text-align: right; font-weight: 800; font-size: 15px; color: #0369a1; width: 150px;">
-            ৳ ${formatCurrencyBengali(rowTotal)}
-          </td>
-          <td style="text-align: center; width: 45px;">
-            <button
-              type="button"
-              class="btn-row-delete [#chalan-items-table_&]:w-8.5! [#chalan-items-table_&]:h-8.5! [#chalan-items-table_&]:text-[16px]! max-lg:[#chalan-items-table_&]:w-9.5! max-lg:[#chalan-items-table_&]:h-9.5! max-lg:[#chalan-items-table_&]:text-[17px]! p-1 bg-transparent [border:none] text-[#94a3b8] cursor-pointer [&&]:rounded-sm inline-flex items-center justify-center [transition:color_0.15s_ease,background-color_0.15s_ease] text-[14px] w-6.5 h-6.5 hover:text-[#ef4444] hover:bg-[#fee2e2] print:hidden! not-print:[#view-toka_&]:w-7 not-print:[#view-toka_&]:h-7 not-print:[#view-toka_&]:text-[16px] not-print:[#view-toka_&]:mt-1.5"
-              title="রো মুছুন"
-              onclick="window.handleChalanDeleteRow('${r.id}')"
-            >
-              ${icon('x')}
-            </button>
-          </td>
-        `;
-        tbody.appendChild(tr);
-      });
-    }
-  }
-
-  const deductions = storageService.getChalanDeductions(kachi.id);
-  const pctInput = document.getElementById('deduct-commission-percent-input') as HTMLInputElement | null;
-  if (pctInput) {
-    pctInput.value = deductions.commissionPercent !== undefined && deductions.commissionPercent !== ''
-      ? toBengaliNumber(deductions.commissionPercent)
-      : '১২';
-  }
-
-  CHALAN_EXPENSE_FIELDS.forEach(({ key }) => {
-    const input = document.getElementById(`deduct-${key}-input`) as HTMLInputElement | null;
-    if (input) {
-      const val = deductions[key];
-      input.value = val !== undefined && val !== null ? toBengaliNumber(val) : '';
-    }
-  });
-
-  const briddhiInput = document.getElementById('deduct-briddhi-input') as HTMLInputElement | null;
-  if (briddhiInput) {
-    briddhiInput.value = deductions.briddhi !== undefined && deductions.briddhi !== null ? toBengaliNumber(deductions.briddhi) : '';
-  }
-
-  const howladInput = document.getElementById('deduct-howlad-input') as HTMLInputElement | null;
-  if (howladInput) {
-    howladInput.value = deductions.howlad !== undefined && deductions.howlad !== null ? toBengaliNumber(deductions.howlad) : '';
-  }
-
-  const statName = document.getElementById('chalan-stat-name');
-  if (statName) statName.textContent = kachi.name;
-
+  chalanSheetKachiId = kachi.id;
+  chalanSheetDateSubtitle = `তারিখ: ${getFormattedBengaliDate()} (${getFormattedBengaliTime()})`;
+  chalanMountKey++;
   updateChalanLiveCalculations(kachi.id);
 }
 
@@ -1744,66 +1142,51 @@ export function renderChalanPrintCopies(
   container.innerHTML = multiPagesHtml;
 }
 
+
+// --- Kachi selector modal (rendered by ChalanModals.tsx) ---
+
+export interface ChalanSelectorKachiVM {
+  id: string;
+  name: string;
+  entryCount: number;
+  ponnoMulya: string;
+}
+
+export function isChalanSelectorModalOpen(): boolean {
+  return isChalanSelectorOpen;
+}
+
+export function getChalanSelectorKachis(): ChalanSelectorKachiVM[] {
+  return storageService
+    .getKachis()
+    .filter((k) => !k.isVoided && storageService.canAccessKachiForCurrentUser(k))
+    .map((kachi) => {
+      const activeRows = kachi.rows.filter((r) => !r.isVoided);
+      let pTotal = 0;
+      activeRows.forEach((r) => {
+        pTotal += (Number(parseBengaliOrEnglishNumber(r.quantity)) || 0) * (Number(parseBengaliOrEnglishNumber(r.rate)) || 0);
+      });
+      return { id: kachi.id, name: kachi.name, entryCount: activeRows.length, ponnoMulya: formatCurrency(pTotal) };
+    });
+}
+
+export function selectChalanKachiFromModal(kachiId: string): void {
+  closeChalanSelectorModal();
+  openChalanView(kachiId);
+}
+
 export function openChalanSelectorModal(): void {
   if (!storageService.canPerformAction('chalan', 'view')) {
     toast.warning('আপনার অ্যাকাউন্টে চালান দেখার অনুমতি নেই।');
     return;
   }
-  const container = document.getElementById('chalan-modal-kachi-list');
-  const kachis = storageService
-    .getKachis()
-    .filter((k) => !k.isVoided && storageService.canAccessKachiForCurrentUser(k));
-  if (container) {
-    container.innerHTML = '';
-    if (kachis.length === 0) {
-      container.innerHTML = `
-        <div style="text-align: center; padding: 16px; color: #94a3b8;">
-          কোনো কাঁচি নেই
-        </div>
-      `;
-    } else {
-      kachis.forEach((kachi) => {
-        const activeRows = kachi.rows.filter((r) => !r.isVoided);
-        let pTotal = 0;
-        activeRows.forEach((r) => {
-          pTotal += (Number(parseBengaliOrEnglishNumber(r.quantity)) || 0) * (Number(parseBengaliOrEnglishNumber(r.rate)) || 0);
-        });
-
-        const cardBtn = document.createElement('button');
-        cardBtn.type = 'button';
-        cardBtn.className = 'kachi-select-chip not-print:[#select-chalan-modal_&>div>div>div:first-child]:text-[16.5px]! not-print:[#select-chalan-modal_&>div>div>div:last-child]:text-[13.5px]!';
-        cardBtn.style.width = '100%';
-        cardBtn.style.justifyContent = 'space-between';
-        cardBtn.style.padding = '12px 14px';
-        cardBtn.innerHTML = `
-          <div style="display: flex; align-items: center; gap: 8px; text-align: left;">
-            <span style="font-size: 18px;">${icon('fileText')}</span>
-            <div>
-              <div style="font-weight: 700; color: #0f172a; font-size: 14.5px;">কাঁচি: ${escapeHtml(kachi.name)}</div>
-              <div style="font-size: 12px; color: #64748b;">${toBengaliNumber(activeRows.length)} টি এন্ট্রি</div>
-            </div>
-          </div>
-          <div style="text-align: right;">
-            <div style="font-weight: 700; color: #0369a1; font-size: 14px;">${formatCurrency(pTotal)}</div>
-            <div style="font-size: 11px; color: #64748b;">পণ্যমূল্য</div>
-          </div>
-        `;
-        cardBtn.onclick = function () {
-          closeChalanSelectorModal();
-          openChalanView(kachi.id);
-        };
-        container.appendChild(cardBtn);
-      });
-    }
-  }
-
-  const modal = document.getElementById('select-chalan-modal');
-  if (modal) modal.classList.add('active');
+  isChalanSelectorOpen = true;
+  invalidateView('chalan-modal');
 }
 
 export function closeChalanSelectorModal(): void {
-  const modal = document.getElementById('select-chalan-modal');
-  if (modal) modal.classList.remove('active');
+  isChalanSelectorOpen = false;
+  invalidateView('chalan-modal');
 }
 
 export interface StandaloneChalanData {
@@ -4368,20 +3751,25 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
 let isInitializingPrint = false;
 
 export function showChalanPrintErrorMessage(msg: string): void {
-  const errorBanner = document.getElementById('chalan-print-error-banner');
-  if (errorBanner) {
-    errorBanner.textContent = msg;
-    errorBanner.style.display = 'block';
-    errorBanner.scrollIntoView({ behavior: 'auto', block: 'nearest' });
-    setTimeout(() => {
-      if (errorBanner) {
-        errorBanner.style.display = 'none';
-      }
-    }, 8000);
-  }
+  chalanPrintError = msg;
+  if (chalanPrintErrorTimer) clearTimeout(chalanPrintErrorTimer);
+  chalanPrintErrorTimer = setTimeout(() => {
+    chalanPrintError = '';
+    chalanPrintErrorTimer = null;
+    refreshChalanView();
+  }, 8000);
+  refreshChalanView();
+  setTimeout(() => {
+    document.getElementById('chalan-print-error-banner')?.scrollIntoView({ behavior: 'auto', block: 'nearest' });
+  }, 0);
   try {
     toast.warning(msg);
-  } catch (e) {}
+  } catch {}
+}
+
+function setChalanPrintBusy(busy: boolean): void {
+  chalanPrintBusy = busy;
+  refreshChalanView();
 }
 
 export function handleChalanPrint(e?: Event): void {
@@ -4420,19 +3808,7 @@ export function handleChalanPrint(e?: Event): void {
   }
   isInitializingPrint = true;
 
-  const btnCta = document.getElementById('btn-print-chalan-cta') as HTMLButtonElement | null;
-  const btnSheet = document.getElementById('btn-print-chalan') as HTMLButtonElement | null;
-  const origBtnCtaText = btnCta ? btnCta.textContent : '';
-  const origBtnSheetText = btnSheet ? btnSheet.textContent : '';
-
-  if (btnCta) {
-    btnCta.disabled = true;
-    btnCta.textContent = 'প্রস্তুত হচ্ছে...';
-  }
-  if (btnSheet) {
-    btnSheet.disabled = true;
-    btnSheet.textContent = 'প্রস্তুত হচ্ছে...';
-  }
+  setChalanPrintBusy(true);
 
   try {
     const kachis = storageService
@@ -4443,14 +3819,7 @@ export function handleChalanPrint(e?: Event): void {
     if (!selectedKachiId) {
       showChalanPrintErrorMessage('কোনো অনুমোদিত কাঁচি পাওয়া যায়নি');
       if (printWin && !printWin.closed) try { printWin.close(); } catch (cErr) {}
-      if (btnCta) {
-        btnCta.disabled = false;
-        if (origBtnCtaText) btnCta.textContent = origBtnCtaText;
-      }
-      if (btnSheet) {
-        btnSheet.disabled = false;
-        if (origBtnSheetText) btnSheet.textContent = origBtnSheetText;
-      }
+      setChalanPrintBusy(false);
       isInitializingPrint = false;
       return;
     }
@@ -4458,38 +3827,30 @@ export function handleChalanPrint(e?: Event): void {
     if (!kachi || !storageService.canAccessKachiForCurrentUser(kachi)) {
       showChalanPrintErrorMessage('অননুমোদিত: অন্য স্টাফের চালান প্রিন্ট করা যাবে না');
       if (printWin && !printWin.closed) try { printWin.close(); } catch (cErr) {}
-      if (btnCta) {
-        btnCta.disabled = false;
-        if (origBtnCtaText) btnCta.textContent = origBtnCtaText;
-      }
-      if (btnSheet) {
-        btnSheet.disabled = false;
-        if (origBtnSheetText) btnSheet.textContent = origBtnSheetText;
-      }
+      setChalanPrintBusy(false);
       isInitializingPrint = false;
       return;
     }
 
     const liveDeductions: ChalanDeductions = storageService.getChalanDeductions(kachi.id);
-    const pctInput = document.getElementById('deduct-commission-percent-input') as HTMLInputElement | null;
-    if (pctInput && pctInput.value !== undefined && pctInput.value !== '') {
-      liveDeductions.commissionPercent = pctInput.value;
+    // Normalise the stored (typed) deduction values exactly as the inputs show them.
+    const shown = (v: unknown): string => (v !== undefined && v !== null ? toBengaliNumber(v as string | number) : '');
+    if (liveDeductions.commissionPercent !== undefined && liveDeductions.commissionPercent !== '') {
+      liveDeductions.commissionPercent = toBengaliNumber(liveDeductions.commissionPercent);
     }
     CHALAN_EXPENSE_FIELDS.forEach(({ key }) => {
-      const input = document.getElementById(`deduct-${key}-input`) as HTMLInputElement | null;
-      if (input && input.value !== undefined && input.value !== '') {
-        const parsed = Number(parseBengaliOrEnglishNumber(input.value)) || 0;
+      const value = shown(liveDeductions[key]);
+      if (value !== '') {
+        const parsed = Number(parseBengaliOrEnglishNumber(value)) || 0;
         liveDeductions[key] = parsed > 0 ? parsed : '';
       }
     });
-    const briddhiInput = document.getElementById('deduct-briddhi-input') as HTMLInputElement | null;
-    if (briddhiInput && briddhiInput.value !== undefined) {
-      const parsed = Number(parseBengaliOrEnglishNumber(briddhiInput.value)) || 0;
+    {
+      const parsed = Number(parseBengaliOrEnglishNumber(shown(liveDeductions.briddhi))) || 0;
       liveDeductions.briddhi = parsed > 0 ? parsed : '';
     }
-    const howladInput = document.getElementById('deduct-howlad-input') as HTMLInputElement | null;
-    if (howladInput && howladInput.value !== undefined) {
-      const parsed = Number(parseBengaliOrEnglishNumber(howladInput.value)) || 0;
+    {
+      const parsed = Number(parseBengaliOrEnglishNumber(shown(liveDeductions.howlad))) || 0;
       liveDeductions.howlad = parsed > 0 ? parsed : '';
     }
     storageService.saveChalanDeductions(kachi.id, liveDeductions);
@@ -4594,14 +3955,7 @@ export function handleChalanPrint(e?: Event): void {
 
     // 5. Instantly restore buttons
     setTimeout(() => {
-      if (btnCta) {
-        btnCta.disabled = false;
-        if (origBtnCtaText) btnCta.textContent = origBtnCtaText;
-      }
-      if (btnSheet) {
-        btnSheet.disabled = false;
-        if (origBtnSheetText) btnSheet.textContent = origBtnSheetText;
-      }
+      setChalanPrintBusy(false);
       isInitializingPrint = false;
     }, 600);
 
@@ -4609,14 +3963,7 @@ export function handleChalanPrint(e?: Event): void {
     console.error('[CHALAN PRINT] FAILED', err);
     if (printWin && !printWin.closed) try { printWin.close(); } catch (cErr) {}
     showChalanPrintErrorMessage('চালান প্রিন্টে সমস্যা হয়েছে: ' + (err instanceof Error ? err.message : String(err)));
-    if (btnCta) {
-      btnCta.disabled = false;
-      if (origBtnCtaText) btnCta.textContent = origBtnCtaText;
-    }
-    if (btnSheet) {
-      btnSheet.disabled = false;
-      if (origBtnSheetText) btnSheet.textContent = origBtnSheetText;
-    }
+    setChalanPrintBusy(false);
     isInitializingPrint = false;
   }
 }

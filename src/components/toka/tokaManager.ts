@@ -2,10 +2,15 @@
  * Toka Hisab & Kachi Component Manager
  * Handles Kachi cards, rows, dynamic additions, deletions,
  * customer autocomplete, and real-time numeric calculations.
+ *
+ * Rendering is done by React (see TokaView.tsx + components/). This module keeps the business logic,
+ * exposes view models (getTokaViewModel, getTokaFilterUiState, getTokaAutocompleteState) and
+ * invalidates the React views. Cell-level live edits still update inputs/totals by element id.
  */
 
+import { flushSync } from 'react-dom';
 import { toast } from 'sonner';
-import { icon, icon as icon_ } from '@/src/lib/icons';
+import { invalidateView } from '@/src/lib/viewStore';
 import { storageService, generateUniqueId } from '../../services/storage/storageService';
 import { authService } from '../../services/auth/authService';
 import {
@@ -13,7 +18,6 @@ import {
   englishToBengaliDigits,
   bengaliToEnglishDigits,
   parseBengaliOrEnglishNumber,
-  escapeHtml,
   toDisplayDate,
   getFormattedToday
 } from '../../utils/bengali';
@@ -33,12 +37,32 @@ export const horizontallyFullKachis: Set<string> = new Set();
 
 const TOKA_KACHI_PAGE_SIZE = 15;
 let tokaRenderLimit = TOKA_KACHI_PAGE_SIZE;
-const lastResolvedDropdownCustMap = new Map<string, Customer>();
 
 let currentTokaFilterMode: 'today' | 'all' | 'custom' = 'all';
 let currentTokaCustomDate: string = '';
 let currentTokaStaffFilterMode: 'all' | 'mystaff' = 'all';
 let globalTokaLayoutMode: 'default' | 'vertical' | 'horizontal' | 'custom' = 'default';
+let tokaFilterIndicatorText = 'প্রদর্শন: সব কাঁচি';
+
+/** Bumped by every full renderToka(): rows are keyed with it so their uncontrolled inputs are rebuilt from data. */
+let tokaRenderEpoch = 0;
+
+/** Re-render React views synchronously when possible (callers read the DOM right after). */
+function flushView(view: string): void {
+  try {
+    flushSync(() => invalidateView(view));
+  } catch {
+    invalidateView(view);
+  }
+}
+
+function refreshTokaList(): void {
+  flushView('toka');
+}
+
+function refreshTokaFilters(): void {
+  invalidateView('toka-filters');
+}
 
 export function loadMoreTokaKachis(): void {
   tokaRenderLimit += TOKA_KACHI_PAGE_SIZE;
@@ -57,99 +81,48 @@ export function handleKachiHeaderClick(event: Event, kachiId: string): void {
   }
 }
 
-export function flashAutoSaveIndicator(status: 'saved' | 'saving' | 'error' = 'saved'): void {
-  const ind = document.getElementById('toka-autosave-indicator');
-  const text = document.getElementById('toka-autosave-text');
-  const icon = document.getElementById('toka-autosave-icon');
-  if (!ind) return;
+export interface TokaFilterUiState {
+  mode: 'today' | 'all' | 'custom';
+  customDate: string;
+  staffMode: 'all' | 'mystaff';
+  layoutMode: 'default' | 'vertical' | 'horizontal' | 'custom';
+  indicatorText: string;
+}
 
-  if (status === 'saving') {
-    ind.style.backgroundColor = '#fffbeb';
-    ind.style.borderColor = '#fde68a';
-    ind.style.color = '#b45309';
-    if (icon) icon.innerHTML = icon_('hourglass');
-    if (text) text.textContent = 'সংরক্ষণ হচ্ছে...';
-  } else if (status === 'error') {
-    ind.style.backgroundColor = '#fef2f2';
-    ind.style.borderColor = '#fca5a5';
-    ind.style.color = '#b91c1c';
-    if (icon) icon.innerHTML = icon_('alert');
-    if (text) text.textContent = 'সংরক্ষণ ব্যর্থ! পুনরায় চেষ্টা করুন';
-  } else {
-    ind.style.backgroundColor = '#f0fdf4';
-    ind.style.borderColor = '#86efac';
-    ind.style.color = '#166534';
-    if (icon) icon.innerHTML = icon_('save');
-    if (text) text.textContent = 'অটো-সেভ সক্রিয় (IndexedDB)';
-  }
+export function getTokaFilterUiState(): TokaFilterUiState {
+  return {
+    mode: currentTokaFilterMode,
+    customDate: currentTokaCustomDate,
+    staffMode: currentTokaStaffFilterMode,
+    layoutMode: globalTokaLayoutMode,
+    indicatorText: tokaFilterIndicatorText,
+  };
 }
 
 export function toggleTokaMyStaffFilter(): void {
   currentTokaStaffFilterMode = currentTokaStaffFilterMode === 'all' ? 'mystaff' : 'all';
   tokaRenderLimit = TOKA_KACHI_PAGE_SIZE;
-  const btn = document.getElementById('toka-filter-btn-mystaff');
-  if (btn) {
-    if (currentTokaStaffFilterMode === 'mystaff') {
-      btn.style.background = '#15803d';
-      btn.style.color = '#ffffff';
-    } else {
-      btn.style.background = 'transparent';
-      btn.style.color = '#166534';
-    }
-  }
-  const indicator = document.getElementById('toka-filter-indicator');
-  if (indicator) {
-    const staffName = storageService.getActiveAuthorName();
-    indicator.textContent = currentTokaStaffFilterMode === 'mystaff'
-      ? `ফিল্টার: শুধু আমার কাঁচি (${staffName})`
-      : 'ফিল্টার: সব কাঁচি';
-  }
+  const staffName = storageService.getActiveAuthorName();
+  tokaFilterIndicatorText = currentTokaStaffFilterMode === 'mystaff'
+    ? `ফিল্টার: শুধু আমার কাঁচি (${staffName})`
+    : 'ফিল্টার: সব কাঁচি';
+  refreshTokaFilters();
   renderToka();
 }
 
 export function setTokaDateFilterMode(mode: 'today' | 'all' | 'custom'): void {
   currentTokaFilterMode = mode;
   tokaRenderLimit = TOKA_KACHI_PAGE_SIZE;
-  const btnToday = document.getElementById('toka-filter-btn-today');
-  const btnAll = document.getElementById('toka-filter-btn-all');
-  const btnCustom = document.getElementById('toka-filter-btn-custom');
-  const customWrap = document.getElementById('toka-custom-date-wrap');
-  const indicator = document.getElementById('toka-filter-indicator');
-
-  [btnToday, btnAll, btnCustom].forEach((btn) => {
-    if (btn) {
-      btn.style.background = 'transparent';
-      btn.style.color = '#166534';
-    }
-  });
 
   if (mode === 'today') {
-    if (btnToday) {
-      btnToday.style.background = '#15803d';
-      btnToday.style.color = '#ffffff';
-    }
-    if (customWrap) customWrap.style.display = 'none';
-    if (indicator) indicator.textContent = 'প্রদর্শন: আজকের কাঁচি';
+    tokaFilterIndicatorText = 'প্রদর্শন: আজকের কাঁচি';
   } else if (mode === 'all') {
-    if (btnAll) {
-      btnAll.style.background = '#15803d';
-      btnAll.style.color = '#ffffff';
-    }
-    if (customWrap) customWrap.style.display = 'none';
-    if (indicator) indicator.textContent = 'প্রদর্শন: সব কাঁচি';
+    tokaFilterIndicatorText = 'প্রদর্শন: সব কাঁচি';
   } else if (mode === 'custom') {
-    if (btnCustom) {
-      btnCustom.style.background = '#15803d';
-      btnCustom.style.color = '#ffffff';
-    }
-    if (customWrap) {
-      customWrap.style.display = 'inline-flex';
-      const input = document.getElementById('toka-custom-date-input') as HTMLInputElement | null;
-      if (input && !input.value) input.value = getFormattedToday();
-    }
-    if (indicator) indicator.textContent = `প্রদর্শন: ${currentTokaCustomDate || 'নির্দিষ্ট তারিখ'}`;
+    tokaFilterIndicatorText = `প্রদর্শন: ${currentTokaCustomDate || 'নির্দিষ্ট তারিখ'}`;
   }
 
+  refreshTokaFilters();
   renderToka();
 }
 
@@ -158,10 +131,8 @@ export function applyTokaCustomDateFilter(customDate?: string): void {
   const dateVal = customDate || input?.value || '';
   currentTokaCustomDate = dateVal.trim();
   tokaRenderLimit = TOKA_KACHI_PAGE_SIZE;
-  const indicator = document.getElementById('toka-filter-indicator');
-  if (indicator) {
-    indicator.textContent = `প্রদর্শন: ${toDisplayDate(currentTokaCustomDate) || 'নির্দিষ্ট তারিখ'}`;
-  }
+  tokaFilterIndicatorText = `প্রদর্শন: ${toDisplayDate(currentTokaCustomDate) || 'নির্দিষ্ট তারিখ'}`;
+  refreshTokaFilters();
   renderToka();
 }
 
@@ -172,20 +143,10 @@ export function getTokaDateFilterState(): { mode: 'today' | 'all' | 'custom'; cu
   };
 }
 
-function syncGlobalLayoutButtonsUI(): void {
-  const modes: Array<'default' | 'vertical' | 'horizontal'> = ['default', 'vertical', 'horizontal'];
-  for (const m of modes) {
-    const btn = document.getElementById(`toka-layout-btn-${m}`);
-    if (btn) {
-      btn.classList.toggle('active', globalTokaLayoutMode === m);
-    }
-  }
-}
-
 function syncGlobalLayoutModeFromCards(): void {
   const visible = getFilteredVisibleKachisForToka();
   if (visible.length === 0) {
-    syncGlobalLayoutButtonsUI();
+    refreshTokaFilters();
     return;
   }
   const allDefault = visible.every((k) => !expandedKachiRows.has(k.id) && !horizontallyFullKachis.has(k.id));
@@ -201,7 +162,7 @@ function syncGlobalLayoutModeFromCards(): void {
   } else {
     globalTokaLayoutMode = 'custom';
   }
-  syncGlobalLayoutButtonsUI();
+  refreshTokaFilters();
 }
 
 export function setGlobalTokaLayoutMode(mode: 'default' | 'vertical' | 'horizontal'): void {
@@ -224,7 +185,7 @@ export function setGlobalTokaLayoutMode(mode: 'default' | 'vertical' | 'horizont
       horizontallyFullKachis.add(allKachis[i].id);
     }
   }
-  syncGlobalLayoutButtonsUI();
+  refreshTokaFilters();
   renderToka();
 }
 
@@ -234,23 +195,7 @@ export function toggleKachiRowsExpand(kachiId: string): void {
   } else {
     expandedKachiRows.add(kachiId);
   }
-  const isExpanded = expandedKachiRows.has(kachiId);
-  const wrap = document.getElementById(`toka-table-wrap-${kachiId}`);
-  if (wrap) {
-    wrap.classList.toggle('expanded-all-rows', isExpanded);
-  }
-  const card = document.getElementById(`kachi-card-${kachiId}`);
-  if (card) {
-    card.classList.toggle('is-vertically-full', isExpanded);
-  }
-  const btn = document.getElementById(`btn-toggle-rows-${kachiId}`);
-  if (btn) {
-    btn.classList.toggle('is-active', isExpanded);
-    btn.innerHTML = `${icon(isExpanded ? 'check' : 'moveV')} Vertically Full`;
-    btn.title = isExpanded
-      ? 'স্বাভাবিক উচ্চতায় ফিরিয়ে আনুন'
-      : 'সব এন্ট্রি লম্বালম্বিভাবে (Vertically Full) দেখুন';
-  }
+  refreshTokaList();
   syncGlobalLayoutModeFromCards();
 }
 
@@ -260,19 +205,7 @@ export function toggleKachiHorizontalExpand(kachiId: string): void {
   } else {
     horizontallyFullKachis.add(kachiId);
   }
-  const isHorizFull = horizontallyFullKachis.has(kachiId);
-  const card = document.getElementById(`kachi-card-${kachiId}`);
-  if (card) {
-    card.classList.toggle('is-horizontally-full', isHorizFull);
-  }
-  const btn = document.getElementById(`btn-toggle-horiz-${kachiId}`);
-  if (btn) {
-    btn.classList.toggle('is-active', isHorizFull);
-    btn.innerHTML = `${icon(isHorizFull ? 'check' : 'moveH')} Horizontally Full`;
-    btn.title = isHorizFull
-      ? 'সাধারণ প্রস্থে ফিরিয়ে আনুন'
-      : 'আড়াআড়িভাবে সম্পূর্ণ স্ক্রিনে (Horizontally Full) দেখুন';
-  }
+  refreshTokaList();
   syncGlobalLayoutModeFromCards();
 }
 
@@ -378,15 +311,24 @@ function resolveRowCustomerFast(row: KachiRow, lookup?: TokaCustomerLookup): Cus
   return trimmed ? storageService.findCustomerByNameOrCode(trimmed) : undefined;
 }
 
-function getTokaRowDataAndCellsHtml(
-  kachi: Kachi,
+export interface TokaRowViewModel {
+  row: KachiRow;
+  rowClass: string;
+  biraTokaVal: string;
+  isBiraFound: boolean;
+  displayCustomerVal: string;
+  showSaveBtn: boolean;
+  qtyVal: string;
+  rateVal: string;
+  totalText: string;
+}
+
+function getTokaRowViewModel(
   row: KachiRow,
   rIndex: number,
   activeRows: KachiRow[],
-  isEmployee: boolean,
-  lookup?: TokaCustomerLookup,
-  readOnlyAttr: string = ''
-): { rowClass: string; cellsHtml: string } {
+  lookup?: TokaCustomerLookup
+): TokaRowViewModel {
   const rowTotal = calculateRowTotal(row.quantity, row.rate);
   const qtyVal = row.quantity !== '' && row.quantity !== undefined && row.quantity !== null && row.quantity !== 0
     ? toBengaliNumber(row.quantity)
@@ -419,150 +361,17 @@ function getTokaRowDataAndCellsHtml(
     }
   }
 
-  const cellsHtml = `
-    <td class="col-sn [table.kachi-table_&]:w-15.5 [table.kachi-table_&]:min-w-15.5 [table.kachi-table_&]:max-w-15.5 [table.kachi-table_&]:text-center [table.kachi-table_&]:box-border [table.kachi-table_&]:py-1! [table.kachi-table_&]:px-0.5! [table.kachi-table_&]:align-top! not-print:[#view-toka_table.kachi-table_&]:w-17 not-print:[#view-toka_table.kachi-table_&]:min-w-17 not-print:[#view-toka_table.kachi-table_&]:max-w-17 not-print:[#view-toka_table.kachi-table_&]:py-1.25! not-print:[#view-toka_table.kachi-table_&]:px-0.5!">
-      <input
-        type="text"
-        class="input-bira-toka ${isBiraFound ? 'is-found' : ''} p-0.5 w-10 min-w-9.5 max-w-11 text-[13.5px] font-extrabold text-[#14532d] bg-[#f0fdf4] [border:1.5px_solid_#86efac] [&&]:rounded-sm text-center [outline:none] block cursor-pointer [transition:border-color_0.15s_ease,box-shadow_0.15s_ease,background-color_0.15s_ease,color_0.15s_ease] my-0! mx-auto! h-8.5! min-h-8.5! max-h-8.5! box-border! focus:border-[#16a34a] focus:bg-[#ffffff] focus:[box-shadow:0_0_0_2px_rgba(22,163,74,0.2)] focus:cursor-text [&.is-found]:bg-[#15803d]! [&.is-found]:text-[#ffffff]! [&.is-found]:border-[#14532d]! [&.is-found]:[box-shadow:0_0_0_1.5px_#15803d]! [&.is-found]:font-black! not-print:[#view-toka_&]:p-0.75 not-print:[#view-toka_&]:w-12 not-print:[#view-toka_&]:min-w-11.5 not-print:[#view-toka_&]:max-w-13.5 not-print:[#view-toka_&]:text-[16px] not-print:[#view-toka_&]:font-extrabold not-print:[#view-toka_&]:h-10.5! not-print:[#view-toka_&]:min-h-10.5! not-print:[#view-toka_&]:max-h-10.5!"
-        id="bira-toka-${row.id}"
-        placeholder=""
-        value="${escapeHtml(biraTokaVal)}"${readOnlyAttr}
-        oninput="handleBiraTokaInput(this, '${kachi.id}', '${row.id}')"
-        onblur="handleBiraTokaBlur(this, '${kachi.id}', '${row.id}')"
-        ondblclick="handleBiraTokaDblClick(this, '${kachi.id}', '${row.id}')"
-        ontouchend="handleBiraTokaTouchEnd(this, '${kachi.id}', '${row.id}')"
-        onkeydown="handleTokaCellKeyDown(event, '${kachi.id}', '${row.id}', 0)"
-        title="${isBiraFound ? 'চিহ্নিত বিরা (Found)' : 'বিরা নম্বর লিখুন (ডাবল ক্লিকে সবুজ হবে)'}"
-      />
-    </td>
-    <td class="col-name min-w-53.75! align-top! w-56.25 relative box-border [table.kachi-table_&]:p-1! [table.kachi-table_&]:min-w-53.75! [table.kachi-table_&]:w-56.25 [table.kachi-table_&]:box-border not-print:[#view-toka_&]:[min-width:256px]! not-print:[#view-toka_&]:w-66.5 not-print:[#view-toka_table.kachi-table_&]:py-1.25! not-print:[#view-toka_table.kachi-table_&]:px-1! not-print:[#view-toka_table.kachi-table_&]:[min-width:256px]! not-print:[#view-toka_table.kachi-table_&]:w-66.5 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_table.kachi-table_&]:w-auto! not-print:md:[#view-toka_.kachi-card.is-horizontally-full_table.kachi-table_&]:min-w-60!">
-      <div style="display: flex; flex-direction: column; width: 100%; min-width: 240px;">
-        <div style="display: flex; align-items: center; gap: 5px; width: 100%; flex-wrap: nowrap;">
-          <div class="autocomplete-container relative w-full" id="ac-wrap-${row.id}" style="flex: 1 1 auto; min-width: 145px;">
-            <input
-              type="text"
-              id="cust-input-${row.id}"
-              class="input-text input-customer-name py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! text-[#0f172a]! box-border! min-w-30! font-bold! not-print:[#add-kachi-modal_&&]:py-1.5! not-print:[#add-kachi-modal_&&]:px-3! not-print:[#add-kachi-modal_&&]:text-[16px]! not-print:[#add-kachi-modal_&&]:h-10! not-print:[#add-kachi-modal_&&]:min-h-10! not-print:[#add-kachi-modal_&&]:max-h-10! not-print:[#edit-kachi-modal_&&]:py-1.5! not-print:[#edit-kachi-modal_&&]:px-3! not-print:[#edit-kachi-modal_&&]:text-[16px]! not-print:[#edit-kachi-modal_&&]:h-10! not-print:[#edit-kachi-modal_&&]:min-h-10! not-print:[#edit-kachi-modal_&&]:max-h-10! not-print:[#customer-cash-memo-modal_&&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&&]:px-3! not-print:[#customer-cash-memo-modal_&&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&&]:h-10! not-print:[#customer-cash-memo-modal_&&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&&]:max-h-10! not-print:[#view-toka_&]:py-1.5! not-print:[#view-toka_&]:px-2.5! not-print:[#view-toka_&]:min-w-38.75! not-print:[#view-toka_&]:h-12! not-print:[#view-toka_&]:min-h-12! not-print:[#view-toka_&]:max-h-12! not-print:[#view-toka_&]:text-[18.5px]! not-print:[#view-toka_&]:leading-[1.35]! not-print:[#view-toka_&]:font-extrabold! not-print:[#view-toka_&]:text-[#0f172a]! not-print:max-md:[#view-toka_&&&]:h-11.5! not-print:max-md:[#view-toka_&&&]:min-h-11.5! not-print:max-md:[#view-toka_&&&]:max-h-11.5! not-print:max-md:[#view-toka_&&&]:text-[17.5px]!"
-              placeholder="পাইকারের নাম বা কোড..."
-              value="${escapeHtml(displayCustomerVal)}"${readOnlyAttr}
-              autocomplete="off"
-              onfocus="handleCustomerInputFocus('${kachi.id}', '${row.id}')"
-              onclick="handleCustomerInputClick('${kachi.id}', '${row.id}')"
-              oninput="handleCustomerInput('${kachi.id}', '${row.id}', this.value)"
-              onblur="handleCustomerInputBlur('${kachi.id}', '${row.id}', this.value)"
-              onkeydown="handleCustomerInputKeyDown(event, '${kachi.id}', '${row.id}', this.value)"
-            />
-            <div class="autocomplete-dropdown absolute top-[calc(100%+4px)] left-0 right-0 min-w-65 max-h-60 overflow-y-auto bg-[#ffffff] [border:1px_solid_#cbd5e1] [&&]:rounded-md [box-shadow:0_10px_25px_-5px_rgba(0,0,0,0.12),0_4px_6px_-2px_rgba(0,0,0,0.05)] z-100 hidden [&.active]:block not-print:[#view-toka_&]:min-w-85 not-print:[#view-toka_&]:w-max not-print:[#view-toka_&]:max-w-[min(440px,calc(100vw-24px))] not-print:[#view-toka_&]:max-h-85 not-print:[#view-toka_&]:z-1500 not-print:max-md:[#view-toka_&]:min-w-[min(310px,calc(100vw-24px))] not-print:max-md:[#view-toka_&]:max-w-[calc(100vw-24px)] not-print:max-md:[#view-toka_&]:max-h-75" id="ac-drop-${row.id}"></div>
-          </div>
-          <button
-            type="button"
-            class="btn-save-wholesaler py-0.5 px-1.75 gap-0.75 inline-flex items-center text-[11px] font-bold text-[#ffffff] bg-[#16a34a] [border:1px_solid_#15803d] [&&]:rounded-sm cursor-pointer whitespace-nowrap [transition:background-color_0.15s_ease,border-color_0.15s_ease] [box-shadow:0_1px_2px_rgba(0,0,0,0.08)] not-print:[#view-toka_&]:py-1 not-print:[#view-toka_&]:px-2 not-print:[#view-toka_&]:text-[13px] not-print:[#view-toka_&]:min-h-7.5"
-            id="btn-save-cust-${row.id}"
-            style="display: ${showSaveBtn ? 'inline-flex' : 'none'}; flex-shrink: 0;"
-            title="নতুন পাইকার হিসেবে সংরক্ষণ করুন"
-            onmousedown="event.preventDefault();"
-            onclick="handleSaveNewWholesaler('${kachi.id}', '${row.id}', event)"
-          >
-            সংরক্ষণ
-          </button>
-        </div>
-        <div class="cust-info-badge" id="cust-info-badge-${row.id}" style="display: none;"></div>
-      </div>
-    </td>
-    <td class="col-qty w-19.5 min-w-19.5 max-w-19.5 box-border align-top! not-print:[#view-toka_&]:w-22.5 not-print:[#view-toka_&]:min-w-22.5 not-print:[#view-toka_&]:max-w-22.5 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:w-26 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:min-w-24 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:max-w-30 not-print:lg:[#view-toka_.kachi-card.is-horizontally-full_&]:w-30">
-      <input
-        type="text"
-        inputmode="decimal"
-        id="qty-input-${row.id}"
-        class="input-num input-qty-rate w-full [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] text-right tracking-[0.02em] [font-variant-numeric:tabular-nums] py-0.75! px-1.5! m-0! h-8.5! min-h-8.5! max-h-8.5! text-[16.5px]! text-[#0f172a]! box-border! font-extrabold! [#chalan-items-table_&]:py-1.25! [#chalan-items-table_&]:px-2.5! [#chalan-items-table_&]:h-10.5! [#chalan-items-table_&]:min-h-10.5! [#chalan-items-table_&]:max-h-10.5! [#chalan-items-table_&]:text-[17.5px]! [#chalan-items-table_&]:font-extrabold! [#chalan-items-table_&]:[border-width:1.5px]! [#chalan-items-table_&]:rounded-md! max-lg:[#chalan-items-table_&]:py-1.5! max-lg:[#chalan-items-table_&]:px-3! max-lg:[#chalan-items-table_&]:h-11.5! max-lg:[#chalan-items-table_&]:min-h-11.5! max-lg:[#chalan-items-table_&]:max-h-11.5! max-lg:[#chalan-items-table_&]:text-[18.5px]! [.bira-input-with-dag-wrap_&]:flex-[1_1_auto] [.bira-input-with-dag-wrap_&]:min-w-0 not-print:[#view-toka_&]:py-1! not-print:[#view-toka_&]:px-1.75! not-print:[#view-toka_&]:h-10.5! not-print:[#view-toka_&]:min-h-10.5! not-print:[#view-toka_&]:max-h-10.5! not-print:[#view-toka_&]:text-[19px]! not-print:[#view-toka_&]:font-extrabold!"
-        placeholder="০০"
-        value="${qtyVal}"${readOnlyAttr}
-        oninput="handleNumericInput(this, '${kachi.id}', '${row.id}', 'quantity')"
-        onblur="handleQtyBlur(this, '${kachi.id}', '${row.id}')"
-        onkeydown="handleQtyKeyDown(event, '${kachi.id}', '${row.id}')"
-      />
-    </td>
-    <td class="col-rate w-20.5 min-w-20.5 max-w-20.5 box-border align-top! not-print:[#view-toka_&]:w-23.5 not-print:[#view-toka_&]:min-w-23.5 not-print:[#view-toka_&]:max-w-23.5 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:w-27 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:min-w-24.5 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:max-w-31 not-print:lg:[#view-toka_.kachi-card.is-horizontally-full_&]:w-31">
-      <input
-        type="text"
-        inputmode="decimal"
-        id="rate-input-${row.id}"
-        class="input-num input-qty-rate w-full [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] text-right tracking-[0.02em] [font-variant-numeric:tabular-nums] py-0.75! px-1.5! m-0! h-8.5! min-h-8.5! max-h-8.5! text-[16.5px]! text-[#0f172a]! box-border! font-extrabold! [#chalan-items-table_&]:py-1.25! [#chalan-items-table_&]:px-2.5! [#chalan-items-table_&]:h-10.5! [#chalan-items-table_&]:min-h-10.5! [#chalan-items-table_&]:max-h-10.5! [#chalan-items-table_&]:text-[17.5px]! [#chalan-items-table_&]:font-extrabold! [#chalan-items-table_&]:[border-width:1.5px]! [#chalan-items-table_&]:rounded-md! max-lg:[#chalan-items-table_&]:py-1.5! max-lg:[#chalan-items-table_&]:px-3! max-lg:[#chalan-items-table_&]:h-11.5! max-lg:[#chalan-items-table_&]:min-h-11.5! max-lg:[#chalan-items-table_&]:max-h-11.5! max-lg:[#chalan-items-table_&]:text-[18.5px]! [.bira-input-with-dag-wrap_&]:flex-[1_1_auto] [.bira-input-with-dag-wrap_&]:min-w-0 not-print:[#view-toka_&]:py-1! not-print:[#view-toka_&]:px-1.75! not-print:[#view-toka_&]:h-10.5! not-print:[#view-toka_&]:min-h-10.5! not-print:[#view-toka_&]:max-h-10.5! not-print:[#view-toka_&]:text-[19px]! not-print:[#view-toka_&]:font-extrabold!"
-        placeholder="দর"
-        value="${rateVal}"${readOnlyAttr}
-        oninput="handleNumericInput(this, '${kachi.id}', '${row.id}', 'rate')"
-        onblur="handleRateBlur(this, '${kachi.id}', '${row.id}')"
-        onkeydown="handleRateKeyDown(event, '${kachi.id}', '${row.id}')"
-      />
-    </td>
-    <td class="col-total [table.kachi-table_&]:w-24 [table.kachi-table_&]:min-w-24 [table.kachi-table_&]:max-w-24 [table.kachi-table_&]:text-right [table.kachi-table_&]:font-extrabold [table.kachi-table_&]:text-[#14532d] [table.kachi-table_&]:text-[13.5px] [table.kachi-table_&]:whitespace-nowrap [table.kachi-table_&]:h-8.5 [table.kachi-table_&]:leading-8.5 [table.kachi-table_&]:box-border [table.kachi-table_&]:pr-1.5! [table.kachi-table_&]:align-top! w-24 min-w-24 max-w-24 text-right font-extrabold text-[#14532d] text-[13.5px] whitespace-nowrap h-8.5 leading-8.5 box-border pr-1.5! align-top! not-print:[#view-toka_table.kachi-table_&]:w-29 not-print:[#view-toka_table.kachi-table_&]:min-w-29 not-print:[#view-toka_table.kachi-table_&]:max-w-29 not-print:[#view-toka_table.kachi-table_&]:h-10.5 not-print:[#view-toka_table.kachi-table_&]:leading-10.5 not-print:[#view-toka_table.kachi-table_&]:text-[17px]! not-print:[#view-toka_table.kachi-table_&]:font-black! not-print:[#view-toka_table.kachi-table_&]:pr-1.75! not-print:[#view-toka_&]:w-29 not-print:[#view-toka_&]:min-w-29 not-print:[#view-toka_&]:max-w-29 not-print:[#view-toka_&]:h-10.5 not-print:[#view-toka_&]:leading-10.5 not-print:[#view-toka_&]:text-[17px]! not-print:[#view-toka_&]:font-black! not-print:[#view-toka_&]:pr-1.75! not-print:md:[#view-toka_.kachi-card.is-horizontally-full_table.kachi-table_&]:w-34.5 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_table.kachi-table_&]:min-w-32 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_table.kachi-table_&]:max-w-38.75 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:w-34.5 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:min-w-32 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:max-w-38.75 not-print:lg:[#view-toka_.kachi-card.is-horizontally-full_table.kachi-table_&]:w-38.75 not-print:lg:[#view-toka_.kachi-card.is-horizontally-full_&]:w-38.75" id="row-total-${row.id}">${formatCurrency(rowTotal)}</td>
-    <td class="col-note w-20 min-w-20 max-w-20 box-border px-0.5! text-center! [table.kachi-table_&]:py-1! [table.kachi-table_&]:px-0.5! [table.kachi-table_&]:text-center! [table.kachi-table_&]:align-top! not-print:[#view-toka_&]:w-22.5 not-print:[#view-toka_&]:min-w-22.5 not-print:[#view-toka_&]:max-w-22.5 not-print:[#view-toka_table.kachi-table_&]:py-1.25! not-print:[#view-toka_table.kachi-table_&]:px-0.5! not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:w-41.25 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:min-w-33.75 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:max-w-52.5 not-print:lg:[#view-toka_.kachi-card.is-horizontally-full_&]:w-48.75">
-      <input
-        type="text"
-        id="note-input-${row.id}"
-        class="input-text input-row-note py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] font-semibold text-center block m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&&]:py-1.5! not-print:[#add-kachi-modal_&&]:px-3! not-print:[#add-kachi-modal_&&]:text-[16px]! not-print:[#add-kachi-modal_&&]:h-10! not-print:[#add-kachi-modal_&&]:min-h-10! not-print:[#add-kachi-modal_&&]:max-h-10! not-print:[#edit-kachi-modal_&&]:py-1.5! not-print:[#edit-kachi-modal_&&]:px-3! not-print:[#edit-kachi-modal_&&]:text-[16px]! not-print:[#edit-kachi-modal_&&]:h-10! not-print:[#edit-kachi-modal_&&]:min-h-10! not-print:[#edit-kachi-modal_&&]:max-h-10! not-print:[#customer-cash-memo-modal_&&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&&]:px-3! not-print:[#customer-cash-memo-modal_&&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&&]:h-10! not-print:[#customer-cash-memo-modal_&&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&&]:max-h-10! not-print:[#view-toka_&]:py-1! not-print:[#view-toka_&]:px-1.25! not-print:[#view-toka_&]:h-10.5! not-print:[#view-toka_&]:min-h-10.5! not-print:[#view-toka_&]:max-h-10.5! not-print:[#view-toka_&]:text-[14.5px]! not-print:[#view-toka_&]:font-semibold!"
-        placeholder=""
-        value="${escapeHtml(row.note || '')}"${readOnlyAttr}
-        oninput="handleRowNoteInput(this, '${kachi.id}', '${row.id}')"
-        onblur="handleRowNoteBlur(this, '${kachi.id}', '${row.id}')"
-        onkeydown="handleTokaCellKeyDown(event, '${kachi.id}', '${row.id}', 4)"
-        title="মন্তব্য"
-      />
-    </td>
-    <td class="col-add-row w-8 min-w-8 max-w-8 text-center box-border py-1! px-px! align-top! not-print:[#view-toka_&]:w-8.5 not-print:[#view-toka_&]:min-w-8.5 not-print:[#view-toka_&]:max-w-8.5 not-print:[#view-toka_&]:py-1.25! not-print:[#view-toka_&]:px-px! not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:w-10.5 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:min-w-10.5 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:max-w-10.5">
-      <button
-        type="button"
-        tabindex="-1"
-        class="btn-row-add-below p-0 bg-[#f0fdf4] [border:1px_solid_#86efac] text-[#15803d] cursor-pointer [&&]:rounded-sm inline-flex items-center justify-center [transition:color_0.15s_ease,background-color_0.15s_ease,border-color_0.15s_ease] text-[16px] font-extrabold leading-none w-6 h-6 hover:bg-[#15803d] hover:text-[#ffffff] hover:border-[#14532d] not-print:[#view-toka_&]:w-7 not-print:[#view-toka_&]:h-7 not-print:[#view-toka_&]:text-[18px] not-print:[#view-toka_&]:mt-1.5"
-        title="ঠিক এই সারির নিচে নতুন খালি সারি তৈরি করুন"
-        onclick="addRowAfter('${kachi.id}', '${row.id}', event)"
-      >
-        +
-      </button>
-    </td>
-    <td class="col-action w-8.5 min-w-8.5 max-w-8.5 text-center box-border py-1! px-px! align-top! not-print:[#view-toka_&]:w-9.5 not-print:[#view-toka_&]:min-w-9.5 not-print:[#view-toka_&]:max-w-9.5 not-print:[#view-toka_&]:py-1.25! not-print:[#view-toka_&]:px-px! not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:w-15 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:min-w-15 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:max-w-15">
-      ${
-        isEmployee
-          ? `<button
-              type="button"
-              tabindex="-1"
-              class="btn-row-delete [#chalan-items-table_&]:w-8.5! [#chalan-items-table_&]:h-8.5! [#chalan-items-table_&]:text-[16px]! max-lg:[#chalan-items-table_&]:w-9.5! max-lg:[#chalan-items-table_&]:h-9.5! max-lg:[#chalan-items-table_&]:text-[17px]! p-1 bg-transparent [border:none] text-[#94a3b8] cursor-pointer [&&]:rounded-sm inline-flex items-center justify-center [transition:color_0.15s_ease,background-color_0.15s_ease] text-[14px] w-6.5 h-6.5 hover:text-[#ef4444] hover:bg-[#fee2e2] print:hidden! not-print:[#view-toka_&]:w-7 not-print:[#view-toka_&]:h-7 not-print:[#view-toka_&]:text-[16px] not-print:[#view-toka_&]:mt-1.5"
-              title="মুছে ফেলার অনুমতি নেই"
-              disabled
-              style="opacity: 0.35; cursor: not-allowed;"
-              onclick="handleUnauthorizedVoidAttempt()"
-            >
-              ${icon('x')}
-            </button>`
-          : `<button
-              type="button"
-              tabindex="-1"
-              class="btn-row-delete [#chalan-items-table_&]:w-8.5! [#chalan-items-table_&]:h-8.5! [#chalan-items-table_&]:text-[16px]! max-lg:[#chalan-items-table_&]:w-9.5! max-lg:[#chalan-items-table_&]:h-9.5! max-lg:[#chalan-items-table_&]:text-[17px]! p-1 bg-transparent [border:none] text-[#94a3b8] cursor-pointer [&&]:rounded-sm inline-flex items-center justify-center [transition:color_0.15s_ease,background-color_0.15s_ease] text-[14px] w-6.5 h-6.5 hover:text-[#ef4444] hover:bg-[#fee2e2] print:hidden! not-print:[#view-toka_&]:w-7 not-print:[#view-toka_&]:h-7 not-print:[#view-toka_&]:text-[16px] not-print:[#view-toka_&]:mt-1.5"
-              title="বাতিল করুন"
-              onclick="requestDeleteRow('${kachi.id}', '${row.id}')"
-            >
-              ${icon('x')}
-            </button>`
-      }
-    </td>
-  `;
-  return { rowClass, cellsHtml };
-}
-
-function createTokaRowElement(
-  kachi: Kachi,
-  row: KachiRow,
-  rIndex: number,
-  activeRows: KachiRow[],
-  isEmployee: boolean,
-  lookup?: TokaCustomerLookup
-): HTMLTableRowElement {
-  const tr = document.createElement('tr');
-  tr.id = `row-${row.id}`;
-  const { rowClass, cellsHtml } = getTokaRowDataAndCellsHtml(kachi, row, rIndex, activeRows, isEmployee, lookup);
-  if (rowClass) tr.className = rowClass;
-  tr.innerHTML = cellsHtml;
-  return tr;
+  return {
+    row,
+    rowClass,
+    biraTokaVal,
+    isBiraFound,
+    displayCustomerVal,
+    showSaveBtn,
+    qtyVal,
+    rateVal,
+    totalText: formatCurrency(rowTotal),
+  };
 }
 
 function getFilteredVisibleKachisForToka(): Kachi[] {
@@ -578,66 +387,60 @@ function getFilteredVisibleKachisForToka(): Kachi[] {
     : rawKachis;
 }
 
-export function renderToka(): void {
-  const listContainer = document.getElementById('kachi-list');
-  if (!listContainer) return;
+export interface TokaKachiViewModel {
+  kachi: Kachi;
+  isCollapsed: boolean;
+  isExpanded: boolean;
+  isHorizFull: boolean;
+  rowCount: number;
+  kachiQty: number;
+  kachiTotal: number;
+  rows: TokaRowViewModel[];
+}
 
-  const scrollY = window.scrollY;
-  const scrollX = window.scrollX;
-  const tableScrolls: Record<string, number> = {};
-  const existingScrollWraps = document.getElementsByClassName('toka-table-scroll-wrapper');
-  for (let i = 0; i < existingScrollWraps.length; i++) {
-    const el = existingScrollWraps[i] as HTMLElement;
-    if (el.id && el.scrollTop > 0) tableScrolls[el.id] = el.scrollTop;
-  }
+export interface TokaPermissions {
+  canCreateKachi: boolean;
+  canEditKachi: boolean;
+  canDeleteKachi: boolean;
+  canCreateToka: boolean;
+  canEditToka: boolean;
+  canDeleteToka: boolean;
+  canViewChalan: boolean;
+  canPrintDag: boolean;
+}
 
+export interface TokaViewModel {
+  epoch: number;
+  perms: TokaPermissions;
+  kachis: TokaKachiViewModel[];
+  totalKachiCount: number;
+  remainingKachis: number;
+}
+
+export function getTokaPermissions(): TokaPermissions {
+  return {
+    canCreateKachi: storageService.canPerformAction('kachi', 'create'),
+    canEditKachi: storageService.canPerformAction('kachi', 'edit'),
+    canDeleteKachi: storageService.canPerformAction('kachi', 'delete'),
+    canCreateToka: storageService.canPerformAction('toka', 'create'),
+    canEditToka: storageService.canPerformAction('toka', 'edit'),
+    canDeleteToka: storageService.canPerformAction('toka', 'delete'),
+    canViewChalan: storageService.canPerformAction('chalan', 'view'),
+    canPrintDag: storageService.canPerformAction('dag_somosti', 'print'),
+  };
+}
+
+/** Everything the kachi list needs to render (pure: no DOM access). */
+export function getTokaViewModel(): TokaViewModel {
   const kachis = getFilteredVisibleKachisForToka();
-
-  const canCreateKachi = storageService.canPerformAction('kachi', 'create');
-  const canEditKachi = storageService.canPerformAction('kachi', 'edit');
-  const canDeleteKachi = storageService.canPerformAction('kachi', 'delete');
-  const canCreateToka = storageService.canPerformAction('toka', 'create');
-  const canEditToka = storageService.canPerformAction('toka', 'edit');
-  const canDeleteToka = storageService.canPerformAction('toka', 'delete');
-  const canViewChalan = storageService.canPerformAction('chalan', 'view');
-  const canPrintDag = storageService.canPerformAction('dag_somosti', 'print');
-
-  const addKachiBtn = document.getElementById('btn-add-kachi') as HTMLButtonElement | null;
-  if (addKachiBtn) {
-    const desired = canCreateKachi ? 'inline-flex' : 'none';
-    if (addKachiBtn.style.display !== desired) addKachiBtn.style.display = desired;
-  }
-  const memoBtn = document.getElementById('btn-customer-cash-memo') as HTMLButtonElement | null;
-  if (memoBtn) {
-    const desired = canPrintDag ? 'inline-flex' : 'none';
-    if (memoBtn.style.display !== desired) memoBtn.style.display = desired;
-  }
-
-  if (kachis.length === 0) {
-    listContainer.innerHTML = `
-      <div class="empty-state py-9 px-5 text-center bg-[#f8fafc] [border:1px_dashed_#cbd5e1] [&&]:rounded-lg text-[#64748b] [&_p]:mb-3 [&_p]:text-[15px] not-print:[#view-toka_&_p]:text-[17px]" id="empty-state-notice" style="grid-column: 1 / -1;">
-        <p>এখনও কোনো কাঁচি যোগ করা হয়নি</p>
-        ${
-          canCreateKachi
-            ? `<button type="button" class="btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]" onclick="openAddKachiModal()">+ নতুন কাঁচি তৈরি করুন</button>`
-            : ''
-        }
-      </div>
-    `;
-    updateTotals();
-    return;
-  }
-
-  const isEmployee = !canDeleteToka;
-  const readOnlyAttr = !canEditToka ? ' readonly' : '';
-  const customerLookup = buildTokaCustomerLookup();
+  const perms = getTokaPermissions();
+  const customerLookup = kachis.length > 0 ? buildTokaCustomerLookup() : undefined;
   const isAuth = authService.isAuthenticated();
   const visibleKachiCount = Math.min(kachis.length, tokaRenderLimit);
-  const cardsHtmlParts: string[] = new Array(visibleKachiCount);
+  const cards: TokaKachiViewModel[] = new Array(visibleKachiCount);
 
   for (let kIdx = 0; kIdx < visibleKachiCount; kIdx++) {
     const kachi = kachis[kIdx];
-    const isCollapsed = Boolean(kachi.isCollapsed);
     const activeRows: KachiRow[] = [];
     let kachiTotal = 0;
     let kachiQty = 0;
@@ -652,234 +455,33 @@ export function renderToka(): void {
       }
     }
     kachiTotal = Math.round(kachiTotal * 100) / 100;
-    const rowCount = activeRows.length;
-    const bechalNameStr = kachi.bechalName || '';
-    const isExpanded = expandedKachiRows.has(kachi.id);
-    const isHorizFull = horizontallyFullKachis.has(kachi.id);
 
-    let tbodyInnerHtml = '';
-    if (rowCount === 0) {
-      tbodyInnerHtml = `
-        <tr data-empty-row="true">
-          <td colspan="8" style="text-align: center; color: #64748b; padding: 16px 12px; font-size: 15px; font-weight: 600;">
-            কোনো এন্ট্রি নেই। নিচে "+ রো যোগ করুন" বাটনে ক্লিক করুন।
-          </td>
-        </tr>
-      `;
-    } else {
-      const rowHtmlParts: string[] = new Array(rowCount);
-      for (let rIndex = 0; rIndex < rowCount; rIndex++) {
-        const row = activeRows[rIndex];
-        const { rowClass, cellsHtml } = getTokaRowDataAndCellsHtml(
-          kachi,
-          row,
-          rIndex,
-          activeRows,
-          isEmployee,
-          customerLookup,
-          readOnlyAttr
-        );
-        rowHtmlParts[rIndex] = `<tr id="row-${row.id}"${rowClass ? ` class="${rowClass}"` : ''}>${cellsHtml}</tr>`;
-      }
-      tbodyInnerHtml = rowHtmlParts.join('');
-    }
-
-    cardsHtmlParts[kIdx] = `
-      <div class="kachi-card${isCollapsed ? ' is-collapsed' : ''}${isExpanded ? ' is-vertically-full' : ''}${isHorizFull ? ' is-horizontally-full' : ''} bg-[#ffffff] [border:1.5px_solid_#cbd5e1] [&&]:rounded-lg [box-shadow:0_1px_3px_rgba(0,0,0,0.04)] flex flex-col [transition:box-shadow_0.15s_ease,border-color_0.15s_ease] overflow-visible relative min-w-0 max-w-full w-full box-border hover:border-[#166534] hover:[box-shadow:0_4px_12px_-2px_rgba(20,83,45,0.08)] [&.is-horizontally-full]:col-span-full! [&.is-horizontally-full]:w-full [&.is-horizontally-full]:border-[#86efac] [&.is-horizontally-full]:[box-shadow:0_3px_12px_-2px_rgba(20,83,45,0.1)] not-print:max-md:[#view-toka_&.is-horizontally-full]:-mx-1.5 not-print:max-md:[#view-toka_&.is-horizontally-full]:w-[calc(100%+12px)] not-print:max-md:[#view-toka_&.is-horizontally-full]:max-w-[calc(100%+12px)] not-print:max-md:[#view-toka_&.is-horizontally-full]:rounded-md" id="kachi-card-${kachi.id}">
-        <div class="kachi-header py-2.25 px-3 bg-[#f0fdf4] [border-bottom:1.5px_solid_#bbf7d0] rounded-tl-[7px] rounded-tr-[7px] cursor-pointer [user-select:none] [transition:background-color_0.12s_ease] hover:bg-[#eafaf1] not-print:[#view-toka_&]:py-2.75 not-print:[#view-toka_&]:px-3.5" title="ক্লিক করে কাঁচি ভাঁজ বা প্রসারিত করুন" onclick="handleKachiHeaderClick(event, '${kachi.id}')">
-          <div class="kachi-header-main gap-2 flex justify-between items-start not-print:[#view-toka_&]:gap-2.5 not-print:[#view-toka_&]:items-center not-print:max-lg:[#view-toka_&]:flex-wrap not-print:max-md:[#view-toka_&]:gap-2 not-print:max-md:[#view-toka_&]:flex-wrap">
-            <div class="kachi-title-wrap flex items-center min-w-0 not-print:[#view-toka_&]:flex-[1_1_auto] not-print:[#view-toka_&]:min-w-0">
-              <div class="kachi-title gap-1.25 text-[19px] font-extrabold text-[#14532d] leading-tight tracking-[-0.01em] inline-flex items-center whitespace-nowrap overflow-hidden text-ellipsis not-print:[#view-toka_&]:text-[21px] not-print:[#view-toka_&]:font-extrabold not-print:[#view-toka_&]:leading-[1.3] not-print:[#view-toka_&]:flex-wrap not-print:[#view-toka_&]:gap-y-1.25 not-print:[#view-toka_&]:gap-x-1.5 not-print:[#view-toka_&]:whitespace-normal not-print:[#view-toka_&]:overflow-visible not-print:[#view-toka_&]:text-clip">
-                <span class="kachi-prefix [.kachi-title_&]:text-[14.5px] [.kachi-title_&]:font-bold [.kachi-title_&]:text-[#166534] not-print:[#view-toka_.kachi-title_&]:text-[16.5px] not-print:[#view-toka_.kachi-title_&]:font-extrabold not-print:[#view-toka_.kachi-title_&]:text-[#166534]">কাঁচি -</span>
-                <span class="kachi-name-val [.kachi-title_&]:text-[19px] [.kachi-title_&]:font-extrabold [.kachi-title_&]:text-[#14532d] not-print:[#view-toka_.kachi-title_&]:py-0.5 not-print:[#view-toka_.kachi-title_&]:px-2.5 not-print:[#view-toka_.kachi-title_&]:text-[22px] not-print:[#view-toka_.kachi-title_&]:font-black not-print:[#view-toka_.kachi-title_&]:text-[#052e16] not-print:[#view-toka_.kachi-title_&]:bg-[#dcfce7] not-print:[#view-toka_.kachi-title_&]:[border:1.5px_solid_#86efac] not-print:[#view-toka_.kachi-title_&&]:rounded-md not-print:[#view-toka_.kachi-title_&]:leading-[1.3] not-print:[#view-toka_.kachi-title_&]:inline-block not-print:[#view-toka_.kachi-title_&]:[word-break:break-word] not-print:[#view-toka_.kachi-title_&]:[box-shadow:0_1px_2px_rgba(20,83,45,0.08)] not-print:max-lg:[#view-toka_.kachi-title_&]:py-0.5 not-print:max-lg:[#view-toka_.kachi-title_&]:px-2.25 not-print:max-lg:[#view-toka_.kachi-title_&]:text-[20px] not-print:max-md:[#view-toka_.kachi-title_&]:py-0.5 not-print:max-md:[#view-toka_.kachi-title_&]:px-2 not-print:max-md:[#view-toka_.kachi-title_&]:text-[19.5px]">${escapeHtml(kachi.name)}</span>
-                <span class="kachi-title-sep my-0 mx-1 text-[#86efac] font-semibold text-[14px] [user-select:none] not-print:[#view-toka_&]:my-0 not-print:[#view-toka_&]:mx-0.5 not-print:[#view-toka_&]:text-[15px]">|</span>
-                <span class="kachi-customer-count-inline py-px px-1.75 text-[12px] font-bold text-[#166534] bg-[#dcfce7] [border:1px_solid_#bbf7d0] [&&]:rounded-[10px] inline-flex items-center whitespace-nowrap not-print:[#view-toka_&]:py-0.5 not-print:[#view-toka_&]:px-2.25 not-print:[#view-toka_&]:text-[13.5px] not-print:[#view-toka_&]:font-extrabold" id="kachi-inline-count-${kachi.id}">${toBengaliNumber(rowCount)} জন</span>
-                <span class="kachi-title-sep my-0 mx-1 text-[#86efac] font-semibold text-[14px] [user-select:none] not-print:[#view-toka_&]:my-0 not-print:[#view-toka_&]:mx-0.5 not-print:[#view-toka_&]:text-[15px]">|</span>
-                <span class="kachi-bechal-wrap py-px px-1.5 gap-1 inline-flex items-center whitespace-nowrap bg-[#f0fdf4] [border:1px_solid_#bbf7d0] [&&]:rounded-md not-print:[#view-toka_&]:py-0.5 not-print:[#view-toka_&]:px-2 not-print:[#view-toka_&]:gap-1.25" onclick="event.stopPropagation()">
-                  <span class="kachi-bechal-lbl text-[12px] font-bold text-[#166534] not-print:[#view-toka_&]:text-[14px] not-print:[#view-toka_&]:font-bold">বেচাল:</span>
-                  <input
-                    type="text"
-                    class="kachi-bechal-name-input py-0 px-1 w-20 h-5.5 leading-5.5 text-[12px] font-semibold text-[#14532d] bg-[#ffffff] [border:1px_solid_#86efac] [&&]:rounded-sm [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] not-print:[#view-toka_&]:py-0 not-print:[#view-toka_&]:px-1.5 not-print:[#view-toka_&]:w-24 not-print:[#view-toka_&]:h-7 not-print:[#view-toka_&]:leading-7 not-print:[#view-toka_&]:text-[14px] not-print:[#view-toka_&]:font-bold not-print:[#view-toka_.kachi-card.is-horizontally-full_&]:w-37"
-                    id="kachi-bechal-name-${kachi.id}"
-                    value="${escapeHtml(bechalNameStr)}"
-                    placeholder=""${readOnlyAttr}
-                    onclick="event.stopPropagation()"
-                    oninput="handleKachiBechalNameInput(this, '${kachi.id}')"
-                  />
-                </span>
-              </div>
-            </div>
-            <div class="kachi-header-right gap-1.5 flex items-center shrink-0" onclick="event.stopPropagation()">
-              <div class="kachi-header-subtotal-pill py-0.75 px-2.25 hidden bg-[#dcfce7] text-[#14532d] text-[13px] font-extrabold rounded-[5px] [border:1px_solid_#86efac] whitespace-nowrap [.kachi-card.is-collapsed_&]:gap-1 [.kachi-card.is-collapsed_&]:inline-flex [.kachi-card.is-collapsed_&]:items-center not-print:[#view-toka_&]:py-1 not-print:[#view-toka_&]:px-2.5 not-print:[#view-toka_&]:text-[15px] not-print:[#view-toka_&]:font-extrabold" id="kachi-header-pill-${kachi.id}">
-                মোট: <span id="kachi-header-subtotal-${kachi.id}">${formatCurrency(kachiTotal)}</span>
-              </div>
-              ${
-                canViewChalan
-                  ? `<button
-                      type="button"
-                      class="btn-kachi-chalan py-1 px-2.25 gap-1 bg-[#ffffff] [border:1.2px_solid_#86efac] text-[#14532d] cursor-pointer [&&]:rounded-[5px] inline-flex items-center justify-center text-[12.5px] [font-family:inherit] font-bold [transition:background-color_0.12s_ease,border-color_0.12s_ease,color_0.12s_ease] h-7 whitespace-nowrap hover:bg-[#dcfce7] hover:border-[#166534] hover:text-[#14532d] not-print:[#view-toka_&]:py-1 not-print:[#view-toka_&]:px-2.75 not-print:[#view-toka_&]:text-[14px] not-print:[#view-toka_&]:h-8"
-                      id="kachi-chalan-btn-${kachi.id}"
-                      title="এই কাঁচির বিক্রয় চালান দেখুন"
-                      onclick="openChalanView('${kachi.id}')"
-                    >
-                      চালান
-                    </button>`
-                  : ''
-              }
-              <div class="kachi-menu-wrap relative inline-block print:hidden!">
-                <button
-                  type="button"
-                  class="kachi-menu-btn bg-transparent [border:1px_solid_transparent] text-[#64748b] cursor-pointer w-7 h-7 [&&]:rounded-[5px] inline-flex items-center justify-center text-[18px] leading-none [transition:background-color_0.12s_ease,color_0.12s_ease] hover:bg-[#e2e8f0] hover:text-[#0f172a] [&.active]:bg-[#e2e8f0] [&.active]:text-[#0f172a] not-print:[#view-toka_&]:w-7.5 not-print:[#view-toka_&]:h-7.5 not-print:[#view-toka_&]:text-[20px]"
-                  id="kachi-menu-btn-${kachi.id}"
-                  title="মেনু"
-                  onclick="toggleKachiMenu('${kachi.id}', event)"
-                >
-                  ⋮
-                </button>
-                <div class="kachi-menu-dropdown py-1 px-0 hidden absolute right-0 top-[calc(100%+4px)] bg-[#ffffff] [border:1px_solid_#cbd5e1] [&&]:rounded-md [box-shadow:0_4px_12px_rgba(0,0,0,0.1)] min-w-40 z-100 [&.active]:block" id="kachi-menu-${kachi.id}">
-                  ${
-                    canViewChalan
-                      ? `<button
-                          type="button"
-                          class="kachi-menu-item py-2 px-3 gap-2 w-full text-left [background:none] [border:none] text-[13px] font-medium text-[#1e293b] cursor-pointer flex items-center [font-family:inherit] [transition:background-color_0.1s_ease] hover:bg-[#f1f5f9] [&.item-danger]:text-[#ef4444] [&.item-danger:hover]:bg-[#fee2e2] not-print:[#view-toka_&]:py-2.25 not-print:[#view-toka_&]:px-3.5 not-print:[#view-toka_&]:text-[14.5px]"
-                          onclick="closeAllKachiMenus(); openChalanView('${kachi.id}')"
-                        >
-                          <span>চালান প্রস্তুত করুন</span>
-                        </button>`
-                      : ''
-                  }
-                  ${
-                    canEditKachi
-                      ? `<button
-                          type="button"
-                          class="kachi-menu-item py-2 px-3 gap-2 w-full text-left [background:none] [border:none] text-[13px] font-medium text-[#1e293b] cursor-pointer flex items-center [font-family:inherit] [transition:background-color_0.1s_ease] hover:bg-[#f1f5f9] [&.item-danger]:text-[#ef4444] [&.item-danger:hover]:bg-[#fee2e2] not-print:[#view-toka_&]:py-2.25 not-print:[#view-toka_&]:px-3.5 not-print:[#view-toka_&]:text-[14.5px]"
-                          onclick="closeAllKachiMenus(); openEditKachiModal('${kachi.id}')"
-                        >
-                          <span>কাঁচির নাম পরিবর্তন</span>
-                        </button>`
-                      : ''
-                  }
-                  ${
-                    !canDeleteKachi
-                      ? `<button
-                          type="button"
-                          class="kachi-menu-item item-danger py-2 px-3 gap-2 w-full text-left [background:none] [border:none] text-[13px] font-medium text-[#1e293b] cursor-pointer flex items-center [font-family:inherit] [transition:background-color_0.1s_ease] hover:bg-[#f1f5f9] [&.item-danger]:text-[#ef4444] [&.item-danger:hover]:bg-[#fee2e2] not-print:[#view-toka_&]:py-2.25 not-print:[#view-toka_&]:px-3.5 not-print:[#view-toka_&]:text-[14.5px]"
-                          style="opacity: 0.4; cursor: not-allowed;"
-                          onclick="closeAllKachiMenus(); window.showToast('আপনার অ্যাকাউন্টে কাঁচি মোছার অনুমতি নেই', 'warning');"
-                        >
-                          <span>কাঁচি বাতিল (অনুমতি নেই)</span>
-                        </button>`
-                      : `<button
-                          type="button"
-                          class="kachi-menu-item item-danger py-2 px-3 gap-2 w-full text-left [background:none] [border:none] text-[13px] font-medium text-[#1e293b] cursor-pointer flex items-center [font-family:inherit] [transition:background-color_0.1s_ease] hover:bg-[#f1f5f9] [&.item-danger]:text-[#ef4444] [&.item-danger:hover]:bg-[#fee2e2] not-print:[#view-toka_&]:py-2.25 not-print:[#view-toka_&]:px-3.5 not-print:[#view-toka_&]:text-[14.5px]"
-                          onclick="closeAllKachiMenus(); requestDeleteKachi('${kachi.id}')"
-                        >
-                          <span>কাঁচি বাতিল (Void)</span>
-                        </button>`
-                  }
-                </div>
-              </div>
-              <button
-                type="button"
-                class="kachi-collapse-btn bg-transparent [border:1px_solid_transparent] text-[#64748b] cursor-pointer w-7 h-7 [&&]:rounded-[5px] inline-flex items-center justify-center text-[11px] [transition:background-color_0.12s_ease,color_0.12s_ease] hover:bg-[#e2e8f0] hover:text-[#0f172a] print:hidden! not-print:[#view-toka_&]:w-7.5 not-print:[#view-toka_&]:h-7.5 not-print:[#view-toka_&]:text-[13px]"
-                title="${isCollapsed ? 'প্রসারিত করুন' : 'সংকুচিত করুন'}"
-                onclick="toggleCollapseKachi('${kachi.id}')"
-              >
-                <span class="kachi-collapse-arrow inline-block [transition:transform_0.2s_ease] [.kachi-card.is-collapsed_&]:transform-[rotate(-90deg)]">▼</span>
-              </button>
-            </div>
-          </div>
-        </div>
-        <div class="kachi-body [.kachi-card.is-collapsed_&]:hidden flex flex-col min-w-0 w-full max-w-full overflow-visible">
-          <div class="table-wrapper toka-table-scroll-wrapper${isExpanded ? ' expanded-all-rows' : ''} w-full max-w-full overflow-y-auto [-webkit-overflow-scrolling:touch] block max-h-95 relative [border-bottom:1px_solid_#cbd5e1] overflow-x-auto! [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:bg-[#f1f5f9] [&::-webkit-scrollbar-track]:rounded-sm [&&::-webkit-scrollbar-thumb]:bg-[#cbd5e1] [&&::-webkit-scrollbar-thumb]:rounded-sm [&::-webkit-scrollbar-thumb:hover]:bg-[#94a3b8] [&.expanded-all-rows]:max-h-none! [&.expanded-all-rows]:overflow-y-visible! not-print:[#view-toka_&]:max-h-110 not-print:[#view-toka_&]:min-h-37.5" id="toka-table-wrap-${kachi.id}">
-            <table class="kachi-table table-fixed w-full min-w-170 border-collapse text-left text-[13px] [&_th]:py-1.75 [&_th]:px-1.25 [&_th]:bg-[#f8fafc] [&_th]:text-[#14532d] [&_th]:font-extrabold [&_th]:text-[13.5px] [&_th]:[border-bottom:1.5px_solid_#cbd5e1] [&_th]:whitespace-nowrap [&_th]:leading-[1.35] [&_th]:align-middle! [&&_td]:py-1 [&&_td]:px-0.75 [&&_td]:[border-bottom:1px_solid_#f1f5f9] [&&_td]:align-top! [&_tr:hover_td]:bg-[#fafbfc] [&_tr]:whitespace-nowrap not-print:[#view-toka_&]:min-w-197.5 not-print:[#view-toka_&]:text-[15px] not-print:[#view-toka_&_th]:py-2.25! not-print:[#view-toka_&_th]:px-1.25! not-print:[#view-toka_&_th]:text-[15.5px]! not-print:[#view-toka_&_th]:font-extrabold! not-print:[#view-toka_&_th]:leading-[1.35]! not-print:[#view-toka_&_td]:py-1.25 not-print:[#view-toka_&_td]:px-0.75 not-print:[#view-toka_&_td]:align-middle! not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:w-full! not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:min-w-full!">
-              <thead>
-                <tr>
-                  <th class="col-sn [table.kachi-table_&]:w-15.5 [table.kachi-table_&]:min-w-15.5 [table.kachi-table_&]:max-w-15.5 [table.kachi-table_&]:box-border [table.kachi-table_&]:leading-[1.35] [table.kachi-table_&]:py-1.75! [table.kachi-table_&]:px-0.5! [table.kachi-table_&]:text-center! [table.kachi-table_&]:align-middle! [table.kachi-table_&]:text-[13px]! [table.kachi-table_&]:font-extrabold! [table.kachi-table_&]:text-[#14532d]! not-print:[#view-toka_table.kachi-table_&]:w-17 not-print:[#view-toka_table.kachi-table_&]:min-w-17 not-print:[#view-toka_table.kachi-table_&]:max-w-17 not-print:[#view-toka_table.kachi-table_&]:py-2.25! not-print:[#view-toka_table.kachi-table_&]:px-0.5! not-print:[#view-toka_table.kachi-table_&]:text-[15px]!" title="বিরা টোকা দাগ">নং</th>
-                  <th class="col-name min-w-53.75! align-top! w-56.25 relative box-border [table.kachi-table_&]:min-w-53.75! [table.kachi-table_&]:text-[13.5px]! [table.kachi-table_&]:font-extrabold! [table.kachi-table_&]:text-[#14532d]! [table.kachi-table_&]:pl-1.5! [table.kachi-table_&]:w-56.25 [table.kachi-table_&]:text-left [table.kachi-table_&]:box-border not-print:[#view-toka_&]:[min-width:256px]! not-print:[#view-toka_&]:w-66.5 not-print:[#view-toka_table.kachi-table_&]:[min-width:256px]! not-print:[#view-toka_table.kachi-table_&]:text-[15.5px]! not-print:[#view-toka_table.kachi-table_&]:pl-2! not-print:[#view-toka_table.kachi-table_&]:w-66.5 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_table.kachi-table_&]:w-auto! not-print:md:[#view-toka_.kachi-card.is-horizontally-full_table.kachi-table_&]:min-w-60!">পাইকারের নাম</th>
-                  <th class="col-qty w-19.5 min-w-19.5 max-w-19.5 box-border align-top! [table.kachi-table_&]:text-[14.5px]! [table.kachi-table_&]:font-extrabold! [table.kachi-table_&]:text-[#14532d]! [table.kachi-table_&]:pr-1.5! [table.kachi-table_&]:text-right [table.cust-table_&&]:text-[14.5px]! [table.cust-table_&&]:font-extrabold! [table.cust-table_&&]:text-[#14532d]! [table.cust-table_&&]:pr-1.5! [table.cust-table_&&]:text-right not-print:[#view-toka_&]:w-22.5 not-print:[#view-toka_&]:min-w-22.5 not-print:[#view-toka_&]:max-w-22.5 not-print:[#view-toka_table.kachi-table_&]:text-[16px]! not-print:[#view-toka_table.kachi-table_&]:pr-1.75! not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:w-26 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:min-w-24 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:max-w-30 not-print:lg:[#view-toka_.kachi-card.is-horizontally-full_&]:w-30">বিরা</th>
-                  <th class="col-rate w-20.5 min-w-20.5 max-w-20.5 box-border align-top! [table.kachi-table_&]:text-[14.5px]! [table.kachi-table_&]:font-extrabold! [table.kachi-table_&]:text-[#14532d]! [table.kachi-table_&]:pr-1.5! [table.kachi-table_&]:text-right [table.cust-table_&&]:text-[14.5px]! [table.cust-table_&&]:font-extrabold! [table.cust-table_&&]:text-[#14532d]! [table.cust-table_&&]:pr-1.5! [table.cust-table_&&]:text-right not-print:[#view-toka_&]:w-23.5 not-print:[#view-toka_&]:min-w-23.5 not-print:[#view-toka_&]:max-w-23.5 not-print:[#view-toka_table.kachi-table_&]:text-[16px]! not-print:[#view-toka_table.kachi-table_&]:pr-1.75! not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:w-27 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:min-w-24.5 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:max-w-31 not-print:lg:[#view-toka_.kachi-card.is-horizontally-full_&]:w-31">দর</th>
-                  <th class="col-total [table.kachi-table_&]:w-24 [table.kachi-table_&]:min-w-24 [table.kachi-table_&]:max-w-24 [table.kachi-table_&]:whitespace-nowrap [table.kachi-table_&]:box-border [table.kachi-table_&]:py-1.75! [table.kachi-table_&]:px-1.5! [table.kachi-table_&]:text-[14.5px]! [table.kachi-table_&]:font-extrabold! [table.kachi-table_&]:text-[#14532d]! [table.kachi-table_&]:text-right! [table.kachi-table_&]:align-middle! [table.kachi-table_&]:leading-[1.35]! w-24 min-w-24 max-w-24 text-right font-extrabold text-[#14532d] text-[13.5px] whitespace-nowrap h-8.5 leading-8.5 box-border pr-1.5! align-top! not-print:[#view-toka_table.kachi-table_&]:w-29 not-print:[#view-toka_table.kachi-table_&]:min-w-29 not-print:[#view-toka_table.kachi-table_&]:max-w-29 not-print:[#view-toka_table.kachi-table_&]:py-2.25! not-print:[#view-toka_table.kachi-table_&]:px-1.75! not-print:[#view-toka_table.kachi-table_&]:text-[16px]! not-print:[#view-toka_&]:w-29 not-print:[#view-toka_&]:min-w-29 not-print:[#view-toka_&]:max-w-29 not-print:[#view-toka_&]:h-10.5 not-print:[#view-toka_&]:leading-10.5 not-print:[#view-toka_&]:text-[17px]! not-print:[#view-toka_&]:font-black! not-print:[#view-toka_&]:pr-1.75! not-print:md:[#view-toka_.kachi-card.is-horizontally-full_table.kachi-table_&]:w-34.5 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_table.kachi-table_&]:min-w-32 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_table.kachi-table_&]:max-w-38.75 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:w-34.5 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:min-w-32 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:max-w-38.75 not-print:lg:[#view-toka_.kachi-card.is-horizontally-full_table.kachi-table_&]:w-38.75 not-print:lg:[#view-toka_.kachi-card.is-horizontally-full_&]:w-38.75">মোট টাকা</th>
-                  <th class="col-note w-20 min-w-20 max-w-20 box-border px-0.5! text-center! [table.kachi-table_&]:py-1.75! [table.kachi-table_&]:px-1! [table.kachi-table_&]:text-[13.5px]! [table.kachi-table_&]:font-extrabold! [table.kachi-table_&]:text-[#14532d]! [table.kachi-table_&]:text-center! [table.kachi-table_&]:align-middle! [table.kachi-table_&]:leading-[1.35]! [table.kachi-table_&]:whitespace-nowrap not-print:[#view-toka_&]:w-22.5 not-print:[#view-toka_&]:min-w-22.5 not-print:[#view-toka_&]:max-w-22.5 not-print:[#view-toka_table.kachi-table_&]:py-2.25! not-print:[#view-toka_table.kachi-table_&]:px-1! not-print:[#view-toka_table.kachi-table_&]:text-[15.5px]! not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:w-41.25 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:min-w-33.75 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:max-w-52.5 not-print:lg:[#view-toka_.kachi-card.is-horizontally-full_&]:w-48.75">মন্তব্য</th>
-                  <th class="col-add-row w-8 min-w-8 max-w-8 text-center box-border py-1! px-px! align-top! [table.kachi-table_&]:py-1.75! [table.kachi-table_&]:px-0.5! [table.kachi-table_&]:text-center! [table.kachi-table_&]:align-middle! [table.kachi-table_&]:leading-[1.35]! [table.kachi-table_&]:text-[15px]! [table.kachi-table_&]:font-extrabold! [table.kachi-table_&]:text-[#166534] not-print:[#view-toka_&]:w-8.5 not-print:[#view-toka_&]:min-w-8.5 not-print:[#view-toka_&]:max-w-8.5 not-print:[#view-toka_&]:py-1.25! not-print:[#view-toka_&]:px-px! not-print:[#view-toka_table.kachi-table_&]:py-2.25! not-print:[#view-toka_table.kachi-table_&]:px-0.5! not-print:[#view-toka_table.kachi-table_&]:text-[17px]! not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:w-10.5 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:min-w-10.5 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:max-w-10.5 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_table.kachi-table_&]:w-10.5 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_table.kachi-table_&]:min-w-10.5 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_table.kachi-table_&]:max-w-10.5" title="নতুন খালি সারি যোগ করুন">+</th>
-                  <th class="col-action w-8.5 min-w-8.5 max-w-8.5 text-center box-border py-1! px-px! align-top! [table.kachi-table_&]:py-1.75! [table.kachi-table_&]:px-0.5! [table.kachi-table_&]:text-center! [table.kachi-table_&]:align-middle! [table.kachi-table_&]:leading-[1.35]! [table.kachi-table_&]:text-[12.5px]! [table.kachi-table_&]:font-extrabold! not-print:[#view-toka_&]:w-9.5 not-print:[#view-toka_&]:min-w-9.5 not-print:[#view-toka_&]:max-w-9.5 not-print:[#view-toka_&]:py-1.25! not-print:[#view-toka_&]:px-px! not-print:[#view-toka_table.kachi-table_&]:py-2.25! not-print:[#view-toka_table.kachi-table_&]:px-0.5! not-print:[#view-toka_table.kachi-table_&]:text-[14px]! not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:w-15 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:min-w-15 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_&]:max-w-15 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_table.kachi-table_&]:w-15 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_table.kachi-table_&]:min-w-15 not-print:md:[#view-toka_.kachi-card.is-horizontally-full_table.kachi-table_&]:max-w-15">অ্যাকশন</th>
-                </tr>
-              </thead>
-              <tbody id="tbody-${kachi.id}">${tbodyInnerHtml}</tbody>
-            </table>
-          </div>
-          <div class="kachi-add-row-area py-1.5 px-2 bg-[#ffffff] [border-top:1px_solid_#f1f5f9] not-print:[#view-toka_&]:py-2 not-print:[#view-toka_&]:px-2.5">
-            <div class="kachi-table-footer-controls gap-2 flex items-center justify-between flex-wrap w-full" id="kachi-footer-controls-${kachi.id}">
-              <div class="kachi-layout-toggle-group gap-1.5 inline-flex items-center flex-wrap print:hidden! not-print:max-md:[#view-toka_&]:w-full">
-                <button
-                  type="button"
-                  class="btn-toggle-kachi-rows${isExpanded ? ' is-active' : ''} py-1.75 px-3 gap-1.25 inline-flex items-center justify-center bg-[#f8fafc] [border:1px_solid_#cbd5e1] [&&]:rounded-md text-[13px] font-bold [font-family:inherit] text-[#334155] cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease] whitespace-nowrap shrink-0 hover:bg-[#f0fdf4] hover:border-[#86efac] hover:text-[#14532d] [&.is-active]:bg-[#15803d] [&.is-active]:border-[#14532d] [&.is-active]:text-[#ffffff] [&.is-active]:font-extrabold print:hidden! not-print:[#view-toka_&]:py-2 not-print:[#view-toka_&]:px-3.25 not-print:[#view-toka_&]:text-[13.5px] not-print:[#view-toka_&]:min-h-9.5 not-print:max-md:[#view-toka_&]:p-2 not-print:max-md:[#view-toka_&]:flex-[1_1_0] not-print:max-md:[#view-toka_&]:min-h-10.5 not-print:max-md:[#view-toka_&]:text-[13px]"
-                  id="btn-toggle-rows-${kachi.id}"
-                  onclick="toggleKachiRowsExpand('${kachi.id}')"
-                  title="${isExpanded ? 'স্বাভাবিক উচ্চতায় ফিরিয়ে আনুন' : 'সব এন্ট্রি লম্বালম্বিভাবে (Vertically Full) দেখুন'}"
-                >
-                  ${isExpanded ? '' + icon('check') + ' Vertically Full' : '' + icon('moveV') + ' Vertically Full'}
-                </button>
-                <button
-                  type="button"
-                  class="btn-toggle-kachi-horiz${isHorizFull ? ' is-active' : ''} py-1.75 px-3 gap-1.25 inline-flex items-center justify-center bg-[#f8fafc] [border:1px_solid_#cbd5e1] [&&]:rounded-md text-[13px] font-bold [font-family:inherit] text-[#334155] cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease] whitespace-nowrap shrink-0 hover:bg-[#f0fdf4] hover:border-[#86efac] hover:text-[#14532d] [&.is-active]:bg-[#15803d] [&.is-active]:border-[#14532d] [&.is-active]:text-[#ffffff] [&.is-active]:font-extrabold print:hidden! not-print:[#view-toka_&]:py-2 not-print:[#view-toka_&]:px-3.25 not-print:[#view-toka_&]:text-[13.5px] not-print:[#view-toka_&]:min-h-9.5 not-print:max-md:[#view-toka_&]:p-2 not-print:max-md:[#view-toka_&]:flex-[1_1_0] not-print:max-md:[#view-toka_&]:min-h-10.5 not-print:max-md:[#view-toka_&]:text-[13px]"
-                  id="btn-toggle-horiz-${kachi.id}"
-                  onclick="toggleKachiHorizontalExpand('${kachi.id}')"
-                  title="${isHorizFull ? 'সাধারণ প্রস্থে ফিরিয়ে আনুন' : 'আড়াআড়িভাবে সম্পূর্ণ স্ক্রিনে (Horizontally Full) দেখুন'}"
-                >
-                  ${isHorizFull ? '' + icon('check') + ' Horizontally Full' : '' + icon('moveH') + ' Horizontally Full'}
-                </button>
-              </div>
-              ${
-                canCreateToka
-                  ? `<button type="button" class="btn-add-row-full py-1.5 px-3 gap-1.5 w-full text-[13px] font-bold [font-family:inherit] text-[#166534] bg-[#f0fdf4] [border:1px_dashed_#86efac] [&&]:rounded-[5px] cursor-pointer flex items-center justify-center [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease] hover:bg-[#dcfce7] hover:border-[#166534] hover:text-[#14532d] print:hidden! not-print:[#view-toka_&]:py-2.25 not-print:[#view-toka_&]:px-3.5 not-print:[#view-toka_&]:text-[15.5px] not-print:[#view-toka_&]:font-bold not-print:[#view-toka_.kachi-table-footer-controls_&]:w-auto not-print:[#view-toka_.kachi-table-footer-controls_&]:flex-[1_1_170px] not-print:max-md:[#view-toka_&]:w-full not-print:max-md:[#view-toka_&]:min-h-11" onclick="addRow('${kachi.id}')">
-                      + নতুন রো যোগ করুন
-                    </button>`
-                  : ''
-              }
-            </div>
-          </div>
-          <div class="kachi-total-summary py-2 px-3.5 flex justify-end items-center bg-[#f0fdf4] [border-top:1.5px_solid_#bbf7d0] rounded-bl-[7px] rounded-br-[7px] not-print:[#view-toka_&]:py-2.5 not-print:[#view-toka_&]:px-3.5">
-            <div class="kachi-total-summary-line gap-2 inline-flex items-center justify-end text-[14px] text-[#1e293b] w-full flex-wrap not-print:[#view-toka_&]:gap-2.5 not-print:[#view-toka_&]:text-[16px] not-print:max-md:[#view-toka_&]:gap-1.75 not-print:max-md:[#view-toka_&]:justify-start">
-              <span class="summary-item [.kachi-total-summary-line_&]:gap-1.25 [.kachi-total-summary-line_&]:inline-flex [.kachi-total-summary-line_&]:items-center gap-1 flex flex-col"><span class="kachi-total-label [.kachi-total-summary-line_&]:text-[13px] [.kachi-total-summary-line_&]:font-bold [.kachi-total-summary-line_&]:text-[#166534] not-print:[#view-toka_.kachi-total-summary-line_&]:text-[15.5px] not-print:[#view-toka_.kachi-total-summary-line_&]:font-extrabold">মোট বিরা:</span> <strong class="kachi-total-val [.kachi-total-summary-line_&]:text-[14.5px] [.kachi-total-summary-line_&]:font-extrabold [.kachi-total-summary-line_&]:text-[#0f172a] [.kachi-total-summary-line_&.highlight]:text-[#14532d] [.kachi-total-summary-line_&.highlight]:text-[15.5px] not-print:[#view-toka_.kachi-total-summary-line_&]:text-[17.5px] not-print:[#view-toka_.kachi-total-summary-line_&]:font-extrabold not-print:[#view-toka_.kachi-total-summary-line_&.highlight]:text-[19.5px] not-print:[#view-toka_.kachi-total-summary-line_&.highlight]:font-black" id="kachi-qty-${kachi.id}">${toBengaliNumber(kachiQty)}</strong></span>
-              <span class="summary-sep [.kachi-total-summary-line_&]:my-0 [.kachi-total-summary-line_&]:mx-1 [.kachi-total-summary-line_&]:text-[#94a3b8] [.kachi-total-summary-line_&]:font-semibold [.kachi-total-summary-line_&]:[user-select:none]">|</span>
-              <span class="summary-item [.kachi-total-summary-line_&]:gap-1.25 [.kachi-total-summary-line_&]:inline-flex [.kachi-total-summary-line_&]:items-center gap-1 flex flex-col"><span class="kachi-total-label [.kachi-total-summary-line_&]:text-[13px] [.kachi-total-summary-line_&]:font-bold [.kachi-total-summary-line_&]:text-[#166534] not-print:[#view-toka_.kachi-total-summary-line_&]:text-[15.5px] not-print:[#view-toka_.kachi-total-summary-line_&]:font-extrabold">মোট এন্ট্রি:</span> <strong class="kachi-total-val [.kachi-total-summary-line_&]:text-[14.5px] [.kachi-total-summary-line_&]:font-extrabold [.kachi-total-summary-line_&]:text-[#0f172a] [.kachi-total-summary-line_&.highlight]:text-[#14532d] [.kachi-total-summary-line_&.highlight]:text-[15.5px] not-print:[#view-toka_.kachi-total-summary-line_&]:text-[17.5px] not-print:[#view-toka_.kachi-total-summary-line_&]:font-extrabold not-print:[#view-toka_.kachi-total-summary-line_&.highlight]:text-[19.5px] not-print:[#view-toka_.kachi-total-summary-line_&.highlight]:font-black" id="kachi-rows-count-${kachi.id}">${toBengaliNumber(rowCount)}</strong></span>
-              <span class="summary-sep [.kachi-total-summary-line_&]:my-0 [.kachi-total-summary-line_&]:mx-1 [.kachi-total-summary-line_&]:text-[#94a3b8] [.kachi-total-summary-line_&]:font-semibold [.kachi-total-summary-line_&]:[user-select:none]">|</span>
-              <span class="summary-item [.kachi-total-summary-line_&]:gap-1.25 [.kachi-total-summary-line_&]:inline-flex [.kachi-total-summary-line_&]:items-center gap-1 flex flex-col"><span class="kachi-total-label [.kachi-total-summary-line_&]:text-[13px] [.kachi-total-summary-line_&]:font-bold [.kachi-total-summary-line_&]:text-[#166534] not-print:[#view-toka_.kachi-total-summary-line_&]:text-[15.5px] not-print:[#view-toka_.kachi-total-summary-line_&]:font-extrabold">মোট টাকা:</span> <strong class="kachi-total-val highlight [.kachi-total-summary-line_&]:text-[14.5px] [.kachi-total-summary-line_&]:font-extrabold [.kachi-total-summary-line_&]:text-[#0f172a] [.kachi-total-summary-line_&.highlight]:text-[#14532d] [.kachi-total-summary-line_&.highlight]:text-[15.5px] not-print:[#view-toka_.kachi-total-summary-line_&]:text-[17.5px] not-print:[#view-toka_.kachi-total-summary-line_&]:font-extrabold not-print:[#view-toka_.kachi-total-summary-line_&.highlight]:text-[19.5px] not-print:[#view-toka_.kachi-total-summary-line_&.highlight]:font-black" id="kachi-total-${kachi.id}">${formatCurrency(kachiTotal)}</strong></span>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
+    cards[kIdx] = {
+      kachi,
+      isCollapsed: Boolean(kachi.isCollapsed),
+      isExpanded: expandedKachiRows.has(kachi.id),
+      isHorizFull: horizontallyFullKachis.has(kachi.id),
+      rowCount: activeRows.length,
+      kachiQty,
+      kachiTotal,
+      rows: activeRows.map((row, rIndex) => getTokaRowViewModel(row, rIndex, activeRows, customerLookup)),
+    };
   }
 
-  const remainingKachis = kachis.length - visibleKachiCount;
-  const loadMoreKachisHtml =
-    remainingKachis > 0
-      ? `
-      <div style="grid-column: 1 / -1; text-align: center; padding: 14px; background: #f8fafc; border: 1.5px dashed #86efac; border-radius: 8px;">
-        <button
-          type="button"
-          class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
-          onclick="window.loadMoreTokaKachis()"
-          style="font-weight: 800; color: #166534; background: #f0fdf4; border: 1.5px solid #16a34a; padding: 8px 22px; font-size: 14px;"
-        >
-          ${icon('arrowDown')} আরও ${toBengaliNumber(remainingKachis)} টি কাঁচি দেখুন (মোট ${toBengaliNumber(kachis.length)} টি)
-        </button>
-      </div>
-    `
-      : '';
+  return {
+    epoch: tokaRenderEpoch,
+    perms,
+    kachis: cards,
+    totalKachiCount: kachis.length,
+    remainingKachis: kachis.length - visibleKachiCount,
+  };
+}
 
-  listContainer.innerHTML = cardsHtmlParts.join('') + loadMoreKachisHtml;
+/** Full re-render of the kachi list (rows are rebuilt from storage, same as the old full re-render). */
+export function renderToka(): void {
+  tokaRenderEpoch++;
+  refreshTokaList();
   updateTotals();
-
-  Object.keys(tableScrolls).forEach((id) => {
-    const el = document.getElementById(id);
-    if (el) el.scrollTop = tableScrolls[id];
-  });
-  if (window.scrollY !== scrollY || window.scrollX !== scrollX) {
-    window.scrollTo(scrollX, scrollY);
-  }
 }
 
 /**
@@ -1087,7 +689,7 @@ export function updateCustomerRowInfoBadge(rowId: string, _cust?: Customer): voi
   }
   const badge = document.getElementById(`cust-info-badge-${rowId}`);
   if (!badge) return;
-  badge.innerHTML = '';
+  badge.textContent = '';
   badge.style.display = 'none';
 }
 
@@ -1244,7 +846,6 @@ export function handleCustomerInput(kachiId: string, rowId: string, val: string)
 }
 
 let focusedDropdownIndex = -1;
-let currentDropdownRowId: string | null = null;
 
 export function handleCustomerInputKeyDown(
   event: KeyboardEvent,
@@ -1432,6 +1033,24 @@ export function handleCustomerInputBlur(kachiId: string, rowId: string, val: str
   storageService.flushPendingSaves();
 }
 
+export interface TokaAutocompleteMatch {
+  customer: Customer;
+  codeBn: string;
+}
+
+export interface TokaAutocompleteState {
+  kachiId: string;
+  rowId: string;
+  matches: TokaAutocompleteMatch[];
+  notice: { kind: 'not-found' | 'new-name'; text: string } | null;
+}
+
+let tokaAutocompleteState: TokaAutocompleteState | null = null;
+
+export function getTokaAutocompleteState(): TokaAutocompleteState | null {
+  return tokaAutocompleteState;
+}
+
 export function renderAutocompleteDropdown(
   kachiId: string,
   rowId: string,
@@ -1445,29 +1064,12 @@ export function renderAutocompleteDropdown(
   closeAllAutocompleteDropdowns(rowId);
   clearDropdownCloseTimer(rowId);
   ensureAutocompleteViewportListeners();
-  currentDropdownRowId = rowId;
   focusedDropdownIndex = -1;
 
   const parsedQuery = parsePaikarInputText(query);
   const effectiveQuery = parsedQuery.hasCodeSuffix ? parsedQuery.namePart : query;
   const matches = precomputedMatches ?? storageService.searchCustomersForToka(effectiveQuery);
-  lastResolvedDropdownCustMap.clear();
-  const htmlParts: string[] = [];
-
-  if (matches.length > 0) {
-    for (let idx = 0; idx < matches.length; idx++) {
-      const cust = matches[idx];
-      lastResolvedDropdownCustMap.set(cust.customerId, cust);
-      const codeBn = formatPaikarCodeBengali(cust.customerCode);
-      htmlParts.push(`
-        <div class="autocomplete-item [&.is-focused]:bg-[#dcfce7]! [&.is-focused]:text-[#15803d]! [&.is-focused]:font-bold! py-2.5 px-3 gap-2 cursor-pointer flex justify-between items-center [border-bottom:1px_solid_#f1f5f9] [transition:background-color_0.1s_ease] hover:bg-[#f0f9ff] not-print:[#view-toka_&]:py-3 not-print:[#view-toka_&]:px-3.75" data-index="${idx}" data-cust-id="${escapeHtml(cust.customerId)}">
-          <div class="autocomplete-item-name font-semibold text-[#0f172a] text-[14px] not-print:[#view-toka_&]:text-[18px]! not-print:[#view-toka_&]:font-bold! not-print:[#view-toka_&]:leading-[1.4]! not-print:[#view-toka_&]:whitespace-normal! not-print:[#view-toka_&]:[word-break:break-word]!" style="padding: 2px 0; font-size: 18px; line-height: 1.4; font-weight: 700; color: #0f172a; white-space: normal; word-break: break-word;">
-            ${escapeHtml(cust.name)}${codeBn ? `<span style="color: #15803d; font-size: 16px; font-weight: 800;">, ${codeBn}</span>` : ''}
-          </div>
-        </div>
-      `);
-    }
-  }
+  let notice: TokaAutocompleteState['notice'] = null;
 
   const trimmed = (effectiveQuery || '').trim();
   if (trimmed) {
@@ -1480,38 +1082,23 @@ export function renderAutocompleteDropdown(
       existing = matches[0];
     }
 
-    if (!existing) {
-      if (isCodeLike && matches.length === 0) {
-        htmlParts.push(`
-          <div class="autocomplete-not-found not-print:[#view-toka_&]:py-2.5! not-print:[#view-toka_&]:px-3! not-print:[#view-toka_&]:text-[14.5px]!" style="padding: 10px 12px; color: #b91c1c; font-size: 14.5px; font-weight: 700; background: #fef2f2; border: 1px solid #fecaca; border-radius: 4px; margin: 4px; display: flex; align-items: center; gap: 6px;">
-            ${icon('alert')} পাইকার পাওয়া যায়নি (কোড: <strong>${escapeHtml(trimmed)}</strong>)
-          </div>
-        `);
-      } else if (!isCodeLike && matches.length === 0) {
-        htmlParts.push(`
-          <div class="autocomplete-new-notice py-2 px-3 bg-[#f8fafc] [border-top:1px_solid_#e2e8f0] text-[12px] text-[#0284c7] font-medium not-print:[#view-toka_&]:py-2.5! not-print:[#view-toka_&]:px-3! not-print:[#view-toka_&]:text-[14.5px]!" style="padding: 10px 12px; color: #1e40af; font-size: 14.5px; font-weight: 600; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 4px; margin: 4px; display: flex; align-items: center; justify-content: space-between; gap: 6px;">
-            <span>নতুন নাম: "<strong>${escapeHtml(trimmed)}</strong>" (তালিকায় যোগ করতে পাশে <strong>'সংরক্ষণ'</strong> চাপুন)</span>
-          </div>
-        `);
-      }
+    if (!existing && matches.length === 0) {
+      notice = { kind: isCodeLike ? 'not-found' : 'new-name', text: trimmed };
     }
   }
 
-  drop.innerHTML = htmlParts.join('');
-  drop.onmousedown = function (e) {
-    const target = (e.target as HTMLElement | null)?.closest('.autocomplete-item') as HTMLElement | null;
-    if (!target) return;
-    e.preventDefault();
-    const custId = target.dataset.custId || '';
-    const cust = lastResolvedDropdownCustMap.get(custId) || storageService.findCustomerById(custId);
-    if (cust) {
-      selectCustomerForTokaRow(kachiId, rowId, cust);
-    }
+  tokaAutocompleteState = {
+    kachiId,
+    rowId,
+    matches: matches.map((customer) => ({ customer, codeBn: formatPaikarCodeBengali(customer.customerCode) })),
+    notice,
   };
+  flushView('toka-ac');
 
   drop.classList.add('active');
   positionAutocompleteDropdown(rowId);
 }
+
 
 export function selectCustomerForTokaRow(kachiId: string, rowId: string, cust: Customer): void {
   clearCustomerAutoSaveTimer(rowId);
@@ -1550,74 +1137,6 @@ export function selectCustomerForTokaRow(kachiId: string, rowId: string, cust: C
   updateCustomerCountBadge();
 }
 
-function syncKachiRowCountsAfterIncrementalAdd(kachi: Kachi): void {
-  const activeRows = kachi.rows.filter(
-    (r) => !r.isVoided && (!authService.isAuthenticated() || storageService.canAccessRowForCurrentUser(r, kachi))
-  );
-  const rowCount = activeRows.length;
-  const bnCount = toBengaliNumber(rowCount);
-
-  const inlineCount = document.getElementById(`kachi-inline-count-${kachi.id}`);
-  if (inlineCount) {
-    inlineCount.textContent = `${bnCount} জন`;
-  }
-  const footerCount = document.getElementById(`kachi-rows-count-${kachi.id}`);
-  if (footerCount) {
-    footerCount.textContent = bnCount;
-  }
-
-  const card = document.getElementById(`kachi-card-${kachi.id}`);
-  if (card && card.classList.contains('is-collapsed')) {
-    card.classList.remove('is-collapsed');
-  }
-
-  const controls = document.getElementById(`kachi-footer-controls-${kachi.id}`);
-  if (controls) {
-    const isExpanded = expandedKachiRows.has(kachi.id);
-    const isHorizFull = horizontallyFullKachis.has(kachi.id);
-    let toggleGroup = controls.querySelector('.kachi-layout-toggle-group') as HTMLElement | null;
-    if (!toggleGroup) {
-      toggleGroup = document.createElement('div');
-      toggleGroup.className = 'kachi-layout-toggle-group gap-1.5 inline-flex items-center flex-wrap print:hidden! not-print:max-md:[#view-toka_&]:w-full';
-      controls.insertBefore(toggleGroup, controls.firstChild);
-    }
-
-    let rowsBtn = document.getElementById(`btn-toggle-rows-${kachi.id}`) as HTMLButtonElement | null;
-    if (!rowsBtn) {
-      rowsBtn = document.createElement('button');
-      rowsBtn.type = 'button';
-      rowsBtn.id = `btn-toggle-rows-${kachi.id}`;
-      rowsBtn.setAttribute('onclick', `toggleKachiRowsExpand('${kachi.id}')`);
-      toggleGroup.appendChild(rowsBtn);
-    }
-    rowsBtn.className = `btn-toggle-kachi-rows${isExpanded ? ' is-active' : ''} py-1.75 px-3 gap-1.25 inline-flex items-center justify-center bg-[#f8fafc] [border:1px_solid_#cbd5e1] [&&]:rounded-md text-[13px] font-bold [font-family:inherit] text-[#334155] cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease] whitespace-nowrap shrink-0 hover:bg-[#f0fdf4] hover:border-[#86efac] hover:text-[#14532d] [&.is-active]:bg-[#15803d] [&.is-active]:border-[#14532d] [&.is-active]:text-[#ffffff] [&.is-active]:font-extrabold print:hidden! not-print:[#view-toka_&]:py-2 not-print:[#view-toka_&]:px-3.25 not-print:[#view-toka_&]:text-[13.5px] not-print:[#view-toka_&]:min-h-9.5 not-print:max-md:[#view-toka_&]:p-2 not-print:max-md:[#view-toka_&]:flex-[1_1_0] not-print:max-md:[#view-toka_&]:min-h-10.5 not-print:max-md:[#view-toka_&]:text-[13px]`;
-    rowsBtn.title = isExpanded
-      ? 'স্বাভাবিক উচ্চতায় ফিরিয়ে আনুন'
-      : 'সব এন্ট্রি লম্বালম্বিভাবে (Vertically Full) দেখুন';
-    rowsBtn.innerHTML = `${icon(isExpanded ? 'check' : 'moveV')} Vertically Full`;
-
-    let horizBtn = document.getElementById(`btn-toggle-horiz-${kachi.id}`) as HTMLButtonElement | null;
-    if (!horizBtn) {
-      horizBtn = document.createElement('button');
-      horizBtn.type = 'button';
-      horizBtn.id = `btn-toggle-horiz-${kachi.id}`;
-      horizBtn.setAttribute('onclick', `toggleKachiHorizontalExpand('${kachi.id}')`);
-      toggleGroup.appendChild(horizBtn);
-    }
-    horizBtn.className = `btn-toggle-kachi-horiz${isHorizFull ? ' is-active' : ''} py-1.75 px-3 gap-1.25 inline-flex items-center justify-center bg-[#f8fafc] [border:1px_solid_#cbd5e1] [&&]:rounded-md text-[13px] font-bold [font-family:inherit] text-[#334155] cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease] whitespace-nowrap shrink-0 hover:bg-[#f0fdf4] hover:border-[#86efac] hover:text-[#14532d] [&.is-active]:bg-[#15803d] [&.is-active]:border-[#14532d] [&.is-active]:text-[#ffffff] [&.is-active]:font-extrabold print:hidden! not-print:[#view-toka_&]:py-2 not-print:[#view-toka_&]:px-3.25 not-print:[#view-toka_&]:text-[13.5px] not-print:[#view-toka_&]:min-h-9.5 not-print:max-md:[#view-toka_&]:p-2 not-print:max-md:[#view-toka_&]:flex-[1_1_0] not-print:max-md:[#view-toka_&]:min-h-10.5 not-print:max-md:[#view-toka_&]:text-[13px]`;
-    horizBtn.title = isHorizFull
-      ? 'সাধারণ প্রস্থে ফিরিয়ে আনুন'
-      : 'আড়াআড়িভাবে সম্পূর্ণ স্ক্রিনে (Horizontally Full) দেখুন';
-    horizBtn.innerHTML = `${icon(isHorizFull ? 'check' : 'moveH')} Horizontally Full`;
-  }
-
-  const totalRowElem = document.getElementById('total-row-count');
-  if (totalRowElem) {
-    const summary = storageService.getTokaSummaryForCurrentUser();
-    totalRowElem.textContent = toBengaliNumber(summary.entryCount);
-  }
-}
-
 function blurActiveInputWithoutKeyboard(): void {
   if (typeof document === 'undefined') return;
   const active = document.activeElement as HTMLElement | null;
@@ -1630,27 +1149,26 @@ function blurActiveInputWithoutKeyboard(): void {
   }
 }
 
+/** Re-render after a row was inserted (existing rows keep their DOM), expand the card and update the entry counter. */
+function syncAfterIncrementalAdd(kachiId: string): void {
+  refreshTokaList();
+  const card = document.getElementById(`kachi-card-${kachiId}`);
+  if (card && card.classList.contains('is-collapsed')) {
+    card.classList.remove('is-collapsed');
+  }
+  const totalRowElem = document.getElementById('total-row-count');
+  if (totalRowElem) {
+    const summary = storageService.getTokaSummaryForCurrentUser();
+    totalRowElem.textContent = toBengaliNumber(summary.entryCount);
+  }
+}
+
 export function addRow(kachiId: string): void {
   blurActiveInputWithoutKeyboard();
   const newRow = storageService.addRowToKachi(kachiId);
   if (!newRow) return;
 
-  const kachi = storageService.findKachiById(kachiId);
-  const tbody = document.getElementById(`tbody-${kachiId}`);
-  if (!kachi || !tbody) {
-    renderToka();
-    return;
-  }
-
-  const firstTr = tbody.firstElementChild as HTMLElement | null;
-  if (firstTr && firstTr.dataset.emptyRow === 'true') {
-    firstTr.remove();
-  }
-
-  const isEmployee = !storageService.canPerformAction('toka', 'delete');
-  const newTr = createTokaRowElement(kachi, newRow, kachi.rows.length - 1, kachi.rows, isEmployee);
-  tbody.appendChild(newTr);
-  syncKachiRowCountsAfterIncrementalAdd(kachi);
+  syncAfterIncrementalAdd(kachiId);
 
   // Scroll the newly created row into view WITHOUT calling .focus() so Android keyboard remains closed
   const scrollWrap = document.getElementById(`toka-table-wrap-${kachiId}`);
@@ -1658,7 +1176,7 @@ export function addRow(kachiId: string): void {
     scrollWrap.scrollTop = scrollWrap.scrollHeight;
   }
   try {
-    newTr.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+    document.getElementById(`row-${newRow.id}`)?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
   } catch {
     // ignore in non-browser environments
   }
@@ -1677,27 +1195,15 @@ export function addRowAfter(kachiId: string, afterRowId: string, event?: Event):
   const newRow = storageService.addRowAfterInKachi(kachiId, afterRowId);
   if (!newRow) return;
 
-  const kachi = storageService.findKachiById(kachiId);
-  const tbody = document.getElementById(`tbody-${kachiId}`);
-  const afterTr = document.getElementById(`row-${afterRowId}`);
-  if (!kachi || !tbody || !afterTr) {
-    renderToka();
-    return;
-  }
-
-  const isEmployee = !storageService.canPerformAction('toka', 'delete');
-  const newTr = createTokaRowElement(kachi, newRow, kachi.rows.length - 1, kachi.rows, isEmployee);
-  afterTr.insertAdjacentElement('afterend', newTr);
-  syncKachiRowCountsAfterIncrementalAdd(kachi);
+  syncAfterIncrementalAdd(kachiId);
 
   // Scroll gently into view WITHOUT calling .focus() so Android keyboard remains closed
   try {
-    newTr.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+    document.getElementById(`row-${newRow.id}`)?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
   } catch {
     // ignore in non-browser environments
   }
 }
-
 export function handleUnauthorizedVoidAttempt(): void {
   toast.warning('আপনার অ্যাকাউন্টে এন্ট্রি মোছার অনুমতি নেই। অনুমোদিত অ্যাডমিন বা অনুমতিপ্রাপ্ত ব্যবহারকারী এটি বাতিল করতে পারেন।');
 }

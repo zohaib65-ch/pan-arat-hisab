@@ -20,7 +20,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="bn" className="[&:root]:scheme-light! [&&]:bg-[#ffffff]! [&&]:text-[#1e293b]! [&&]:scheme-light! print:p-0! print:m-0! print:bg-[#ffffff]! print:text-[#000000]! print:min-h-0! print:h-auto! print:[font-family:Hind_Siliguri,-apple-system,BlinkMacSystemFont,sans-serif]! print:[-webkit-print-color-adjust:exact]! print:[print-color-adjust:exact]! min-h-screen">
+    <html lang="bn" translate="no" suppressHydrationWarning className="[&:root]:scheme-light! [&&]:bg-[#ffffff]! [&&]:text-[#1e293b]! [&&]:scheme-light! print:p-0! print:m-0! print:bg-[#ffffff]! print:text-[#000000]! print:min-h-0! print:h-auto! print:[font-family:Hind_Siliguri,-apple-system,BlinkMacSystemFont,sans-serif]! print:[-webkit-print-color-adjust:exact]! print:[print-color-adjust:exact]! min-h-screen">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

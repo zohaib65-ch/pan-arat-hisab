@@ -26,8 +26,10 @@ import {
   updateNavScrollButtonsVisibility,
   applyAuthUIState,
   getFirstPermittedView,
+  initViewRouting,
   invalidateViewRenderCache
 } from './components/common/navigation';
+import { viewFromPath } from './lib/routes';
 import { cloudStateSync } from './services/sync/cloudStateSync';
 import {
   initAuthGate,
@@ -921,7 +923,12 @@ export async function startTokaHisabApp(): Promise<void> {
 
     let targetView = getFirstPermittedView();
     let hasExplicitHash = false;
-    if (typeof window !== 'undefined' && window.location && window.location.hash) {
+    const pathView = typeof window !== 'undefined' ? viewFromPath(window.location.pathname) : null;
+    if (pathView) {
+      // URL path (/toka, /dashboard …) wins; switchView still enforces permissions.
+      targetView = pathView;
+      hasExplicitHash = true;
+    } else if (typeof window !== 'undefined' && window.location && window.location.hash) {
       const hash = window.location.hash.replace('#', '');
       if (
         [
@@ -980,6 +987,7 @@ export async function startTokaHisabApp(): Promise<void> {
     } catch (e) {
       console.warn('[Init] initDate error:', e);
     }
+    initViewRouting();
     try {
       initGlobalListeners();
     } catch (e) {
@@ -1004,15 +1012,6 @@ export async function startTokaHisabApp(): Promise<void> {
       syncStaffSelectorUI();
     } catch (e) {
       console.warn('[Init] syncStaffSelectorUI error:', e);
-    }
-
-    const printChalanBtn = document.getElementById('btn-print-chalan');
-    if (printChalanBtn) {
-      printChalanBtn.addEventListener('click', handleChalanPrint);
-    }
-    const printChalanCtaBtn = document.getElementById('btn-print-chalan-cta');
-    if (printChalanCtaBtn) {
-      printChalanCtaBtn.addEventListener('click', handleChalanPrint);
     }
 
     try {

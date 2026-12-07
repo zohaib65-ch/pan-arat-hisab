@@ -5,7 +5,7 @@
  * fast indexed lookups, and safe local backup snapshots.
  */
 
-import type { Kachi, KachiRow, TokaAuditRecord, SyncQueueItem, Customer } from '../../types/index';
+import type { Kachi, KachiRow, SyncQueueItem, Customer } from '../../types/index';
 
 const LEGACY_DB_NAME = 'TokaHisab_IndexedDB_v1';
 const DB_VERSION = 2;
@@ -26,7 +26,6 @@ export interface DirtySavePayload {
   kachis?: Kachi[];
   rows?: KachiRow[];
   customers?: Customer[];
-  auditLogs?: TokaAuditRecord[];
   syncItems?: SyncQueueItem[];
   metaEntries?: Array<{ key: string; data: unknown }>;
 }
@@ -159,12 +158,6 @@ class IndexedDbService {
             queueStore.createIndex('idempotencyKey', 'idempotencyKey', { unique: true });
           }
 
-          // Audit logs store
-          if (!db.objectStoreNames.contains('audit_logs')) {
-            const auditStore = db.createObjectStore('audit_logs', { keyPath: 'auditId' });
-            auditStore.createIndex('rowId', 'rowId', { unique: false });
-            auditStore.createIndex('timestamp', 'timestamp', { unique: false });
-          }
 
           // Key-Value metadata store
           if (!db.objectStoreNames.contains('meta')) {
@@ -231,7 +224,6 @@ class IndexedDbService {
       const kachis = payload.kachis || [];
       const rows = payload.rows || [];
       const customers = payload.customers || [];
-      const auditLogs = payload.auditLogs || [];
       const syncItems = payload.syncItems || [];
       const metaEntries = payload.metaEntries || [];
 
@@ -239,7 +231,6 @@ class IndexedDbService {
         kachis.length +
         rows.length +
         customers.length +
-        auditLogs.length +
         syncItems.length +
         metaEntries.length;
 
@@ -253,7 +244,6 @@ class IndexedDbService {
           kachis,
           rows,
           customers,
-          auditLogs,
           syncItems,
           metaEntries,
         });
@@ -281,13 +271,6 @@ class IndexedDbService {
       for (let i = 0; i < customers.length; i += 200) {
         const chunk = customers.slice(i, i + 200);
         const res = await this.executeSingleDirtyTransaction(db, { customers: chunk });
-        if (!res.success) return { ...res, writtenCount };
-        writtenCount += res.writtenCount;
-      }
-
-      for (let i = 0; i < auditLogs.length; i += 200) {
-        const chunk = auditLogs.slice(i, i + 200);
-        const res = await this.executeSingleDirtyTransaction(db, { auditLogs: chunk });
         if (!res.success) return { ...res, writtenCount };
         writtenCount += res.writtenCount;
       }
@@ -323,7 +306,6 @@ class IndexedDbService {
         if (payload.kachis && payload.kachis.length > 0) storeNames.push('kachis');
         if (payload.rows && payload.rows.length > 0) storeNames.push('toka_rows');
         if (payload.customers && payload.customers.length > 0) storeNames.push('customers');
-        if (payload.auditLogs && payload.auditLogs.length > 0) storeNames.push('audit_logs');
         if (payload.syncItems && payload.syncItems.length > 0) storeNames.push('sync_queue');
         if (payload.metaEntries && payload.metaEntries.length > 0) storeNames.push('meta');
 
@@ -355,14 +337,6 @@ class IndexedDbService {
           const custStore = tx.objectStore('customers');
           for (const c of payload.customers) {
             custStore.put(c);
-            writtenCount++;
-          }
-        }
-
-        if (payload.auditLogs && payload.auditLogs.length > 0) {
-          const auditStore = tx.objectStore('audit_logs');
-          for (const log of payload.auditLogs) {
-            auditStore.put(log);
             writtenCount++;
           }
         }
@@ -692,41 +666,6 @@ class IndexedDbService {
       });
     } catch (e) {
       console.warn('[IndexedDB] getSyncQueue error:', e);
-      return null;
-    }
-  }
-
-  public async saveAuditLogs(logs: TokaAuditRecord[]): Promise<boolean> {
-    try {
-      const db = await this.initDB();
-      if (!db) return false;
-      // Persist recent delta or full batch safely without stripping historical logs
-      const res = await this.saveDirtyEntities({ auditLogs: logs });
-      return res.success;
-    } catch (e) {
-      console.warn('[IndexedDB] saveAuditLogs error:', e);
-      return false;
-    }
-  }
-
-  public async getAuditLogs(): Promise<TokaAuditRecord[] | null> {
-    try {
-      const db = await this.initDB();
-      if (!db) return null;
-
-      return new Promise((resolve) => {
-        const tx = db.transaction('audit_logs', 'readonly');
-        const store = tx.objectStore('audit_logs');
-        const req = store.getAll();
-        req.onsuccess = () => {
-          const logs = (req.result as TokaAuditRecord[]) || [];
-          logs.sort((a, b) => (a.timestamp || '').localeCompare(b.timestamp || ''));
-          resolve(logs);
-        };
-        req.onerror = () => resolve(null);
-      });
-    } catch (e) {
-      console.warn('[IndexedDB] getAuditLogs error:', e);
       return null;
     }
   }

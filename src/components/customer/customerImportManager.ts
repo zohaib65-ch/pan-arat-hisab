@@ -13,13 +13,11 @@
  * - Persistent saves to both LocalStorage and IndexedDB
  */
 
-import { icon } from '@/src/lib/icons';
+import { invalidateView } from '@/src/lib/viewStore';
 import { storageService } from '../../services/storage/storageService';
 import {
-  toBengaliNumber,
   bengaliToEnglishDigits,
   englishToBengaliDigits,
-  escapeHtml,
   getFormattedToday
 } from '../../utils/bengali';
 import { formatCustomerCode, generateCustomerCode } from '../../utils/calculations';
@@ -508,53 +506,16 @@ function isProbableMobile(str: string): boolean {
 /**
  * Render Customer Preview Table & Metrics
  */
-export function renderCustomerPreviewTable(): void {
-  const previewSection = document.getElementById('cust-import-preview-section');
-  const tbody = document.getElementById('cust-import-preview-tbody');
-  const statsWrap = document.getElementById('cust-import-stats');
-  const confirmBtn = document.getElementById('btn-confirm-cust-import') as HTMLButtonElement | null;
+export interface CustomerImportPreviewModel {
+  counts: { total: number; new: number; existing: number; duplicate: number; invalid: number };
+  rows: ParsedCustomerImportRow[];
+  existingHandlingMode: 'skip' | 'update';
+}
 
-  if (!previewSection || !tbody) return;
-
-  previewSection.style.display = 'block';
-  tbody.innerHTML = '';
-
-  const totalCount = parsedCustomerRows.length;
-  const newCount = parsedCustomerRows.filter((r) => r.status === 'new').length;
-  const existingCount = parsedCustomerRows.filter((r) => r.status === 'existing_match').length;
-  const duplicateFileCount = parsedCustomerRows.filter((r) => r.status === 'duplicate_in_file').length;
-  const invalidCount = parsedCustomerRows.filter((r) => r.status === 'invalid').length;
-
-  if (statsWrap) {
-    statsWrap.innerHTML = `
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 12px;">
-        <div style="background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 6px; padding: 8px 12px; text-align: center;">
-          <div style="font-size: 11px; color: #64748b; font-weight: 700;">মোট রেকর্ড</div>
-          <div style="font-size: 18px; font-weight: 800; color: #1e293b;">${toBengaliNumber(totalCount)}</div>
-        </div>
-        <div style="background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 6px; padding: 8px 12px; text-align: center;">
-          <div style="font-size: 11px; color: #166534; font-weight: 700;">নতুন পাইকার</div>
-          <div style="font-size: 18px; font-weight: 800; color: #15803d;">${toBengaliNumber(newCount)}</div>
-        </div>
-        <div style="background: #eff6ff; border: 1.5px solid #bfdbfe; border-radius: 6px; padding: 8px 12px; text-align: center;">
-          <div style="font-size: 11px; color: #1e40af; font-weight: 700;">পূর্বে বিদ্যমান</div>
-          <div style="font-size: 18px; font-weight: 800; color: #2563eb;">${toBengaliNumber(existingCount)}</div>
-        </div>
-        <div style="background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 6px; padding: 8px 12px; text-align: center;">
-          <div style="font-size: 11px; color: #92400e; font-weight: 700;">ফাইলে ডুপ্লিকেট</div>
-          <div style="font-size: 18px; font-weight: 800; color: #d97706;">${toBengaliNumber(duplicateFileCount)}</div>
-        </div>
-        <div style="background: #fef2f2; border: 1.5px solid #fecaca; border-radius: 6px; padding: 8px 12px; text-align: center;">
-          <div style="font-size: 11px; color: #991b1b; font-weight: 700;">ত্রুটিপূর্ণ / নামহীন</div>
-          <div style="font-size: 18px; font-weight: 800; color: #dc2626;">${toBengaliNumber(invalidCount)}</div>
-        </div>
-      </div>
-    `;
-  }
-
-  // Filter preview by search query if any
+/** Pure model for the import preview (stats + filtered rows). */
+export function getCustomerImportPreviewModel(): CustomerImportPreviewModel {
   const q = previewSearchQuery.trim().toLowerCase();
-  const filteredRows = q
+  const rows = q
     ? parsedCustomerRows.filter(
         (r) =>
           r.name.toLowerCase().includes(q) ||
@@ -563,87 +524,32 @@ export function renderCustomerPreviewTable(): void {
           (r.mobile && r.mobile.includes(q))
       )
     : parsedCustomerRows;
+  return {
+    counts: {
+      total: parsedCustomerRows.length,
+      new: parsedCustomerRows.filter((r) => r.status === 'new').length,
+      existing: parsedCustomerRows.filter((r) => r.status === 'existing_match').length,
+      duplicate: parsedCustomerRows.filter((r) => r.status === 'duplicate_in_file').length,
+      invalid: parsedCustomerRows.filter((r) => r.status === 'invalid').length,
+    },
+    rows,
+    existingHandlingMode,
+  };
+}
 
-  filteredRows.forEach((row) => {
-    const tr = document.createElement('tr');
-    tr.id = `preview-row-${row.id}`;
+/**
+ * Render Customer Preview Table & Metrics (content is React: CustomerImportPreview)
+ */
+export function renderCustomerPreviewTable(): void {
+  const previewSection = document.getElementById('cust-import-preview-section');
+  const confirmBtn = document.getElementById('btn-confirm-cust-import') as HTMLButtonElement | null;
+  if (!previewSection) return;
 
-    let statusBadge = '';
-    let rowBg = '#ffffff';
+  previewSection.style.display = 'block';
+  invalidateView('customer-import-preview');
 
-    if (row.status === 'new') {
-      statusBadge = '<span style="background: #dcfce7; color: #166534; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 4px;">নতুন যোগ হবে</span>';
-    } else if (row.status === 'existing_match') {
-      statusBadge = `<span style="background: #e0f2fe; color: #0369a1; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 4px;">বিদ্যমান (${existingHandlingMode === 'update' ? 'আপডেট হবে' : 'অপরিবর্তিত থাকবে'})</span>`;
-      rowBg = '#f8fafc';
-    } else if (row.status === 'duplicate_in_file') {
-      statusBadge = '<span style="background: #fef3c7; color: #92400e; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 4px;">ডুপ্লিকেট (বাদ পড়বে)</span>';
-      rowBg = '#fffdf5';
-    } else {
-      statusBadge = `<span style="background: #fee2e2; color: #991b1b; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 4px;">ত্রুটি: ${escapeHtml(row.errorMessage || 'অসম্পূর্ণ')}</span>`;
-      rowBg = '#fef2f2';
-    }
-
-    tr.style.backgroundColor = rowBg;
-    tr.innerHTML = `
-      <td style="padding: 8px 10px; font-weight: 700; color: #64748b; font-size: 12px; text-align: center;">
-        ${toBengaliNumber(row.serial)}
-      </td>
-      <td style="padding: 6px 8px;">
-        <input
-          type="text"
-          value="${escapeHtml(row.code)}"
-          style="width: 100%; max-width: 90px; padding: 4px 6px; font-size: 12px; font-weight: 700; border: 1px solid #cbd5e1; border-radius: 4px; font-family: monospace;"
-          onchange="updateCustomerImportField('${row.id}', 'code', this.value)"
-          placeholder="অটো কোড"
-        />
-      </td>
-      <td style="padding: 6px 8px;">
-        <input
-          type="text"
-          value="${escapeHtml(row.name)}"
-          style="width: 100%; min-width: 140px; padding: 4px 6px; font-size: 13px; font-weight: 600; border: 1px solid #cbd5e1; border-radius: 4px;"
-          onchange="updateCustomerImportField('${row.id}', 'name', this.value)"
-          placeholder="পাইকারের নাম লিখুন"
-        />
-      </td>
-      <td style="padding: 6px 8px;">
-        <input
-          type="text"
-          value="${escapeHtml(row.address)}"
-          style="width: 100%; min-width: 120px; padding: 4px 6px; font-size: 12px; border: 1px solid #cbd5e1; border-radius: 4px;"
-          onchange="updateCustomerImportField('${row.id}', 'address', this.value)"
-          placeholder="ঠিকানা (ঐচ্ছিক)"
-        />
-      </td>
-      <td style="padding: 6px 8px;">
-        <input
-          type="text"
-          value="${escapeHtml(row.mobile)}"
-          style="width: 100%; max-width: 120px; padding: 4px 6px; font-size: 12px; border: 1px solid #cbd5e1; border-radius: 4px; font-family: monospace;"
-          onchange="updateCustomerImportField('${row.id}', 'mobile', this.value)"
-          placeholder="মোবাইল নম্বর"
-        />
-      </td>
-      <td style="padding: 8px 10px; font-size: 11.5px; text-align: center;">
-        ${statusBadge}
-      </td>
-      <td style="padding: 6px 8px; text-align: center;">
-        <button
-          type="button"
-          class="btn-sm py-1 px-2 text-[12px] min-h-7 rounded-sm"
-          style="background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; padding: 2px 7px; border-radius: 4px; cursor: pointer;"
-          onclick="removeCustomerImportRow('${row.id}')"
-          title="এই রেকর্ডটি বাদ দিন"
-        >
-          ${icon('x')}
-        </button>
-      </td>
-    `;
-    tbody.appendChild(tr);
-  });
-
-  const canConfirm = newCount > 0 || (existingHandlingMode === 'update' && existingCount > 0);
+  const { counts } = getCustomerImportPreviewModel();
+  const canConfirm = counts.new > 0 || (existingHandlingMode === 'update' && counts.existing > 0);
   if (confirmBtn) {
     confirmBtn.disabled = !canConfirm;
   }
@@ -811,58 +717,27 @@ export function confirmSaveCustomerImport(): void {
 /**
  * Open Import Result Modal
  */
-export function openCustomerImportResultModal(stats: {
+export interface CustomerImportResultStats {
   total: number;
   imported: number;
   updated: number;
   skippedExisting: number;
   duplicatesInFile: number;
   invalid: number;
-}): void {
+}
+
+let lastImportResultStats: CustomerImportResultStats | null = null;
+
+export function getCustomerImportResultStats(): CustomerImportResultStats | null {
+  return lastImportResultStats;
+}
+
+export function openCustomerImportResultModal(stats: CustomerImportResultStats): void {
   const modal = document.getElementById('modal-customer-import-result');
-  const body = document.getElementById('cust-import-result-modal-body');
-  if (!modal || !body) return;
+  if (!modal) return;
 
-  body.innerHTML = `
-    <div style="text-align: center; margin-bottom: 16px;">
-      <div style="font-size: 38px; line-height: 1; margin-bottom: 6px;">${icon('party')}</div>
-      <h3 style="font-size: 18px; font-weight: 800; color: #15803d; margin-bottom: 4px;">পাইকার ইমপোর্ট সফল হয়েছে!</h3>
-      <p style="font-size: 13px; color: #64748b;">সকল নতুন পাইকার অবিলম্বে দৈনিক টোকা কোড সার্চ ও তালিকায় অন্তর্ভুক্ত হয়েছে।</p>
-    </div>
-    <div style="background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px;">
-      <div style="display: flex; justify-content: space-between; font-size: 13.5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
-        <span style="color: #475569;">মোট প্রক্রিয়াকৃত রেকর্ড:</span>
-        <strong style="color: #0f172a;">${toBengaliNumber(stats.total)} টি</strong>
-      </div>
-      <div style="display: flex; justify-content: space-between; font-size: 13.5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
-        <span style="color: #166534; font-weight: 700;">${icon('circleCheck')} সফলভাবে নতুন সংযোজিত:</span>
-        <strong style="color: #15803d; font-weight: 800; font-size: 15px;">${toBengaliNumber(stats.imported)} জন</strong>
-      </div>
-      ${stats.updated > 0 ? `
-        <div style="display: flex; justify-content: space-between; font-size: 13.5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
-          <span style="color: #1d4ed8;">${icon('refresh')} তথ্য আপডেট করা হয়েছে:</span>
-          <strong style="color: #1d4ed8;">${toBengaliNumber(stats.updated)} জন</strong>
-        </div>
-      ` : ''}
-      <div style="display: flex; justify-content: space-between; font-size: 13.5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
-        <span style="color: #475569;">পূর্বেই বিদ্যমান (অপরিবর্তিত রাখা):</span>
-        <strong style="color: #475569;">${toBengaliNumber(stats.skippedExisting)} জন</strong>
-      </div>
-      ${stats.duplicatesInFile > 0 ? `
-        <div style="display: flex; justify-content: space-between; font-size: 13.5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
-          <span style="color: #b45309;">${icon('alert')} ফাইলে ডুপ্লিকেট বাদ:</span>
-          <strong style="color: #b45309;">${toBengaliNumber(stats.duplicatesInFile)} টি</strong>
-        </div>
-      ` : ''}
-      ${stats.invalid > 0 ? `
-        <div style="display: flex; justify-content: space-between; font-size: 13.5px;">
-          <span style="color: #b91c1c;">${icon('circleX')} ত্রুটিপূর্ণ / নামহীন বাদ:</span>
-          <strong style="color: #b91c1c;">${toBengaliNumber(stats.invalid)} টি</strong>
-        </div>
-      ` : ''}
-    </div>
-  `;
-
+  lastImportResultStats = stats;
+  invalidateView('customer-import-result');
   modal.classList.add('active');
 }
 

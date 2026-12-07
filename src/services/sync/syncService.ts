@@ -505,6 +505,7 @@ class SyncService {
       };
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'ক্লাউড সিঙ্ক ব্যর্থ হয়েছে।';
+      console.warn('[Sync] queue sync failed:', err);
       for (const item of batch) {
         item.status = 'failed';
         item.retryCount = (item.retryCount || 0) + 1;

@@ -5,7 +5,7 @@
  * and Reference Screenshot 1 (Detailed Due and Payment Form - "বাকি ও জমা ছক").
  *
  * Includes:
- * 1. Targeted DOM updates for search to eliminate typing focus/caret loss
+ * 1. React-rendered view (search input never loses focus/caret while typing)
  * 2. Full bilingual numeral & character normalization in search
  * 3. Exactly 3 Due-History Date Options ("চলতি মাসের হিসাব", "কাস্টম তারিখ", "সারাজীবনের হিসাব")
  *    where wholesaler's lifetime balance remains intact and is never altered
@@ -14,16 +14,14 @@
  */
 
 import { toast } from 'sonner';
-import { icon } from '@/src/lib/icons';
+import { invalidateView } from '@/src/lib/viewStore';
 import { storageService } from '../../services/storage/storageService';
 import {
   toBengaliNumber,
   getFormattedBengaliDate,
   getFormattedToday,
-  escapeHtml,
   parseBengaliOrEnglishNumber,
   bengaliToEnglishDigits,
-  BENGALI_MONTHS,
   toDisplayDate,
   parseDateStringToDate,
   toCanonicalDateKey
@@ -58,21 +56,6 @@ export function toggleShowAllBakiPanelEntries(): void {
   showAllBakiPanelEntries = !showAllBakiPanelEntries;
   updateBakiCardsAndSelectionOnly(true);
 }
-
-const BENGALI_MONTH_MAP: Record<string, number> = {
-  'জানুয়ারি': 0,
-  'ফেব্রুয়ারি': 1,
-  'মার্চ': 2,
-  'এপ্রিল': 3,
-  'মে': 4,
-  'জুন': 5,
-  'জুলাই': 6,
-  'আগস্ট': 7,
-  'সেপ্টেম্বর': 8,
-  'অক্টোবর': 9,
-  'নভেম্বর': 10,
-  'ডিসেম্বর': 11
-};
 
 /**
  * Robust date parser prioritizing the accounting date (entry.date) over createdAt timestamp.
@@ -237,203 +220,93 @@ function getFilteredCustomers(): Customer[] {
   });
 }
 
+// ---------------------------------------------------------------------------
+// View model (consumed by React components via useBakiData)
+// ---------------------------------------------------------------------------
+
+export type BakiDueStatus = 'unpaid' | 'partial' | 'cleared';
+
+export interface BakiCardViewModel {
+  customer: Customer;
+  code: string;
+  status: BakiDueStatus;
+  totalDue: number;
+  totalPaid: number;
+  balance: number;
+  isSelected: boolean;
+}
+
+export interface BakiPanelViewModel {
+  customer: Customer;
+  code: string;
+  totalDue: number;
+  totalPaid: number;
+  balance: number;
+  allDueCount: number;
+  allPaymentCount: number;
+  dateOption: BakiDateRangeOption;
+  dateOptionLabel: string;
+  customStartDate: string;
+  customEndDate: string;
+  periodDueTotal: number;
+  periodPaidTotal: number;
+  periodDiff: number;
+  periodDueCount: number;
+  periodPaymentCount: number;
+  visibleDues: DueEntry[];
+  visiblePayments: PaymentEntry[];
+  hasTruncated: boolean;
+  totalHiddenCount: number;
+  showAll: boolean;
+}
+
+export interface BakiViewModel {
+  arotBannerLine: string;
+  formattedToday: string;
+  summary: ReturnType<typeof storageService.getOverallDueSummary>;
+  customerCount: number;
+  statusFilter: DueStatusFilter;
+  cards: BakiCardViewModel[];
+  filteredCount: number;
+  remainingCards: number;
+  panel: BakiPanelViewModel | null;
+}
+
+let bakiStateVersion = 0;
+let cachedViewModel: { version: number; vm: BakiViewModel } | null = null;
+let bakiSearchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Re-render every React component that shows baki data. */
+function refreshBakiView(): void {
+  bakiStateVersion++;
+  invalidateView('baki');
+}
+
 /**
- * Main Render Function for "বাকি হিসাব" View (Follows Reference Screenshot 2)
+ * Main render entry for the "বাকি হিসাব" view (kept for main.ts / navigation).
+ * Ensures a valid selected wholesaler, then re-renders the React view.
  */
 export function renderBakiView(): void {
-  const container = document.getElementById('view-baki');
-  if (!container) return;
-
   const customers = storageService.getCustomers();
-  const summary = storageService.getOverallDueSummary();
-  const activeStatusFilter = storageService.getBakiStatusFilter();
-  const searchQuery = storageService.getBakiSearchQuery();
-  const formattedToday = getFormattedBengaliDate();
-
-  const filteredCustomers = getFilteredCustomers();
-
-  // Maintain selected customer
   let selectedId = storageService.getSelectedBakiCustomerId();
   if (!selectedId || !customers.some((c) => c.customerId === selectedId)) {
+    const filteredCustomers = getFilteredCustomers();
     if (filteredCustomers.length > 0) {
       selectedId = filteredCustomers[0].customerId;
       storageService.setSelectedBakiCustomerId(selectedId);
     } else if (customers.length > 0) {
       selectedId = customers[0].customerId;
       storageService.setSelectedBakiCustomerId(selectedId);
-    } else {
-      selectedId = null;
     }
   }
-
-  const selectedCustomer = selectedId ? storageService.findCustomerById(selectedId) : undefined;
-  const selectedSummary = selectedCustomer ? storageService.getWholesalerDueSummary(selectedCustomer.customerId) : null;
-  const selectedLedger = selectedCustomer ? storageService.getDueLedger(selectedCustomer.customerId) : null;
-
-  // Build the complete Page HTML matching Reference 2 layout
-  container.innerHTML = `
-    <!-- Top Header Section -->
-    <header class="section-header gap-3 flex flex-col mb-4 sm:flex-row sm:justify-between sm:items-center" style="margin-bottom: 16px;">
-      <div>
-        <h2 class="section-title text-[20px] font-extrabold text-[#0f172a]" style="display: flex; align-items: center; gap: 8px;">
-          <span>বাকি হিসাব</span>
-          <span style="font-size: 13px; font-weight: 700; color: #166534; background: #f0fdf4; border: 1px solid #86efac; padding: 2px 8px; border-radius: 6px;">
-            খতিয়ান ও বাকি সমন্বয়
-          </span>
-        </h2>
-        <div style="font-size: 13px; font-weight: 700; color: #15803d; margin-top: 3px;">
-          ${escapeHtml(storageService.getFormattedArotBannerLine())}
-        </div>
-        <p style="font-size: 13px; color: #64748b; margin-top: 2px;">
-          পাইকারদের দৈনিক খতিয়ানের বাকি, নগদ আদায় ও চলতি জের বিবরণী
-        </p>
-      </div>
-      <div class="section-actions gap-2.5 flex flex-wrap items-center" style="gap: 10px; flex-wrap: wrap;">
-        <div class="date-badge py-1.75 px-3 gap-1.5 inline-flex items-center bg-[#f0fdf4] [border:1px_solid_#bbf7d0] [&&]:rounded-md text-[13.5px] font-semibold text-[#166534] not-print:[#view-toka_&]:py-2! not-print:[#view-toka_&]:px-3.5! not-print:[#view-toka_&]:text-[15px]! not-print:[#view-toka_&]:font-bold!" style="background: #f0fdf4; border: 1.5px solid #86efac; color: #14532d; font-weight: 700;">
-          <span>${icon('calendar')} ${formattedToday}</span>
-        </div>
-        <button
-          type="button"
-          class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
-          onclick="openLegacyImportModal()"
-          style="background-color: #ecfdf5; border: 1.5px solid #6ee7b7; color: #047857; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);"
-          title="amararot.com থেকে কপি করা বাকি বা জমা হিসাব পেস্ট করে এক ক্লিকে ইমপোর্ট করুন"
-        >
-          <span>${icon('inbox')} পুরোনো বাকি/জমা ইমপোর্ট (Copy-Paste)</span>
-        </button>
-        <button
-          type="button"
-          class="btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]"
-          onclick="openManualDueModal()"
-          style="background-color: #15803d; border-color: #14532d; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);"
-        >
-          <span>+ নতুন ম্যানুয়াল বাকি</span>
-        </button>
-      </div>
-    </header>
-
-    <!-- Summary Cards (Section B) with Bengali numerals -->
-    <section class="baki-summary-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px;">
-      <!-- মোট বাকি -->
-      <div class="baki-metric-card" style="background: #ffffff; border: 1.5px solid #cbd5e1; border-top: 3.5px solid #dc2626; border-radius: 8px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-        <div style="font-size: 12px; font-weight: 700; color: #64748b; margin-bottom: 4px;">মোট বাকি</div>
-        <div style="font-size: 20px; font-weight: 800; color: #b91c1c;">৳ ${toBengaliNumber(summary.totalDue.toLocaleString('en-US'))}</div>
-        <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">খতিয়ান ও ম্যানুয়াল বাকি</div>
-      </div>
-
-      <!-- মোট জমা / আদায় -->
-      <div class="baki-metric-card" style="background: #ffffff; border: 1.5px solid #cbd5e1; border-top: 3.5px solid #059669; border-radius: 8px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-        <div style="font-size: 12px; font-weight: 700; color: #64748b; margin-bottom: 4px;">মোট জমা / আদায়</div>
-        <div style="font-size: 20px; font-weight: 800; color: #059669;">৳ ${toBengaliNumber(summary.totalPaid.toLocaleString('en-US'))}</div>
-        <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">ক্যাশ ও ব্যাংক আদায়</div>
-      </div>
-
-      <!-- আদায় বাকি / অবশিষ্ট বাকি -->
-      <div class="baki-metric-card" style="background: #f0fdf4; border: 1.5px solid #86efac; border-top: 3.5px solid #15803d; border-radius: 8px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-        <div style="font-size: 12px; font-weight: 700; color: #166534; margin-bottom: 4px;">আদায় বাকি (অবশিষ্ট)</div>
-        <div style="font-size: 22px; font-weight: 800; color: #14532d;">৳ ${toBengaliNumber(summary.totalBalance.toLocaleString('en-US'))}</div>
-        <div style="font-size: 11px; color: #166534; margin-top: 2px;">বর্তমানে অপরিশোধিত জের</div>
-      </div>
-
-      <!-- হিসাবের পাইকার -->
-      <div class="baki-metric-card" style="background: #ffffff; border: 1.5px solid #cbd5e1; border-top: 3.5px solid #0284c7; border-radius: 8px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-        <div style="font-size: 12px; font-weight: 700; color: #64748b; margin-bottom: 4px;">হিসাবের পাইকার</div>
-        <div style="font-size: 20px; font-weight: 800; color: #0284c7;">${toBengaliNumber(customers.length)} জন</div>
-        <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">বাকি সহ: ${toBengaliNumber(summary.totalWholesalersWithDue)} জন</div>
-      </div>
-
-      <!-- আনপেইড -->
-      <div class="baki-metric-card" style="background: #ffffff; border: 1.5px solid #cbd5e1; border-top: 3.5px solid #ef4444; border-radius: 8px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-        <div style="font-size: 12px; font-weight: 700; color: #64748b; margin-bottom: 4px;">আনপেইড</div>
-        <div style="font-size: 20px; font-weight: 800; color: #dc2626;">${toBengaliNumber(summary.unpaidCount)} জন</div>
-        <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">কোনো জমা নেই</div>
-      </div>
-
-      <!-- আংশিক পেইড -->
-      <div class="baki-metric-card" style="background: #ffffff; border: 1.5px solid #cbd5e1; border-top: 3.5px solid #f59e0b; border-radius: 8px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-        <div style="font-size: 12px; font-weight: 700; color: #64748b; margin-bottom: 4px;">আংশিক পেইড</div>
-        <div style="font-size: 20px; font-weight: 800; color: #d97706;">${toBengaliNumber(summary.partialCount)} জন</div>
-        <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">কিছু বাকি অবশিষ্ট</div>
-      </div>
-
-      <!-- ক্লিয়ার করা হিসাব -->
-      <div class="baki-metric-card" style="background: #ffffff; border: 1.5px solid #cbd5e1; border-top: 3.5px solid #10b981; border-radius: 8px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-        <div style="font-size: 12px; font-weight: 700; color: #64748b; margin-bottom: 4px;">ক্লিয়ার করা হিসাব</div>
-        <div style="font-size: 20px; font-weight: 800; color: #059669;">${toBengaliNumber(summary.clearedCount)} জন</div>
-        <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">বাকি শূন্য / পরিশোধিত</div>
-      </div>
-    </section>
-
-    <!-- Filter & Search Toolbar -->
-    <div class="cust-filter-bar py-3.5 px-4 gap-3 flex flex-col bg-[#f8fafc] [border:1px_solid_#e2e8f0] [&&]:rounded-lg mb-5 sm:flex-row sm:justify-between sm:items-center print:hidden!" style="margin-bottom: 16px;">
-      <div class="cust-search-wrap relative flex-1 max-w-105 print:hidden!" style="max-width: 440px; position: relative;">
-        <input
-          type="text"
-          id="baki-search-input"
-          class="cust-search-input py-2 w-full pr-3 pl-8.5 text-[14px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-md [outline:none] bg-[#ffffff]"
-          placeholder="পাইকারের নাম, কোড, মোবাইল বা ঠিকানা খুঁজুন..."
-          value="${escapeHtml(searchQuery)}"
-          oninput="handleBakiSearch(this.value)"
-          autocomplete="off"
-        />
-        <button
-          type="button"
-          id="baki-search-clear-btn"
-          onclick="clearBakiSearch()"
-          style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; font-size: 14px; color: #94a3b8; cursor: pointer; padding: 4px; display: ${searchQuery ? 'block' : 'none'};"
-          title="সার্চ মুছুন"
-        >${icon('x')}</button>
-      </div>
-      <div class="cust-filter-tabs gap-1.5 inline-flex">
-        <button type="button" class="filter-chip ${activeStatusFilter === 'all' ? 'active' : ''} py-1.5 px-3 text-[13px] font-medium [font-family:inherit] bg-[#ffffff] [border:1px_solid_#cbd5e1] [&&]:rounded-md text-[#475569] cursor-pointer [&.active]:bg-[#0f172a] [&.active]:text-[#ffffff] [&.active]:border-[#0f172a]" onclick="handleBakiStatusFilter('all')">
-          সকল (${toBengaliNumber(customers.length)})
-        </button>
-        <button type="button" class="filter-chip ${activeStatusFilter === 'unpaid' ? 'active' : ''} py-1.5 px-3 text-[13px] font-medium [font-family:inherit] bg-[#ffffff] [border:1px_solid_#cbd5e1] [&&]:rounded-md text-[#475569] cursor-pointer [&.active]:bg-[#0f172a] [&.active]:text-[#ffffff] [&.active]:border-[#0f172a]" onclick="handleBakiStatusFilter('unpaid')">
-          আনপেইড (${toBengaliNumber(summary.unpaidCount)})
-        </button>
-        <button type="button" class="filter-chip ${activeStatusFilter === 'partial' ? 'active' : ''} py-1.5 px-3 text-[13px] font-medium [font-family:inherit] bg-[#ffffff] [border:1px_solid_#cbd5e1] [&&]:rounded-md text-[#475569] cursor-pointer [&.active]:bg-[#0f172a] [&.active]:text-[#ffffff] [&.active]:border-[#0f172a]" onclick="handleBakiStatusFilter('partial')">
-          আংশিক পেইড (${toBengaliNumber(summary.partialCount)})
-        </button>
-        <button type="button" class="filter-chip ${activeStatusFilter === 'cleared' ? 'active' : ''} py-1.5 px-3 text-[13px] font-medium [font-family:inherit] bg-[#ffffff] [border:1px_solid_#cbd5e1] [&&]:rounded-md text-[#475569] cursor-pointer [&.active]:bg-[#0f172a] [&.active]:text-[#ffffff] [&.active]:border-[#0f172a]" onclick="handleBakiStatusFilter('cleared')">
-          ক্লিয়ার (${toBengaliNumber(summary.clearedCount)})
-        </button>
-      </div>
-    </div>
-
-    <!-- Main Dual Layout: Wholesalers List (Left) + Selected Wholesaler Panel (Right) -->
-    <div class="baki-main-layout" style="display: grid; grid-template-columns: minmax(320px, 1fr) minmax(380px, 1.45fr); gap: 16px; align-items: start;">
-      <!-- Left Column: Wholesalers Cards List Sub-container -->
-      <div class="baki-wholesaler-list-col" id="baki-wholesaler-list-container" style="display: flex; flex-direction: column; gap: 10px; max-height: 720px; overflow-y: auto; padding-right: 4px;">
-        ${renderWholesalerCardsList(filteredCustomers, selectedId)}
-      </div>
-
-      <!-- Right Column: Selected Wholesaler Details Panel Sub-container -->
-      <div class="baki-selected-panel-col" id="baki-selected-panel-col">
-        ${renderSelectedWholesalerPanel(selectedCustomer, selectedSummary, selectedLedger)}
-      </div>
-    </div>
-  `;
-
-  lastRenderedBakiPanelCustomerId = selectedId;
+  refreshBakiView();
 }
 
-let lastRenderedBakiPanelCustomerId: string | null = null;
-let bakiSearchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
-
 /**
- * Targeted update for cards and selected panel without re-rendering search input
- * (Crucial to completely prevent caret/focus loss while typing in Bengali/English)
+ * Re-render after a list/selection change: keeps the selected wholesaler only if it
+ * is still part of the filtered list, otherwise selects the first filtered one.
  */
 function updateBakiCardsAndSelectionOnly(preserveSelected = true): void {
-  const listContainer = document.getElementById('baki-wholesaler-list-container');
-  const panelCol = document.getElementById('baki-selected-panel-col');
-
-  // If container not in DOM, do full render
-  if (!listContainer || !panelCol) {
-    renderBakiView();
-    return;
-  }
-
   const filteredCustomers = getFilteredCustomers();
   let selectedId = storageService.getSelectedBakiCustomerId();
 
@@ -442,22 +315,10 @@ function updateBakiCardsAndSelectionOnly(preserveSelected = true): void {
       selectedId = filteredCustomers[0].customerId;
       storageService.setSelectedBakiCustomerId(selectedId);
     } else {
-      selectedId = null;
       storageService.setSelectedBakiCustomerId(null);
     }
   }
-
-  listContainer.innerHTML = renderWholesalerCardsList(filteredCustomers, selectedId);
-
-  // Only re-render right panel when selected customer has actually changed or panel is empty
-  if (selectedId !== lastRenderedBakiPanelCustomerId || panelCol.children.length === 0) {
-    const selectedCustomer = selectedId ? storageService.findCustomerById(selectedId) : undefined;
-    const selectedSummary = selectedCustomer ? storageService.getWholesalerDueSummary(selectedCustomer.customerId) : null;
-    const selectedLedger = selectedCustomer ? storageService.getDueLedger(selectedCustomer.customerId) : null;
-
-    panelCol.innerHTML = renderSelectedWholesalerPanel(selectedCustomer, selectedSummary, selectedLedger);
-    lastRenderedBakiPanelCustomerId = selectedId;
-  }
+  refreshBakiView();
 }
 
 const BAKI_CARD_RENDER_LIMIT = 40;
@@ -467,485 +328,96 @@ export function loadMoreBakiCards(): void {
   bakiCardRenderLimit += 40;
   updateBakiCardsAndSelectionOnly(true);
 }
-if (typeof window !== 'undefined') {
-  (window as any).loadMoreBakiCards = loadMoreBakiCards;
+
+function getDateOptionLabel(): string {
+  if (currentBakiDateRangeOption === 'current_month') return 'চলতি মাসের হিসাব';
+  if (currentBakiDateRangeOption === 'custom') {
+    return `কাস্টম তারিখ: ${customStartDate ? toBengaliNumber(customStartDate) : 'শুরু'} হতে ${customEndDate ? toBengaliNumber(customEndDate) : 'আজ'}`;
+  }
+  return 'সারাজীবনের সম্পূর্ণ হিসাব';
 }
 
-/**
- * Render Left-hand Wholesaler Cards List (Chunked)
- */
-function renderWholesalerCardsList(customers: Customer[], selectedId: string | null): string {
-  if (customers.length === 0) {
-    return `
-      <div style="background: #ffffff; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 36px 16px; text-align: center; color: #64748b;">
-        <div style="font-size: 32px; margin-bottom: 8px;">${icon('search')}</div>
-        <div style="font-weight: 800; font-size: 15px; color: #0f172a;">কোনো পাইকার পাওয়া যায়নি</div>
-        <div style="font-size: 12.5px; color: #64748b; margin-top: 4px;">ভিন্ন নাম, কোড বা মোবাইল নম্বর দিয়ে খুঁজুন</div>
-      </div>
-    `;
-  }
-
-  const visibleCustomers = customers.slice(0, bakiCardRenderLimit);
-  const remainingCount = customers.length - visibleCustomers.length;
-
-  const cardsHtml = visibleCustomers
-    .map((cust) => {
-      const isSelected = cust.customerId === selectedId;
-      const summ = storageService.getWholesalerDueSummary(cust.customerId);
-
-      let statusBadgeHtml = '';
-      if (summ.status === 'unpaid') {
-        statusBadgeHtml = `<span style="font-size: 11px; font-weight: 800; color: #dc2626; background: #fee2e2; border: 1px solid #fca5a5; padding: 2px 7px; border-radius: 10px;">আনপেইড</span>`;
-      } else if (summ.status === 'partial') {
-        statusBadgeHtml = `<span style="font-size: 11px; font-weight: 800; color: #b45309; background: #fef3c7; border: 1px solid #fde68a; padding: 2px 7px; border-radius: 10px;">আংশিক পেইড</span>`;
-      } else {
-        statusBadgeHtml = `<span style="font-size: 11px; font-weight: 800; color: #15803d; background: #dcfce7; border: 1px solid #bbf7d0; padding: 2px 7px; border-radius: 10px;">ক্লিয়ার</span>`;
-      }
-
-      return `
-        <div
-          class="baki-cust-card ${isSelected ? 'is-selected' : ''} not-print:contain-[layout_style] not-print:[content-visibility:auto] not-print:[contain-intrinsic-size:260px]"
-          onclick="selectBakiWholesaler('${cust.customerId}')"
-          style="
-            background: #ffffff;
-            border: 2px solid ${isSelected ? '#15803d' : '#cbd5e1'};
-            background-color: ${isSelected ? '#f0fdf4' : '#ffffff'};
-            border-radius: 8px;
-            padding: 12px 14px;
-            cursor: pointer;
-            transition: all 0.15s ease;
-            box-shadow: ${isSelected ? '0 4px 12px rgba(22, 101, 52, 0.12)' : '0 1px 3px rgba(0,0,0,0.03)'};
-          "
-        >
-          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px;">
-            <div>
-              <div style="font-size: 16px; font-weight: 800; color: #0f172a; line-height: 1.25;">
-                ${escapeHtml(cust.name)}
-              </div>
-              <div style="font-size: 12px; color: #64748b; margin-top: 2px; display: flex; align-items: center; gap: 6px;">
-                <span class="code-badge py-0.5 px-1.5 [font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace] text-[12.5px] font-bold text-[#0284c7] bg-[#f0f9ff] [border:1px_solid_#bae6fd] [&&]:rounded-sm" style="font-size: 11px;">কোড: ${toBengaliNumber(formatCustomerCode(cust.customerCode))}</span>
-                ${cust.address ? `<span>• ${escapeHtml(cust.address)}</span>` : ''}
-              </div>
-            </div>
-            <div>
-              ${statusBadgeHtml}
-            </div>
-          </div>
-
-          <!-- Financial Snapshot line (Lifetime totals) -->
-          <div style="display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 6px; background: ${isSelected ? '#ffffff' : '#f8fafc'}; border: 1px solid ${isSelected ? '#bbf7d0' : '#e2e8f0'}; border-radius: 6px; padding: 6px 8px; margin-top: 8px;">
-            <div>
-              <div style="font-size: 10.5px; color: #64748b; font-weight: 600;">বাকি</div>
-              <div style="font-size: 13.5px; font-weight: 800; color: #b91c1c;">৳ ${toBengaliNumber(summ.totalDue.toLocaleString('en-US'))}</div>
-            </div>
-            <div>
-              <div style="font-size: 10.5px; color: #64748b; font-weight: 600;">জমা</div>
-              <div style="font-size: 13.5px; font-weight: 800; color: #059669;">৳ ${toBengaliNumber(summ.totalPaid.toLocaleString('en-US'))}</div>
-            </div>
-            <div>
-              <div style="font-size: 10.5px; color: #166534; font-weight: 700;">অবশিষ্ট বাকি</div>
-              <div style="font-size: 14.5px; font-weight: 800; color: #14532d;">৳ ${toBengaliNumber(summ.balance.toLocaleString('en-US'))}</div>
-            </div>
-          </div>
-        </div>
-      `;
-    })
-    .join('');
-
-  const loadMoreHtml = remainingCount > 0 ? `
-    <div style="text-align: center; padding: 10px 4px;">
-      <button
-        type="button"
-        onclick="window.loadMoreBakiCards ? window.loadMoreBakiCards() : null"
-        class="btn btn-secondary btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-7 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
-        style="width: 100%; padding: 8px 12px; font-weight: 700; color: #166534; background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 6px; cursor: pointer; font-size: 13px;"
-      >
-        ${icon('arrowDown')} আরও ${toBengaliNumber(remainingCount)} জন পাইকার দেখুন
-      </button>
-    </div>
-  ` : '';
-
-  return cardsHtml + loadMoreHtml;
-}
-
-/**
- * Render Right-hand Selected Wholesaler Details Panel (Section D)
- * Supports the 3 Date Filter Options while PRESERVING actual lifetime balance intact!
- */
-function renderSelectedWholesalerPanel(
-  cust: Customer | undefined,
-  summ: { totalDue: number; totalPaid: number; balance: number; status: 'unpaid' | 'partial' | 'cleared' } | null,
-  ledger: { customerId: string; dueEntries: DueEntry[]; paymentEntries: PaymentEntry[] } | null
-): string {
-  if (!cust || !summ || !ledger) {
-    return `
-      <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 40px 20px; text-align: center; color: #64748b;">
-        <div style="font-size: 32px; margin-bottom: 8px;">${icon('clipboard')}</div>
-        <div style="font-weight: 700; font-size: 16px;">পাইকার নির্বাচন করুন</div>
-        <div style="font-size: 13px; color: #94a3b8; margin-top: 4px;">বিস্তারিত হিসাব দেখতে বামের তালিকা থেকে যেকোনো পাইকার নির্বাচন করুন</div>
-      </div>
-    `;
-  }
-
+function buildPanelViewModel(cust: Customer): BakiPanelViewModel {
+  const summ = storageService.getWholesalerDueSummary(cust.customerId);
+  const ledger = storageService.getDueLedger(cust.customerId);
   const allDues = ledger.dueEntries || [];
   const allPayments = ledger.paymentEntries || [];
 
-  // Filter entries for the selected period
+  // Filter entries for the selected period (lifetime balance stays intact)
   const periodDues = filterEntriesByDate(allDues);
   const periodPayments = filterEntriesByDate(allPayments);
-
   const periodDueTotal = periodDues.reduce((s, d) => s + (Number(d.amount) || 0), 0);
   const periodPaidTotal = periodPayments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
   const periodDiff = Math.round((periodDueTotal - periodPaidTotal) * 100) / 100;
 
-  // Bengali label for the active date option
-  let dateOptionLabel = 'সারাজীবনের সম্পূর্ণ হিসাব';
-  if (currentBakiDateRangeOption === 'current_month') {
-    dateOptionLabel = 'চলতি মাসের হিসাব';
-  } else if (currentBakiDateRangeOption === 'custom') {
-    dateOptionLabel = `কাস্টম তারিখ: ${customStartDate ? toBengaliNumber(customStartDate) : 'শুরু'} হতে ${customEndDate ? toBengaliNumber(customEndDate) : 'আজ'}`;
-  }
+  const visibleDues = showAllBakiPanelEntries ? periodDues : periodDues.slice(0, BAKI_LEDGER_PREVIEW_LIMIT);
+  const visiblePayments = showAllBakiPanelEntries ? periodPayments : periodPayments.slice(0, BAKI_LEDGER_PREVIEW_LIMIT);
 
-  return `
-    <div style="background: #ffffff; border: 1.5px solid #86efac; border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,0.05); overflow: hidden;">
-      <!-- Panel Header -->
-      <div style="background: linear-gradient(to right, #f0fdf4, #e8f5e9); border-bottom: 1.5px solid #86efac; padding: 16px 20px;">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px;">
-          <div>
-            <div style="display: flex; align-items: center; gap: 8px;">
-              <h3 style="font-size: 22px; font-weight: 800; color: #14532d; margin: 0;">
-                ${escapeHtml(cust.name)}
-              </h3>
-              <span class="code-badge py-0.5 px-1.5 [font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace] text-[12.5px] font-bold text-[#0284c7] bg-[#f0f9ff] [border:1px_solid_#bae6fd] [&&]:rounded-sm" style="font-size: 12px; font-weight: 800; background: #14532d; color: #ffffff; border-color: #14532d;">
-                কোড: ${toBengaliNumber(formatCustomerCode(cust.customerCode))}
-              </span>
-            </div>
-            <div style="font-size: 13px; color: #475569; margin-top: 4px; display: flex; gap: 12px; flex-wrap: wrap;">
-              <span>${icon('mapPin')} ঠিকানা: <strong>${cust.address ? escapeHtml(cust.address) : 'উল্লেখ নেই'}</strong></span>
-              <span>${icon('phone')} মোবাইল: <strong>${cust.mobile ? toBengaliNumber(escapeHtml(cust.mobile)) : 'উল্লেখ নেই'}</strong></span>
-            </div>
-          </div>
-          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-            <button
-              type="button"
-              class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
-              onclick="openLegacyImportModal('${cust.customerId}')"
-              style="
-                padding: 9px 14px;
-                font-size: 13.5px;
-                font-weight: 700;
-                background-color: #ecfdf5;
-                border: 1.5px solid #6ee7b7;
-                color: #047857;
-                display: inline-flex;
-                align-items: center;
-                gap: 5px;
-                cursor: pointer;
-              "
-              title="এই পাইকারের জন্য amararot.com থেকে কপি করা বাকি বা জমা হিসাব ইমপোর্ট করুন"
-            >
-              <span>${icon('inbox')} ইমপোর্ট</span>
-            </button>
-            <button
-              type="button"
-              class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
-              onclick="openWholesalerStatementModal('${cust.customerId}')"
-              style="
-                padding: 9px 16px;
-                font-size: 14px;
-                font-weight: 700;
-                background-color: #ffffff;
-                border: 1.5px solid #15803d;
-                color: #15803d;
-                box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-                display: inline-flex;
-                align-items: center;
-                gap: 6px;
-                cursor: pointer;
-              "
-              title="পাইকারের পূর্ণাঙ্গ লেজার বা নির্দিষ্ট দিনের হিসাব স্টেটমেন্ট প্রিন্ট করুন"
-            >
-              <span>${icon('printer')} স্টেটমেন্ট প্রিন্ট</span>
-            </button>
-            <button
-              type="button"
-              class="btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]"
-              onclick="openBakiDetailModal('${cust.customerId}')"
-              style="
-                padding: 9px 18px;
-                font-size: 14.5px;
-                font-weight: 800;
-                background-color: #15803d;
-                border-color: #14532d;
-                box-shadow: 0 2px 6px rgba(21, 128, 61, 0.25);
-                display: inline-flex;
-                align-items: center;
-                gap: 6px;
-              "
-              title="সম্পূর্ণ বাকি ও জমা ছক দেখুন ও সম্পাদনা করুন"
-            >
-              <span>${icon('eye')} হিসাব দেখুন</span>
-            </button>
-          </div>
-        </div>
-      </div>
+  return {
+    customer: cust,
+    code: toBengaliNumber(formatCustomerCode(cust.customerCode)),
+    totalDue: summ.totalDue,
+    totalPaid: summ.totalPaid,
+    balance: summ.balance,
+    allDueCount: allDues.length,
+    allPaymentCount: allPayments.length,
+    dateOption: currentBakiDateRangeOption,
+    dateOptionLabel: getDateOptionLabel(),
+    customStartDate,
+    customEndDate,
+    periodDueTotal,
+    periodPaidTotal,
+    periodDiff,
+    periodDueCount: periodDues.length,
+    periodPaymentCount: periodPayments.length,
+    visibleDues,
+    visiblePayments,
+    hasTruncated: periodDues.length > BAKI_LEDGER_PREVIEW_LIMIT || periodPayments.length > BAKI_LEDGER_PREVIEW_LIMIT,
+    totalHiddenCount:
+      Math.max(0, periodDues.length - visibleDues.length) + Math.max(0, periodPayments.length - visiblePayments.length),
+    showAll: showAllBakiPanelEntries,
+  };
+}
 
-      <!-- Financial Overview (3 Primary Metric Cards - Lifetime balance strictly preserved) -->
-      <div style="padding: 16px 20px;">
-        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px;">
-          <!-- মোট বাকি (সারাজীবন) -->
-          <div style="background: #fef2f2; border: 1.5px solid #fca5a5; border-radius: 8px; padding: 12px 14px; text-align: center;">
-            <div style="font-size: 12px; font-weight: 700; color: #991b1b;">মোট বাকি (সারাজীবন)</div>
-            <div style="font-size: 22px; font-weight: 800; color: #dc2626; margin-top: 2px;">
-              ৳ ${toBengaliNumber(summ.totalDue.toLocaleString('en-US'))}
-            </div>
-            <div style="font-size: 11px; color: #b91c1c; margin-top: 2px;">
-              সর্বমোট ${toBengaliNumber(allDues.length)} টি এন্ট্রি
-            </div>
-          </div>
+/** Pure data for the baki view (no DOM). Cached until the next refresh. */
+export function getBakiViewModel(): BakiViewModel {
+  if (cachedViewModel && cachedViewModel.version === bakiStateVersion) return cachedViewModel.vm;
 
-          <!-- মোট জমা (সারাজীবন) -->
-          <div style="background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 8px; padding: 12px 14px; text-align: center;">
-            <div style="font-size: 12px; font-weight: 700; color: #166534;">মোট জমা (সারাজীবন)</div>
-            <div style="font-size: 22px; font-weight: 800; color: #15803d; margin-top: 2px;">
-              ৳ ${toBengaliNumber(summ.totalPaid.toLocaleString('en-US'))}
-            </div>
-            <div style="font-size: 11px; color: #166534; margin-top: 2px;">
-              সর্বমোট ${toBengaliNumber(allPayments.length)} টি এন্ট্রি
-            </div>
-          </div>
+  const customers = storageService.getCustomers();
+  const filteredCustomers = getFilteredCustomers();
+  const selectedId = storageService.getSelectedBakiCustomerId();
+  const visibleCustomers = filteredCustomers.slice(0, bakiCardRenderLimit);
+  const selectedCustomer = selectedId ? storageService.findCustomerById(selectedId) : undefined;
 
-          <!-- অবশিষ্ট বাকি (স্থায়ী জের) -->
-          <div style="background: #ecfdf5; border: 2px solid #16a34a; border-radius: 8px; padding: 12px 14px; text-align: center;">
-            <div style="font-size: 12px; font-weight: 800; color: #14532d;">অবশিষ্ট বাকি (স্থায়ী জের)</div>
-            <div style="font-size: 24px; font-weight: 900; color: #14532d; margin-top: 2px;">
-              ৳ ${toBengaliNumber(summ.balance.toLocaleString('en-US'))}
-            </div>
-            <div style="font-size: 11px; font-weight: 700; color: #15803d; margin-top: 2px;">
-              আদায়যোগ্য নেট জের (অপরিবর্তনীয়)
-            </div>
-          </div>
-        </div>
+  const vm: BakiViewModel = {
+    arotBannerLine: storageService.getFormattedArotBannerLine(),
+    formattedToday: getFormattedBengaliDate(),
+    summary: storageService.getOverallDueSummary(),
+    customerCount: customers.length,
+    statusFilter: storageService.getBakiStatusFilter(),
+    cards: visibleCustomers.map((cust) => {
+      const summ = storageService.getWholesalerDueSummary(cust.customerId);
+      return {
+        customer: cust,
+        code: toBengaliNumber(formatCustomerCode(cust.customerCode)),
+        status: summ.status,
+        totalDue: summ.totalDue,
+        totalPaid: summ.totalPaid,
+        balance: summ.balance,
+        isSelected: cust.customerId === selectedId,
+      };
+    }),
+    filteredCount: filteredCustomers.length,
+    remainingCards: filteredCustomers.length - visibleCustomers.length,
+    panel: selectedCustomer ? buildPanelViewModel(selectedCustomer) : null,
+  };
+  cachedViewModel = { version: bakiStateVersion, vm };
+  return vm;
+}
 
-        <!-- THREE Due-History Date Options Toolbar -->
-        <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: ${currentBakiDateRangeOption === 'custom' ? '10px' : '0'};">
-            <div style="font-size: 12.5px; font-weight: 700; color: #334155; display: flex; align-items: center; gap: 6px;">
-              <span>${icon('calendar')} লেজার সময়কাল নির্বাচন:</span>
-              <span style="color: #166534; font-weight: 800;">${dateOptionLabel}</span>
-            </div>
-            <div style="display: inline-flex; gap: 6px; background: #e2e8f0; padding: 3px; border-radius: 6px;">
-              <button
-                type="button"
-                class="filter-chip ${currentBakiDateRangeOption === 'current_month' ? 'active' : ''} py-1.5 px-3 text-[13px] font-medium [font-family:inherit] bg-[#ffffff] [border:1px_solid_#cbd5e1] [&&]:rounded-md text-[#475569] cursor-pointer [&.active]:bg-[#0f172a] [&.active]:text-[#ffffff] [&.active]:border-[#0f172a]"
-                onclick="handleBakiDateOption('current_month')"
-                style="padding: 4px 10px; font-size: 12px; border-radius: 4px;"
-              >
-                চলতি মাসের হিসাব
-              </button>
-              <button
-                type="button"
-                class="filter-chip ${currentBakiDateRangeOption === 'custom' ? 'active' : ''} py-1.5 px-3 text-[13px] font-medium [font-family:inherit] bg-[#ffffff] [border:1px_solid_#cbd5e1] [&&]:rounded-md text-[#475569] cursor-pointer [&.active]:bg-[#0f172a] [&.active]:text-[#ffffff] [&.active]:border-[#0f172a]"
-                onclick="handleBakiDateOption('custom')"
-                style="padding: 4px 10px; font-size: 12px; border-radius: 4px;"
-              >
-                কাস্টম তারিখ
-              </button>
-              <button
-                type="button"
-                class="filter-chip ${currentBakiDateRangeOption === 'lifetime' ? 'active' : ''} py-1.5 px-3 text-[13px] font-medium [font-family:inherit] bg-[#ffffff] [border:1px_solid_#cbd5e1] [&&]:rounded-md text-[#475569] cursor-pointer [&.active]:bg-[#0f172a] [&.active]:text-[#ffffff] [&.active]:border-[#0f172a]"
-                onclick="handleBakiDateOption('lifetime')"
-                style="padding: 4px 10px; font-size: 12px; border-radius: 4px;"
-              >
-                সারাজীবনের হিসাব
-              </button>
-            </div>
-          </div>
-
-          ${
-            currentBakiDateRangeOption === 'custom'
-              ? `
-              <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 12px;">
-                <div style="display: flex; align-items: center; gap: 6px; font-size: 12.5px;">
-                  <span style="color: #475569; font-weight: 600;">শুরু তারিখ:</span>
-                  <input
-                    type="date"
-                    class="input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
-                    value="${customStartDate}"
-                    onchange="handleBakiCustomDateChange(this.value, '${customEndDate}')"
-                    style="height: 30px; font-size: 12px; padding: 2px 6px;"
-                  />
-                </div>
-                <div style="display: flex; align-items: center; gap: 6px; font-size: 12.5px;">
-                  <span style="color: #475569; font-weight: 600;">শেষ তারিখ:</span>
-                  <input
-                    type="date"
-                    class="input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
-                    value="${customEndDate}"
-                    onchange="handleBakiCustomDateChange('${customStartDate}', this.value)"
-                    style="height: 30px; font-size: 12px; padding: 2px 6px;"
-                  />
-                </div>
-                <button
-                  type="button"
-                  class="btn btn-secondary btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-7 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
-                  onclick="handleBakiCustomDateChange('', '')"
-                  style="font-size: 11.5px; padding: 3px 8px;"
-                >
-                  ক্লিয়ার
-                </button>
-              </div>
-            `
-              : ''
-          }
-
-          <!-- Period Summary Strip -->
-          <div style="margin-top: 8px; font-size: 12px; color: #475569; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; border-top: 1px dashed #cbd5e1; padding-top: 6px;">
-            <div>
-              সময়কালের বাকি: <strong style="color: #b91c1c;">৳ ${toBengaliNumber(periodDueTotal.toLocaleString('en-US'))}</strong> (${toBengaliNumber(periodDues.length)} টি)
-              | জমা: <strong style="color: #15803d;">৳ ${toBengaliNumber(periodPaidTotal.toLocaleString('en-US'))}</strong> (${toBengaliNumber(periodPayments.length)} টি)
-            </div>
-            <div>
-              সময়কালীন পরিবর্তন: <strong style="color: #0f172a;">৳ ${toBengaliNumber(periodDiff.toLocaleString('en-US'))}</strong>
-            </div>
-          </div>
-        </div>
-
-        <!-- Quick Action Buttons -->
-        <div style="display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap;">
-          <button
-            type="button"
-            class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
-            onclick="openManualDueModal('${cust.customerId}')"
-            style="flex: 1; padding: 8px 14px; font-weight: 700; border-color: #cbd5e1;"
-          >
-            + নতুন বাকি যোগ করুন
-          </button>
-          <button
-            type="button"
-            class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
-            onclick="openAddPaymentModal('${cust.customerId}')"
-            style="flex: 1; padding: 8px 14px; font-weight: 700; border-color: #86efac; color: #166534; background: #f0fdf4;"
-          >
-            + টাকা জমা / আদায় নিন
-          </button>
-          <button
-            type="button"
-            class="btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]"
-            onclick="openBakiDetailModal('${cust.customerId}')"
-            style="flex: 1.2; padding: 8px 14px; font-weight: 800; background: #15803d;"
-          >
-            সম্পূর্ণ ছক এডিট করুন
-          </button>
-        </div>
-
-        <!-- Filtered Records Split Preview -->
-        ${(() => {
-          const visibleDues = showAllBakiPanelEntries ? periodDues : periodDues.slice(0, BAKI_LEDGER_PREVIEW_LIMIT);
-          const visiblePayments = showAllBakiPanelEntries ? periodPayments : periodPayments.slice(0, BAKI_LEDGER_PREVIEW_LIMIT);
-          const hasTruncated =
-            periodDues.length > BAKI_LEDGER_PREVIEW_LIMIT || periodPayments.length > BAKI_LEDGER_PREVIEW_LIMIT;
-          const totalHiddenCount =
-            Math.max(0, periodDues.length - visibleDues.length) +
-            Math.max(0, periodPayments.length - visiblePayments.length);
-
-          return `
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start;">
-              <!-- Dues in selected period -->
-              <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 12px;">
-                <div style="font-size: 13px; font-weight: 800; color: #b91c1c; margin-bottom: 6px; display: flex; justify-content: space-between;">
-                  <span>বাকি এন্ট্রি সমূহ (${toBengaliNumber(periodDues.length)} টি)</span>
-                  <span style="font-size: 11px; color: #64748b; font-weight: 600;">মোট: ৳ ${toBengaliNumber(periodDueTotal.toLocaleString('en-US'))}</span>
-                </div>
-                <div style="max-height: 220px; overflow-y: auto;">
-                  ${
-                    periodDues.length === 0
-                      ? '<div style="font-size: 12px; color: #94a3b8; text-align: center; padding: 20px;">এই সময়কালে কোনো বাকি এন্ট্রি নেই</div>'
-                      : `<table style="width: 100%; font-size: 12px; border-collapse: collapse;">
-                          <thead>
-                            <tr style="border-bottom: 1px solid #cbd5e1; color: #64748b;">
-                              <th style="text-align: left; padding: 4px;">তারিখ</th>
-                              <th style="text-align: left; padding: 4px;">বিবরণ</th>
-                              <th style="text-align: right; padding: 4px;">টাকা</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            ${visibleDues
-                              .map(
-                                (d) => `
-                              <tr style="border-bottom: 1px solid #f1f5f9;">
-                                <td style="padding: 4px; color: #475569;">${escapeHtml(d.date)}</td>
-                                <td style="padding: 4px; color: #0f172a; font-weight: 600;">${escapeHtml(d.description)}</td>
-                                <td style="padding: 4px; text-align: right; font-weight: 800; color: #dc2626;">৳ ${toBengaliNumber(d.amount.toLocaleString('en-US'))}</td>
-                              </tr>
-                            `
-                              )
-                              .join('')}
-                          </tbody>
-                        </table>`
-                  }
-                </div>
-              </div>
-
-              <!-- Payments in selected period -->
-              <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 12px;">
-                <div style="font-size: 13px; font-weight: 800; color: #166534; margin-bottom: 6px; display: flex; justify-content: space-between;">
-                  <span>জমা / আদায় সমূহ (${toBengaliNumber(periodPayments.length)} টি)</span>
-                  <span style="font-size: 11px; color: #64748b; font-weight: 600;">মোট: ৳ ${toBengaliNumber(periodPaidTotal.toLocaleString('en-US'))}</span>
-                </div>
-                <div style="max-height: 220px; overflow-y: auto;">
-                  ${
-                    periodPayments.length === 0
-                      ? '<div style="font-size: 12px; color: #94a3b8; text-align: center; padding: 20px;">এই সময়কালে কোনো জমা এন্ট্রি নেই</div>'
-                      : `<table style="width: 100%; font-size: 12px; border-collapse: collapse;">
-                          <thead>
-                            <tr style="border-bottom: 1px solid #cbd5e1; color: #64748b;">
-                              <th style="text-align: left; padding: 4px;">তারিখ</th>
-                              <th style="text-align: left; padding: 4px;">বিবরণ</th>
-                              <th style="text-align: right; padding: 4px;">টাকা</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            ${visiblePayments
-                              .map(
-                                (p) => `
-                              <tr style="border-bottom: 1px solid #f1f5f9;">
-                                <td style="padding: 4px; color: #475569;">${escapeHtml(p.date)}</td>
-                                <td style="padding: 4px; color: #0f172a; font-weight: 600;">${escapeHtml(p.description)}</td>
-                                <td style="padding: 4px; text-align: right; font-weight: 800; color: #059669;">৳ ${toBengaliNumber(p.amount.toLocaleString('en-US'))}</td>
-                              </tr>
-                            `
-                              )
-                              .join('')}
-                          </tbody>
-                        </table>`
-                  }
-                </div>
-              </div>
-            </div>
-            ${
-              hasTruncated
-                ? `<div style="margin-top: 10px; text-align: center;">
-                    <button
-                      type="button"
-                      class="btn btn-secondary btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-7 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
-                      onclick="window.toggleShowAllBakiPanelEntries ? window.toggleShowAllBakiPanelEntries() : null"
-                      style="font-size: 12px; font-weight: 700; color: #166534; background: #f0fdf4; border-color: #86efac; padding: 4px 14px;"
-                    >
-                      ${
-                        showAllBakiPanelEntries
-                          ? 'সংক্ষিপ্ত তালিকা দেখুন (প্রথম ৫০টি)'
-                          : `আরও ${toBengaliNumber(totalHiddenCount)}টি এন্ট্রি দেখুন`
-                      }
-                    </button>
-                  </div>`
-                : ''
-            }
-          `;
-        })()}
-      </div>
-    </div>
-  `;
+/** Current search text (updates immediately, independent of the debounced list refresh). */
+export function getBakiSearchText(): string {
+  return storageService.getBakiSearchQuery();
 }
 
 /**
@@ -958,15 +430,12 @@ export function selectBakiWholesaler(customerId: string): void {
 }
 
 /**
- * Handle Search Query with targeted DOM update (eliminates caret/focus disruption and input lag)
+ * Handle Search Query (input updates instantly, list refresh is debounced)
  */
 export function handleBakiSearch(val: string): void {
   storageService.setBakiSearchQuery(val);
   bakiCardRenderLimit = BAKI_CARD_RENDER_LIMIT;
-  const clearBtn = document.getElementById('baki-search-clear-btn');
-  if (clearBtn) {
-    clearBtn.style.display = val.trim().length > 0 ? 'block' : 'none';
-  }
+  invalidateView('baki-search');
   if (bakiSearchDebounceTimer) {
     clearTimeout(bakiSearchDebounceTimer);
   }
@@ -985,15 +454,8 @@ export function clearBakiSearch(): void {
   }
   bakiCardRenderLimit = BAKI_CARD_RENDER_LIMIT;
   storageService.setBakiSearchQuery('');
-  const searchInput = document.getElementById('baki-search-input') as HTMLInputElement | null;
-  if (searchInput) {
-    searchInput.value = '';
-    searchInput.focus();
-  }
-  const clearBtn = document.getElementById('baki-search-clear-btn');
-  if (clearBtn) {
-    clearBtn.style.display = 'none';
-  }
+  invalidateView('baki-search');
+  document.getElementById('baki-search-input')?.focus();
   updateBakiCardsAndSelectionOnly(true);
 }
 
@@ -1084,8 +546,65 @@ export function handleBakiCellKeyDown(e: KeyboardEvent): void {
 /**
  * =========================================================================
  * SECTION 4: Detailed Due and Payment Form ("বাকি ও জমা ছক" Modal - Reference 1)
+ * Modal open/close keeps the `.active` class mechanism; contents are rendered by
+ * React (BakiModals) from getBakiModalViewModel() and refreshed via invalidateView('baki-modal').
  * =========================================================================
  */
+
+/** Form state for the quick "manual due" / "payment" modals. */
+export interface QuickEntryForm {
+  customerId: string;
+  date: string;
+  amount: string;
+  description: string;
+}
+
+export type QuickEntryKind = 'due' | 'payment';
+
+const quickEntryForms: Record<QuickEntryKind, QuickEntryForm> = {
+  due: { customerId: '', date: '', amount: '', description: '' },
+  payment: { customerId: '', date: '', amount: '', description: '' },
+};
+
+let pendingBakiDeleteType: 'due' | 'payment' | null = null;
+let pendingBakiDeleteIdx: number | null = null;
+
+export interface BakiModalViewModel {
+  ledger: ModalWorkingLedger | null;
+  customer: Customer | undefined;
+  customerCode: string;
+  totals: { totalDue: number; totalPaid: number; balance: number };
+  pendingDelete: { type: 'due' | 'payment'; entry: DueEntry | PaymentEntry } | null;
+  customers: Customer[];
+  forms: Record<QuickEntryKind, QuickEntryForm>;
+}
+
+function refreshBakiModals(): void {
+  invalidateView('baki-modal');
+}
+
+/** Pure data for all baki modals (no DOM). */
+export function getBakiModalViewModel(): BakiModalViewModel {
+  const customer = activeModalLedger ? storageService.findCustomerById(activeModalLedger.customerId) : undefined;
+  let pendingDelete: BakiModalViewModel['pendingDelete'] = null;
+  if (activeModalLedger && pendingBakiDeleteType !== null && pendingBakiDeleteIdx !== null) {
+    const entry =
+      pendingBakiDeleteType === 'due'
+        ? activeModalLedger.dueEntries[pendingBakiDeleteIdx]
+        : activeModalLedger.paymentEntries[pendingBakiDeleteIdx];
+    if (entry) pendingDelete = { type: pendingBakiDeleteType, entry };
+  }
+  return {
+    ledger: activeModalLedger,
+    customer,
+    customerCode: customer ? toBengaliNumber(formatCustomerCode(customer.customerCode)) : '',
+    totals: calculateWorkingTotals(),
+    pendingDelete,
+    customers: storageService.getCustomers(),
+    forms: quickEntryForms,
+  };
+}
+
 export function openBakiDetailModal(customerId: string): void {
   const cust = storageService.findCustomerById(customerId);
   if (!cust) return;
@@ -1101,7 +620,7 @@ export function openBakiDetailModal(customerId: string): void {
   const modal = document.getElementById('baki-detail-modal');
   if (!modal) return;
 
-  renderBakiModalContent(cust);
+  refreshBakiModals();
   modal.classList.add('active');
 }
 
@@ -1109,6 +628,7 @@ export function closeBakiDetailModal(): void {
   activeModalLedger = null;
   const modal = document.getElementById('baki-detail-modal');
   if (modal) modal.classList.remove('active');
+  refreshBakiModals();
 }
 
 function calculateWorkingTotals(): { totalDue: number; totalPaid: number; balance: number } {
@@ -1123,176 +643,16 @@ function calculateWorkingTotals(): { totalDue: number; totalPaid: number; balanc
   };
 }
 
-function renderBakiModalContent(cust: Customer): void {
-  if (!activeModalLedger) return;
-
-  const totals = calculateWorkingTotals();
-
-  // Header Elements (Displaying lifetime totals in Bengali digits)
-  const titleEl = document.getElementById('baki-modal-customer-name');
-  const badgeDueEl = document.getElementById('baki-modal-badge-due');
-  const badgePaidEl = document.getElementById('baki-modal-badge-paid');
-  const badgeBalanceEl = document.getElementById('baki-modal-badge-balance');
-
-  if (titleEl) {
-    titleEl.textContent = `${cust.name} (কোড: ${toBengaliNumber(formatCustomerCode(cust.customerCode))})`;
-  }
-  if (badgeDueEl) {
-    badgeDueEl.textContent = `মোট বাকি: ৳ ${toBengaliNumber(totals.totalDue.toLocaleString('en-US'))}`;
-  }
-  if (badgePaidEl) {
-    badgePaidEl.textContent = `মোট জমা: ৳ ${toBengaliNumber(totals.totalPaid.toLocaleString('en-US'))}`;
-  }
-  if (badgeBalanceEl) {
-    badgeBalanceEl.textContent = `অবশিষ্ট বাকি: ৳ ${toBengaliNumber(totals.balance.toLocaleString('en-US'))}`;
-  }
-
-  // Render Due Table Rows with Arrow Key Navigation
-  const dueTbody = document.getElementById('baki-modal-due-tbody');
-  if (dueTbody) {
-    if (activeModalLedger.dueEntries.length === 0) {
-      dueTbody.innerHTML = `
-        <tr>
-          <td colspan="5" style="text-align: center; color: #94a3b8; padding: 24px;">
-            কোনো বাকি এন্ট্রি নেই। নিচের 'রো যোগ করুন' বাটনে ক্লিক করুন।
-          </td>
-        </tr>
-      `;
-    } else {
-      dueTbody.innerHTML = activeModalLedger.dueEntries
-        .map(
-          (entry, idx) => `
-          <tr data-due-idx="${idx}" style="border-bottom: 1px solid #f1f5f9;">
-            <td style="width: 45px; text-align: center; font-weight: 700; color: #475569; padding: 6px 4px;">
-              ${toBengaliNumber(idx + 1)}
-            </td>
-            <td style="width: 125px; padding: 4px;">
-              <input
-                type="text"
-                class="input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
-                value="${escapeHtml(toDisplayDate(entry.date, true) || entry.date || '')}"
-                placeholder="তারিখ"
-                onchange="updateWorkingDueField(${idx}, 'date', this.value)"
-                onkeydown="handleBakiCellKeyDown(event)"
-                style="height: 32px; font-size: 13px; padding: 2px 6px;"
-              />
-            </td>
-            <td style="width: 110px; padding: 4px;">
-              <input
-                type="text"
-                inputmode="decimal"
-                class="input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
-                value="${entry.amount !== undefined && entry.amount !== null ? toBengaliNumber(entry.amount) : ''}"
-                placeholder="টাকা"
-                oninput="updateWorkingDueField(${idx}, 'amount', this.value)"
-                onkeydown="handleBakiCellKeyDown(event)"
-                style="height: 32px; font-size: 14.5px; font-weight: 800; color: #b91c1c; text-align: right; padding: 2px 6px;"
-              />
-            </td>
-            <td style="padding: 4px;">
-              <input
-                type="text"
-                class="input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
-                value="${escapeHtml(entry.description || '')}"
-                placeholder="বিবরণ / নোট"
-                onchange="updateWorkingDueField(${idx}, 'description', this.value)"
-                onkeydown="handleBakiCellKeyDown(event)"
-                style="height: 32px; font-size: 13px; padding: 2px 6px;"
-              />
-            </td>
-            <td style="width: 45px; text-align: center; padding: 4px;">
-              <button
-                type="button"
-                class="btn-row-delete [#chalan-items-table_&]:w-8.5! [#chalan-items-table_&]:h-8.5! [#chalan-items-table_&]:text-[16px]! max-lg:[#chalan-items-table_&]:w-9.5! max-lg:[#chalan-items-table_&]:h-9.5! max-lg:[#chalan-items-table_&]:text-[17px]! p-1 bg-transparent [border:none] text-[#94a3b8] cursor-pointer [&&]:rounded-sm inline-flex items-center justify-center [transition:color_0.15s_ease,background-color_0.15s_ease] text-[14px] w-6.5 h-6.5 hover:text-[#ef4444] hover:bg-[#fee2e2] print:hidden! not-print:[#view-toka_&]:w-7 not-print:[#view-toka_&]:h-7 not-print:[#view-toka_&]:text-[16px] not-print:[#view-toka_&]:mt-1.5"
-                onclick="requestDeleteWorkingDueRow(${idx})"
-                title="মুছে ফেলুন"
-                style="color: #ef4444;"
-              >
-                ${icon('x')}
-              </button>
-            </td>
-          </tr>
-        `
-        )
-        .join('');
+/** Scroll to and focus the amount input of the newest row (rendered by React). */
+function focusNewRowAmount(kind: 'due' | 'pay', idx: number): void {
+  setTimeout(() => {
+    const input = document.querySelector<HTMLInputElement>(`input[data-${kind}-amount-idx="${idx}"]`);
+    if (input) {
+      input.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      input.focus();
+      input.select();
     }
-  }
-
-  // Render Payment Table Rows with Arrow Key Navigation
-  const payTbody = document.getElementById('baki-modal-payment-tbody');
-  if (payTbody) {
-    if (activeModalLedger.paymentEntries.length === 0) {
-      payTbody.innerHTML = `
-        <tr>
-          <td colspan="4" style="text-align: center; color: #94a3b8; padding: 24px;">
-            কোনো জমা এন্ট্রি নেই। নিচের 'রো যোগ করুন' বাটনে ক্লিক করুন।
-          </td>
-        </tr>
-      `;
-    } else {
-      payTbody.innerHTML = activeModalLedger.paymentEntries
-        .map(
-          (entry, idx) => `
-          <tr data-pay-idx="${idx}" style="border-bottom: 1px solid #f1f5f9;">
-            <td style="width: 125px; padding: 4px;">
-              <input
-                type="text"
-                class="input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
-                value="${escapeHtml(toDisplayDate(entry.date, true) || entry.date || '')}"
-                placeholder="তারিখ"
-                onchange="updateWorkingPayField(${idx}, 'date', this.value)"
-                onkeydown="handleBakiCellKeyDown(event)"
-                style="height: 32px; font-size: 13px; padding: 2px 6px;"
-              />
-            </td>
-            <td style="width: 110px; padding: 4px;">
-              <input
-                type="text"
-                inputmode="decimal"
-                class="input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
-                value="${entry.amount !== undefined && entry.amount !== null ? toBengaliNumber(entry.amount) : ''}"
-                placeholder="টাকা"
-                oninput="updateWorkingPayField(${idx}, 'amount', this.value)"
-                onkeydown="handleBakiCellKeyDown(event)"
-                style="height: 32px; font-size: 14.5px; font-weight: 800; color: #15803d; text-align: right; padding: 2px 6px;"
-              />
-            </td>
-            <td style="padding: 4px;">
-              <input
-                type="text"
-                class="input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
-                value="${escapeHtml(entry.description || '')}"
-                placeholder="বিবরণ (যেমন: নগদ জমা)"
-                onchange="updateWorkingPayField(${idx}, 'description', this.value)"
-                onkeydown="handleBakiCellKeyDown(event)"
-                style="height: 32px; font-size: 13px; padding: 2px 6px;"
-              />
-            </td>
-            <td style="width: 45px; text-align: center; padding: 4px;">
-              <button
-                type="button"
-                class="btn-row-delete [#chalan-items-table_&]:w-8.5! [#chalan-items-table_&]:h-8.5! [#chalan-items-table_&]:text-[16px]! max-lg:[#chalan-items-table_&]:w-9.5! max-lg:[#chalan-items-table_&]:h-9.5! max-lg:[#chalan-items-table_&]:text-[17px]! p-1 bg-transparent [border:none] text-[#94a3b8] cursor-pointer [&&]:rounded-sm inline-flex items-center justify-center [transition:color_0.15s_ease,background-color_0.15s_ease] text-[14px] w-6.5 h-6.5 hover:text-[#ef4444] hover:bg-[#fee2e2] print:hidden! not-print:[#view-toka_&]:w-7 not-print:[#view-toka_&]:h-7 not-print:[#view-toka_&]:text-[16px] not-print:[#view-toka_&]:mt-1.5"
-                onclick="requestDeleteWorkingPayRow(${idx})"
-                title="মুছে ফেলুন"
-                style="color: #ef4444;"
-              >
-                ${icon('x')}
-              </button>
-            </td>
-          </tr>
-        `
-        )
-        .join('');
-    }
-  }
-
-  // Update Footer totals
-  const footDue = document.getElementById('baki-modal-foot-due');
-  const footPaid = document.getElementById('baki-modal-foot-paid');
-  const footBal = document.getElementById('baki-modal-foot-balance');
-  if (footDue) footDue.textContent = `৳ ${toBengaliNumber(totals.totalDue.toLocaleString('en-US'))}`;
-  if (footPaid) footPaid.textContent = `৳ ${toBengaliNumber(totals.totalPaid.toLocaleString('en-US'))}`;
-  if (footBal) footBal.textContent = `৳ ${toBengaliNumber(totals.balance.toLocaleString('en-US'))}`;
+  }, 60);
 }
 
 export function addWorkingDueRow(): void {
@@ -1321,56 +681,25 @@ export function addWorkingDueRow(): void {
     createdAt: new Date().toISOString()
   };
   activeModalLedger.dueEntries.push(newRow);
-
-  const cust = storageService.findCustomerById(activeModalLedger.customerId);
-  if (cust) {
-    renderBakiModalContent(cust);
-    setTimeout(() => {
-      if (!activeModalLedger) return;
-      const lastIdx = activeModalLedger.dueEntries.length - 1;
-      const rowTr = document.querySelector(`tr[data-due-idx="${lastIdx}"]`);
-      if (rowTr) {
-        rowTr.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        const inputAmount = rowTr.querySelector('input[inputmode="decimal"]') as HTMLInputElement | null;
-        if (inputAmount) {
-          inputAmount.focus();
-          inputAmount.select();
-        }
-      }
-    }, 60);
-  }
+  refreshBakiModals();
+  focusNewRowAmount('due', activeModalLedger.dueEntries.length - 1);
 }
 
-let pendingBakiDeleteType: 'due' | 'payment' | null = null;
-let pendingBakiDeleteIdx: number | null = null;
+function openBakiDeleteModal(type: 'due' | 'payment', idx: number): void {
+  pendingBakiDeleteType = type;
+  pendingBakiDeleteIdx = idx;
+  refreshBakiModals();
+  const modal = document.getElementById('modal-baki-delete-confirm');
+  if (modal) modal.classList.add('active');
+}
 
 export function requestDeleteWorkingDueRow(idx: number): void {
   if (!storageService.canPerformAction('baki', 'delete')) {
     showToast('বাকি হিসাব ডিলিট করার অনুমতি নেই।', 'warning');
     return;
   }
-  if (!activeModalLedger) return;
-  const entry = activeModalLedger.dueEntries[idx];
-  if (!entry) return;
-
-  pendingBakiDeleteType = 'due';
-  pendingBakiDeleteIdx = idx;
-
-  const modal = document.getElementById('modal-baki-delete-confirm');
-  const confirmTextEl = document.getElementById('baki-delete-confirm-text');
-  const previewEl = document.getElementById('baki-delete-item-preview');
-
-  if (confirmTextEl) {
-    confirmTextEl.textContent = 'আপনি কি নিশ্চিত যে এই বাকি হিসাবটি ডিলিট করতে চান?';
-  }
-  if (previewEl) {
-    const formattedDate = entry.date ? toDisplayDate(entry.date, true) : 'তারিখ নেই';
-    const formattedAmount = entry.amount ? `৳ ${toBengaliNumber(entry.amount.toLocaleString('en-US'))}` : '৳ ০';
-    const desc = escapeHtml(entry.description || 'বাকি এন্ট্রি');
-    previewEl.innerHTML = `বিবরণ: <strong>${desc}</strong> • তারিখ: <strong>${formattedDate}</strong> • পরিমাণ: <strong style="color: #b91c1c;">${formattedAmount}</strong>`;
-  }
-
-  if (modal) modal.classList.add('active');
+  if (!activeModalLedger || !activeModalLedger.dueEntries[idx]) return;
+  openBakiDeleteModal('due', idx);
 }
 
 export function requestDeleteWorkingPayRow(idx: number): void {
@@ -1378,28 +707,8 @@ export function requestDeleteWorkingPayRow(idx: number): void {
     showToast('জমা হিসাব ডিলিট করার অনুমতি নেই।', 'warning');
     return;
   }
-  if (!activeModalLedger) return;
-  const entry = activeModalLedger.paymentEntries[idx];
-  if (!entry) return;
-
-  pendingBakiDeleteType = 'payment';
-  pendingBakiDeleteIdx = idx;
-
-  const modal = document.getElementById('modal-baki-delete-confirm');
-  const confirmTextEl = document.getElementById('baki-delete-confirm-text');
-  const previewEl = document.getElementById('baki-delete-item-preview');
-
-  if (confirmTextEl) {
-    confirmTextEl.textContent = 'আপনি কি নিশ্চিত যে এই বাকি হিসাবটি ডিলিট করতে চান?';
-  }
-  if (previewEl) {
-    const formattedDate = entry.date ? toDisplayDate(entry.date, true) : 'তারিখ নেই';
-    const formattedAmount = entry.amount ? `৳ ${toBengaliNumber(entry.amount.toLocaleString('en-US'))}` : '৳ ০';
-    const desc = escapeHtml(entry.description || 'জমা এন্ট্রি');
-    previewEl.innerHTML = `বিবরণ: <strong>${desc}</strong> • তারিখ: <strong>${formattedDate}</strong> • পরিমাণ: <strong style="color: #15803d;">${formattedAmount}</strong>`;
-  }
-
-  if (modal) modal.classList.add('active');
+  if (!activeModalLedger || !activeModalLedger.paymentEntries[idx]) return;
+  openBakiDeleteModal('payment', idx);
 }
 
 export function closeBakiDeleteModal(): void {
@@ -1407,6 +716,7 @@ export function closeBakiDeleteModal(): void {
   if (modal) modal.classList.remove('active');
   pendingBakiDeleteType = null;
   pendingBakiDeleteIdx = null;
+  refreshBakiModals();
 }
 
 export function confirmBakiDeleteAction(): void {
@@ -1446,13 +756,10 @@ export function confirmBakiDeleteAction(): void {
   );
   storageService.saveDueLedger(custId, validDues, validPays);
 
-  const cust = storageService.findCustomerById(custId);
-  if (cust) renderBakiModalContent(cust);
-  lastRenderedBakiPanelCustomerId = null;
   updateBakiCardsAndSelectionOnly(true);
 
   closeBakiDeleteModal();
-  showToast(type === 'due' ? 'বাকি হিসাবটি সফলভাবে ডিলিট করা হয়েছে' : 'জমা হিসাবটি সফলভাবে ডিলিট করা হয়েছে', 'success');
+  showToast(type === 'due' ? 'বাকি হিসাবটি সফলভাবে ডিলিট করা হয়েছে' : 'জমা হিসাবটি সফলভাবে ডিলিট করা হয়েছে', 'success');
 }
 
 export function removeWorkingDueRow(idx: number): void {
@@ -1473,17 +780,7 @@ export function updateWorkingDueField(idx: number, field: keyof DueEntry, val: s
   } else if (field === 'description') {
     entry.description = val.trim();
   }
-
-  const totals = calculateWorkingTotals();
-  const badgeDueEl = document.getElementById('baki-modal-badge-due');
-  const badgeBalanceEl = document.getElementById('baki-modal-badge-balance');
-  const footDue = document.getElementById('baki-modal-foot-due');
-  const footBal = document.getElementById('baki-modal-foot-balance');
-
-  if (badgeDueEl) badgeDueEl.textContent = `মোট বাকি: ৳ ${toBengaliNumber(totals.totalDue.toLocaleString('en-US'))}`;
-  if (badgeBalanceEl) badgeBalanceEl.textContent = `অবশিষ্ট বাকি: ৳ ${toBengaliNumber(totals.balance.toLocaleString('en-US'))}`;
-  if (footDue) footDue.textContent = `৳ ${toBengaliNumber(totals.totalDue.toLocaleString('en-US'))}`;
-  if (footBal) footBal.textContent = `৳ ${toBengaliNumber(totals.balance.toLocaleString('en-US'))}`;
+  refreshBakiModals();
 }
 
 export function addWorkingPayRow(): void {
@@ -1516,24 +813,8 @@ export function addWorkingPayRow(): void {
     createdAt: new Date().toISOString()
   };
   activeModalLedger.paymentEntries.push(newRow);
-
-  const cust = storageService.findCustomerById(activeModalLedger.customerId);
-  if (cust) {
-    renderBakiModalContent(cust);
-    setTimeout(() => {
-      if (!activeModalLedger) return;
-      const lastIdx = activeModalLedger.paymentEntries.length - 1;
-      const rowTr = document.querySelector(`tr[data-pay-idx="${lastIdx}"]`);
-      if (rowTr) {
-        rowTr.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        const inputAmount = rowTr.querySelector('input[inputmode="decimal"]') as HTMLInputElement | null;
-        if (inputAmount) {
-          inputAmount.focus();
-          inputAmount.select();
-        }
-      }
-    }, 60);
-  }
+  refreshBakiModals();
+  focusNewRowAmount('pay', activeModalLedger.paymentEntries.length - 1);
 }
 
 export function removeWorkingPayRow(idx: number): void {
@@ -1554,17 +835,7 @@ export function updateWorkingPayField(idx: number, field: keyof PaymentEntry, va
   } else if (field === 'description') {
     entry.description = val.trim();
   }
-
-  const totals = calculateWorkingTotals();
-  const badgePaidEl = document.getElementById('baki-modal-badge-paid');
-  const badgeBalanceEl = document.getElementById('baki-modal-badge-balance');
-  const footPaid = document.getElementById('baki-modal-foot-paid');
-  const footBal = document.getElementById('baki-modal-foot-balance');
-
-  if (badgePaidEl) badgePaidEl.textContent = `মোট জমা: ৳ ${toBengaliNumber(totals.totalPaid.toLocaleString('en-US'))}`;
-  if (badgeBalanceEl) badgeBalanceEl.textContent = `অবশিষ্ট বাকি: ৳ ${toBengaliNumber(totals.balance.toLocaleString('en-US'))}`;
-  if (footPaid) footPaid.textContent = `৳ ${toBengaliNumber(totals.totalPaid.toLocaleString('en-US'))}`;
-  if (footBal) footBal.textContent = `৳ ${toBengaliNumber(totals.balance.toLocaleString('en-US'))}`;
+  refreshBakiModals();
 }
 
 export function saveWorkingLedger(): void {
@@ -1589,9 +860,8 @@ export function saveWorkingLedger(): void {
   const name = cust ? cust.name : 'পাইকার';
 
   closeBakiDetailModal();
-  lastRenderedBakiPanelCustomerId = null;
   updateBakiCardsAndSelectionOnly(true);
-  showToast(`${name}-এর বাকি ও জমা হিসাব সফলভাবে সংরক্ষিত হয়েছে!`, 'success');
+  showToast(`${name}-এর বাকি ও জমা হিসাব সফলভাবে সংরক্ষিত হয়েছে!`, 'success');
 }
 
 /**
@@ -1599,6 +869,21 @@ export function saveWorkingLedger(): void {
  * Quick Add Modals: Manual Due & Payment
  * =========================================================================
  */
+export function updateQuickEntryForm(kind: QuickEntryKind, patch: Partial<QuickEntryForm>): void {
+  Object.assign(quickEntryForms[kind], patch);
+  refreshBakiModals();
+}
+
+function resetQuickEntryForm(kind: QuickEntryKind, preselectedCustomerId: string | undefined, description: string): void {
+  const customers = storageService.getCustomers();
+  const customerId =
+    preselectedCustomerId && customers.some((c) => c.customerId === preselectedCustomerId)
+      ? preselectedCustomerId
+      : customers[0]?.customerId || '';
+  quickEntryForms[kind] = { customerId, date: getFormattedToday(), amount: '', description };
+  refreshBakiModals();
+}
+
 export function openManualDueModal(preselectedCustomerId?: string): void {
   if (!storageService.canPerformAction('baki', 'create')) {
     showToast('নতুন বাকি এন্ট্রি করার অনুমতি নেই।', 'warning');
@@ -1607,29 +892,11 @@ export function openManualDueModal(preselectedCustomerId?: string): void {
   const modal = document.getElementById('add-manual-due-modal');
   if (!modal) return;
 
-  const select = document.getElementById('manual-due-cust-select') as HTMLSelectElement | null;
-  const dateInput = document.getElementById('manual-due-date-input') as HTMLInputElement | null;
-  const amountInput = document.getElementById('manual-due-amount-input') as HTMLInputElement | null;
-  const descInput = document.getElementById('manual-due-desc-input') as HTMLInputElement | null;
-
-  const customers = storageService.getCustomers();
-  if (select) {
-    select.innerHTML = customers
-      .map(
-        (c) => `<option value="${c.customerId}" ${c.customerId === preselectedCustomerId ? 'selected' : ''}>
-          ${escapeHtml(c.name)} (${formatCustomerCode(c.customerCode)})
-        </option>`
-      )
-      .join('');
-  }
-
-  if (dateInput) dateInput.value = getFormattedToday();
-  if (amountInput) amountInput.value = '';
-  if (descInput) descInput.value = 'ম্যানুয়াল বাকি এন্ট্রি';
+  resetQuickEntryForm('due', preselectedCustomerId, 'ম্যানুয়াল বাকি এন্ট্রি');
 
   modal.classList.add('active');
   setTimeout(() => {
-    if (amountInput) amountInput.focus();
+    document.getElementById('manual-due-amount-input')?.focus();
   }, 60);
 }
 
@@ -1643,27 +910,23 @@ export function confirmAddManualDue(): void {
     closeManualDueModal();
     return;
   }
-  const select = document.getElementById('manual-due-cust-select') as HTMLSelectElement | null;
-  const dateInput = document.getElementById('manual-due-date-input') as HTMLInputElement | null;
-  const amountInput = document.getElementById('manual-due-amount-input') as HTMLInputElement | null;
-  const descInput = document.getElementById('manual-due-desc-input') as HTMLInputElement | null;
+  const form = quickEntryForms.due;
 
-  const customerId = select ? select.value : '';
+  const customerId = form.customerId;
   if (!customerId) {
     toast.warning('অনুগ্রহ করে পাইকার নির্বাচন করুন!');
     return;
   }
 
-  const rawAmount = amountInput ? amountInput.value.trim() : '';
-  const amount = Number(parseBengaliOrEnglishNumber(rawAmount)) || 0;
+  const amount = Number(parseBengaliOrEnglishNumber(form.amount.trim())) || 0;
   if (amount <= 0) {
     toast.warning('সঠিক টাকার অঙ্ক লিখুন!');
-    if (amountInput) amountInput.focus();
+    document.getElementById('manual-due-amount-input')?.focus();
     return;
   }
 
-  const date = dateInput ? dateInput.value.trim() : getFormattedToday();
-  const desc = descInput ? descInput.value.trim() : 'ম্যানুয়াল বাকি এন্ট্রি';
+  const date = form.date.trim();
+  const desc = form.description.trim();
   const targetDateFormatted = toDisplayDate(date);
 
   // Duplicate check to prevent accidental multiple entries
@@ -1680,15 +943,14 @@ export function confirmAddManualDue(): void {
   storageService.addDueEntry(customerId, {
     date: targetDateFormatted,
     amount,
-    description: desc || 'ম্যানুয়াল বাকি'
+    description: desc || 'ম্যানুয়াল বাকি'
   });
 
   const cust = storageService.findCustomerById(customerId);
   storageService.setSelectedBakiCustomerId(customerId);
   closeManualDueModal();
-  lastRenderedBakiPanelCustomerId = null;
   updateBakiCardsAndSelectionOnly(true);
-  showToast(`${cust ? cust.name : 'পাইকার'}-এর হিসাবে ৳ ${toBengaliNumber(amount)} বাকি যুক্ত হয়েছে!`, 'success');
+  showToast(`${cust ? cust.name : 'পাইকার'}-এর হিসাবে ৳ ${toBengaliNumber(amount)} বাকি যুক্ত হয়েছে!`, 'success');
 }
 
 export function openAddPaymentModal(preselectedCustomerId?: string): void {
@@ -1699,29 +961,11 @@ export function openAddPaymentModal(preselectedCustomerId?: string): void {
   const modal = document.getElementById('add-payment-modal');
   if (!modal) return;
 
-  const select = document.getElementById('payment-cust-select') as HTMLSelectElement | null;
-  const dateInput = document.getElementById('payment-date-input') as HTMLInputElement | null;
-  const amountInput = document.getElementById('payment-amount-input') as HTMLInputElement | null;
-  const descInput = document.getElementById('payment-desc-input') as HTMLInputElement | null;
-
-  const customers = storageService.getCustomers();
-  if (select) {
-    select.innerHTML = customers
-      .map(
-        (c) => `<option value="${c.customerId}" ${c.customerId === preselectedCustomerId ? 'selected' : ''}>
-          ${escapeHtml(c.name)} (${formatCustomerCode(c.customerCode)})
-        </option>`
-      )
-      .join('');
-  }
-
-  if (dateInput) dateInput.value = getFormattedToday();
-  if (amountInput) amountInput.value = '';
-  if (descInput) descInput.value = 'নগদ জমা / ক্যাশ আদায়';
+  resetQuickEntryForm('payment', preselectedCustomerId, 'নগদ জমা / ক্যাশ আদায়');
 
   modal.classList.add('active');
   setTimeout(() => {
-    if (amountInput) amountInput.focus();
+    document.getElementById('payment-amount-input')?.focus();
   }, 60);
 }
 
@@ -1735,27 +979,23 @@ export function confirmAddPayment(): void {
     closeAddPaymentModal();
     return;
   }
-  const select = document.getElementById('payment-cust-select') as HTMLSelectElement | null;
-  const dateInput = document.getElementById('payment-date-input') as HTMLInputElement | null;
-  const amountInput = document.getElementById('payment-amount-input') as HTMLInputElement | null;
-  const descInput = document.getElementById('payment-desc-input') as HTMLInputElement | null;
+  const form = quickEntryForms.payment;
 
-  const customerId = select ? select.value : '';
+  const customerId = form.customerId;
   if (!customerId) {
     toast.warning('অনুগ্রহ করে পাইকার নির্বাচন করুন!');
     return;
   }
 
-  const rawAmount = amountInput ? amountInput.value.trim() : '';
-  const amount = Number(parseBengaliOrEnglishNumber(rawAmount)) || 0;
+  const amount = Number(parseBengaliOrEnglishNumber(form.amount.trim())) || 0;
   if (amount <= 0) {
     toast.warning('সঠিক জমার টাকার অঙ্ক লিখুন!');
-    if (amountInput) amountInput.focus();
+    document.getElementById('payment-amount-input')?.focus();
     return;
   }
 
-  const date = dateInput ? dateInput.value.trim() : getFormattedToday();
-  const desc = descInput ? descInput.value.trim() : 'নগদ জমা';
+  const date = form.date.trim();
+  const desc = form.description.trim();
   const targetDateFormatted = toDisplayDate(date);
 
   // Duplicate check to prevent accidental multiple payment entries
@@ -1778,9 +1018,8 @@ export function confirmAddPayment(): void {
   const cust = storageService.findCustomerById(customerId);
   storageService.setSelectedBakiCustomerId(customerId);
   closeAddPaymentModal();
-  lastRenderedBakiPanelCustomerId = null;
   updateBakiCardsAndSelectionOnly(true);
-  showToast(`${cust ? cust.name : 'পাইকার'}-এর হিসাবে ৳ ${toBengaliNumber(amount)} জমা সফল হয়েছে!`, 'success');
+  showToast(`${cust ? cust.name : 'পাইকার'}-এর হিসাবে ৳ ${toBengaliNumber(amount)} জমা সফল হয়েছে!`, 'success');
 }
 
 const inFlightSingleKotiyanTransfers = new Set<string>();
@@ -1843,4 +1082,3 @@ export {
   handleStatementOptionChange,
   handlePrintWholesalerStatement
 };
-

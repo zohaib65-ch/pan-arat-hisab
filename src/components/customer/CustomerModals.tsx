@@ -1,5 +1,9 @@
 'use client';
 
+import { DeleteCustomerInfo } from './components/DeleteCustomerInfo';
+import { CustomerImportPreviewTable, CustomerImportStats } from './components/CustomerImportPreview';
+import { CustomerImportResult } from './components/CustomerImportResult';
+
 import { ChartColumn, ClipboardList, Folder, Inbox, Search, TriangleAlert, X } from 'lucide-react';
 import { callGlobal } from '../../lib/globalActions';
 import { Button } from '../ui/button';
@@ -137,12 +141,10 @@ export function CustomerModals() {
           <p style={{fontSize: "15px", color: "#0f172a", fontWeight: "700", textAlign: "center", lineHeight: "1.5", marginBottom: "8px"}}>
             আপনি কি নিশ্চিত যে এই পাইকারকে মুছে ফেলতে চান?
           </p>
-          <div id={'delete-customer-info'} style={{fontSize: "13.5px", color: "#475569", textAlign: "center", marginBottom: "8px", background: "#f8fafc", padding: "10px", borderRadius: "6px", border: "1px solid #e2e8f0"}}>
-          </div>
+          <DeleteCustomerInfo />
           <p style={{fontSize: "12px", color: "#64748b", textAlign: "center", lineHeight: "1.4"}}>
             (পূর্ববর্তী সকল হিসাব, ক্যাশ মেমো ও লেনদেনের ইতিহাস সম্পূর্ণ অক্ষুণ্ণ ও সংরক্ষিত থাকবে)
           </p>
-          <Input unstyled type={'hidden'} id={'cust-delete-id'} />
         </div>
         <div className={'modal-footer gap-2.5 flex justify-end [#customer-cash-memo-modal_&]:py-3 [#customer-cash-memo-modal_&]:px-4.5 [#customer-cash-memo-modal_&]:bg-[#f8fafc] [#customer-cash-memo-modal_&]:[border-top:1px_solid_#e2e8f0]'} style={{gap: "10px"}}>
           <Button variant="unstyled" size="none" className={'btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]'} style={{flex: "1", padding: "9px 16px", fontSize: "14px"}} onClick={() => callGlobal("closeDeleteCustomerModal")}>বাতিল</Button>
@@ -207,7 +209,7 @@ export function CustomerModals() {
 
           {/*  Section: Preview Table & Metrics  */}
           <div id={'cust-import-preview-section'} style={{display: "none", borderTop: "1.5px solid #e2e8f0", paddingTop: "14px"}}>
-            <div id={'cust-import-stats'}></div>
+            <CustomerImportStats />
 
             {/*  Existing Customer Policy Controls  */}
             <div style={{background: "#f1f5f9", border: "1px solid #cbd5e1", borderRadius: "6px", padding: "10px 14px", marginBottom: "12px", display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "10px"}}>
@@ -228,22 +230,7 @@ export function CustomerModals() {
             </div>
 
             {/*  Preview Table  */}
-            <div style={{maxHeight: "320px", overflowY: "auto", border: "1.5px solid #cbd5e1", borderRadius: "6px"}}>
-              <table style={{width: "100%", borderCollapse: "collapse", fontSize: "13px"}}>
-                <thead style={{position: "sticky", top: "0", background: "#f8fafc", borderBottom: "1.5px solid #cbd5e1", zIndex: "2"}}>
-                  <tr>
-                    <th style={{padding: "8px 10px", width: "45px", textAlign: "center", color: "#475569"}}>ক্রমিক</th>
-                    <th style={{padding: "8px 10px", width: "100px", textAlign: "left", color: "#475569"}}>কোড</th>
-                    <th style={{padding: "8px 10px", textAlign: "left", color: "#475569"}}>পাইকারের নাম</th>
-                    <th style={{padding: "8px 10px", textAlign: "left", color: "#475569"}}>ঠিকানা</th>
-                    <th style={{padding: "8px 10px", width: "130px", textAlign: "left", color: "#475569"}}>মোবাইল</th>
-                    <th style={{padding: "8px 10px", width: "150px", textAlign: "center", color: "#475569"}}>স্থিতি</th>
-                    <th style={{padding: "8px 10px", width: "45px", textAlign: "center", color: "#475569"}}>বাদ</th>
-                  </tr>
-                </thead>
-                <tbody id={'cust-import-preview-tbody'}></tbody>
-              </table>
-            </div>
+            <CustomerImportPreviewTable />
           </div>
         </div>
         <div className={'modal-footer gap-2.5 flex justify-end [#customer-cash-memo-modal_&]:py-3 [#customer-cash-memo-modal_&]:px-4.5 [#customer-cash-memo-modal_&]:bg-[#f8fafc] [#customer-cash-memo-modal_&]:[border-top:1px_solid_#e2e8f0]'} style={{padding: "12px 20px", background: "#f8fafc", borderTop: "1.5px solid #cbd5e1", display: "flex", justifyContent: "flex-end", gap: "10px"}}>
@@ -262,7 +249,7 @@ export function CustomerModals() {
           <span style={{fontWeight: "800", color: "#14532d", fontSize: "16px"}}>পাইকার ইমপোর্ট সারসংক্ষেপ</span>
           <Button variant="unstyled" size="none" className={'modal-close-x bg-transparent [border:none] text-[20px] text-[#94a3b8] cursor-pointer hover:text-[#0f172a]'} onClick={() => callGlobal("closeCustomerImportResultModal")}><X size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /></Button>
         </div>
-        <div className={'modal-body gap-3 mb-4.5 flex flex-col [#customer-cash-memo-modal_&]:py-3.5 [#customer-cash-memo-modal_&]:px-4.5 [#customer-cash-memo-modal_&]:overflow-y-auto not-print:[#select-chalan-modal_&_p]:text-[15.5px]! not-print:[#select-chalan-modal_&_p]:font-bold'} id={'cust-import-result-modal-body'} style={{padding: "20px"}}></div>
+        <CustomerImportResult />
         <div className={'modal-footer gap-2.5 flex justify-end [#customer-cash-memo-modal_&]:py-3 [#customer-cash-memo-modal_&]:px-4.5 [#customer-cash-memo-modal_&]:bg-[#f8fafc] [#customer-cash-memo-modal_&]:[border-top:1px_solid_#e2e8f0]'} style={{padding: "12px 20px", background: "#f8fafc", borderTop: "1px solid #e2e8f0"}}>
           <Button variant="unstyled" size="none" className={'btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]'} onClick={() => callGlobal("closeCustomerImportResultModal")} style={{background: "#15803d", fontWeight: "700", width: "100%"}}>
             ঠিক আছে

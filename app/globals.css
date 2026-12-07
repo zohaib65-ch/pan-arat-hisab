@@ -5,6 +5,31 @@
   --breakpoint-lg: 64.0625rem;
 }
 
+/* Tailwind v4 gives buttons the default cursor; every clickable control gets a pointer instead. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"],
+  [role="option"],
+  [role="menuitem"],
+  select:not(:disabled),
+  summary,
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  input[type="file"]:not(:disabled),
+  input[type="color"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
 /* Things Tailwind classes cannot express */
 @keyframes statusSpin {
   from { transform: rotate(0deg); }

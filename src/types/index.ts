@@ -329,54 +329,6 @@ export interface PendingDeleteRowInfo {
   rowId: string;
 }
 
-export type AuditActionType =
-  | 'CREATE'
-  | 'UPDATE'
-  | 'VOID'
-  | 'RESTORE'
-  | 'RESTORE_ROW'
-  | 'RESTORE_KACHI'
-  | 'RESTORE_DUE'
-  | 'RESTORE_PAYMENT'
-  | 'RESTORE_CASH_RECEIPT'
-  | 'RESTORE_CASH_EXPENSE'
-  | 'DELETE_CASH_RECEIPT'
-  | 'DELETE_CASH_EXPENSE'
-  | 'DELETE_DUE'
-  | 'DELETE_PAYMENT'
-  | 'PERMANENT_DELETE_ROW'
-  | 'PERMANENT_DELETE_KACHI'
-  | 'PERMANENT_DELETE_CASH_RECEIPT'
-  | 'PERMANENT_DELETE_CASH_EXPENSE'
-  | 'PERMANENT_DELETE_DUE'
-  | 'PERMANENT_DELETE_PAYMENT'
-  | 'LEGACY_IMPORT'
-  | 'EDIT_KOTIYAN_ROW'
-  | 'CREATE_CHALAN'
-  | 'UPDATE_CHALAN'
-  | 'DELETE_CHALAN'
-  | 'PRINT_CHALAN';
-export type AuditChangedField = 'customer' | 'পরিমাণ' | 'দর' | 'মোট';
-
-export interface TokaRowAuditValues {
-  rowId?: string;
-  id?: string;
-  kachiId?: string;
-  customerId?: string;
-  customer?: string;
-  customerName?: string;
-  quantity?: number | string;
-  rate?: number | string;
-  total?: number;
-  amount?: number;
-  description?: string;
-  category?: string;
-  পরিমাণ?: number | string;
-  দর?: number | string;
-  মোট?: number;
-  [key: string]: unknown;
-}
-
 export interface ChalanRow {
   id: string;
   quantity: number | string;
@@ -398,26 +350,6 @@ export interface ChalanDeductions {
   onnano: number | string;    // অন্যান্য
   briddhi?: number | string;  // বৃদ্ধি (+)
   howlad?: number | string;   // হাওলাদ (-)
-}
-
-export interface TokaAuditRecord {
-  auditId: string;
-  transactionId: string;
-  rowId: string;
-  kachiId?: string;
-  action: AuditActionType;
-  actionType?: AuditActionType;
-  type?: AuditActionType;
-  previousValues: TokaRowAuditValues | null;
-  prevValues?: TokaRowAuditValues | null;
-  newValues: TokaRowAuditValues | null;
-  changedFields: AuditChangedField[];
-  changedFieldsEnglish?: ('customer' | 'quantity' | 'rate' | 'total')[];
-  timestamp: string;
-  userIdentifier: string;
-  userId?: string;
-  userRole?: string;
-  employeeId?: string;
 }
 
 export interface BusinessProfile {

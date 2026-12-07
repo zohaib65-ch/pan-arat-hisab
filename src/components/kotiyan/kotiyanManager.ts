@@ -7,6 +7,7 @@
 
 import { toast } from 'sonner';
 import { icon } from '@/src/lib/icons';
+import { invalidateView } from '@/src/lib/viewStore';
 import { storageService } from '../../services/storage/storageService';
 import { authService } from '../../services/auth/authService';
 import { indexedDbService } from '../../services/storage/indexedDbService';
@@ -282,42 +283,9 @@ export function getAllOfficialKotiyanRecords(): Record<string, OfficialKotiyanRe
   return loadOfficialKotiyanRegistry();
 }
 
+/** Date filter controls are rendered by React from getKotiyanViewModel(); this just refreshes them. */
 export function syncKotiyanDateFilterUI(): void {
-  if (typeof document === 'undefined') return;
-  const btnToday = document.getElementById('kotiyan-filter-btn-today');
-  const rangeWrap = document.getElementById('kotiyan-date-range-wrap');
-  const fromInput = document.getElementById('kotiyan-from-date-input') as HTMLInputElement | null;
-  const toInput = document.getElementById('kotiyan-to-date-input') as HTMLInputElement | null;
-
-  const isToday = currentKotiyanDateFilterMode === 'today';
-  if (btnToday) {
-    if (isToday) {
-      btnToday.classList.add('active');
-      btnToday.style.background = '#15803d';
-      btnToday.style.color = '#ffffff';
-    } else {
-      btnToday.classList.remove('active');
-      btnToday.style.background = '#ffffff';
-      btnToday.style.color = '#166534';
-    }
-  }
-
-  if (rangeWrap) {
-    rangeWrap.style.display = 'inline-flex';
-    rangeWrap.style.borderColor = isToday ? '#86efac' : '#15803d';
-    rangeWrap.style.background = isToday ? '#ffffff' : '#f0fdf4';
-  }
-
-  const todayCanonical = toCanonicalDateKey(new Date());
-  const activeFrom = isToday ? todayCanonical : (toCanonicalDateKey(currentKotiyanFromDate) || todayCanonical);
-  const activeTo = isToday ? todayCanonical : (toCanonicalDateKey(currentKotiyanToDate) || activeFrom);
-
-  if (fromInput && fromInput.value !== activeFrom) {
-    fromInput.value = activeFrom;
-  }
-  if (toInput && toInput.value !== activeTo) {
-    toInput.value = activeTo;
-  }
+  invalidateView('kotiyan');
 }
 
 export function setKotiyanDateFilter(mode: KotiyanDateFilterMode | 'custom', shouldRender: boolean = true): void {
@@ -818,33 +786,8 @@ export function selectKotiyanPaperSize(size: KotiyanPaperSize): void {
 
 export function updateKotiyanPaperSizeUI(): void {
   if (typeof document === 'undefined') return;
-  const btnA4 = document.getElementById('kotiyan-paper-btn-a4');
-  const btnA3 = document.getElementById('kotiyan-paper-btn-a3');
-  const badge = document.getElementById('kotiyan-print-btn-badge');
-
-  const buttons = [
-    { btn: btnA4, size: 'A4' },
-    { btn: btnA3, size: 'A3' },
-  ];
-
-  buttons.forEach(({ btn, size }) => {
-    if (btn) {
-      if (currentKotiyanPaperSize === size) {
-        btn.classList.add('active');
-        btn.style.background = '#15803d';
-        btn.style.color = '#ffffff';
-      } else {
-        btn.classList.remove('active');
-        btn.style.background = 'transparent';
-        btn.style.color = '#166534';
-      }
-    }
-  });
-
-  if (badge) {
-    badge.textContent = currentKotiyanPaperSize;
-  }
   applyKotiyanDynamicPageStyle(currentKotiyanPaperSize);
+  invalidateView('kotiyan');
 }
 
 export function triggerKotiyanPrintWithSize(size: KotiyanPaperSize): void {
@@ -1944,6 +1887,60 @@ export function openKotiyanView(): void {
   switchView('kotiyan');
 }
 
+// ============================================================================
+// Modal state (rendered by KotiyanModals.tsx)
+// ============================================================================
+
+export const KOTIYAN_MODAL_VIEW = 'kotiyan-modal';
+
+export interface KotiyanEditRowForm {
+  open: boolean;
+  kachiName: string;
+  date: string;
+  customerName: string;
+  qty: string;
+  rate: string;
+  note: string;
+}
+
+export interface KotiyanModalState {
+  confirm: { open: boolean; message: string; sub: string };
+  correctDate: { open: boolean; oldDate: string; newDate: string };
+  editRow: KotiyanEditRowForm;
+}
+
+let kotiyanModalState: KotiyanModalState = {
+  confirm: { open: false, message: '', sub: '' },
+  correctDate: { open: false, oldDate: '', newDate: '' },
+  editRow: { open: false, kachiName: '-', date: '-', customerName: '-', qty: '', rate: '', note: '' },
+};
+
+export function getKotiyanModalState(): KotiyanModalState {
+  return kotiyanModalState;
+}
+
+export function setCorrectKotiyanDateField(field: 'oldDate' | 'newDate', value: string): void {
+  kotiyanModalState = { ...kotiyanModalState, correctDate: { ...kotiyanModalState.correctDate, [field]: value } };
+  invalidateView(KOTIYAN_MODAL_VIEW);
+}
+
+export function setEditKotiyanRowField(field: 'qty' | 'rate' | 'note', value: string): void {
+  kotiyanModalState = { ...kotiyanModalState, editRow: { ...kotiyanModalState.editRow, [field]: value } };
+  invalidateView(KOTIYAN_MODAL_VIEW);
+}
+
+function computeKotiyanEditTotal(): number {
+  const rawQty = parseBengaliOrEnglishNumber(kotiyanModalState.editRow.qty);
+  const rawRate = parseBengaliOrEnglishNumber(kotiyanModalState.editRow.rate);
+  const qty = typeof rawQty === 'number' ? rawQty : 0;
+  const rate = typeof rawRate === 'number' ? rawRate : 0;
+  return calculateRowTotal(qty, rate);
+}
+
+export function getKotiyanEditTotalText(): string {
+  return '৳ ' + toBengaliNumber(computeKotiyanEditTotal().toLocaleString('en-US'));
+}
+
 export function openConfirmKotiyanModal(): void {
   if (!storageService.canPerformAction('kotiyan', 'manage')) {
     toast.warning('খতিয়ান চূড়ান্ত (ফাইনাল) করার অনুমতি নেই');
@@ -1956,34 +1953,30 @@ export function openConfirmKotiyanModal(): void {
   const eligibleNewKachis = compiled.filteredKachis.filter((k) => !finalizedIndex.has(k.id));
   const alreadyOfficialCount = compiled.filteredKachis.length - eligibleNewKachis.length;
 
-  const msgEl = document.getElementById('confirm-kotiyan-modal-msg');
-  const subEl = document.getElementById('confirm-kotiyan-modal-sub');
-  if (msgEl) {
-    if (compiled.filteredKachis.length === 0) {
-      msgEl.textContent = `${compiled.formattedDate} তারিখে চূড়ান্ত করার মতো কোনো কাঁচি পাওয়া যায়নি।`;
-    } else if (eligibleNewKachis.length === 0) {
-      msgEl.textContent = `${compiled.formattedDate} তারিখের নির্বাচিত ${toBengaliNumber(alreadyOfficialCount)}টি কাঁচি ইতিমধ্যেই Official খতিয়ানে চূড়ান্ত আছে!`;
-    } else {
-      msgEl.textContent = `আপনি কি ${compiled.formattedDate} তারিখের ${toBengaliNumber(eligibleNewKachis.length)}টি কাঁচির খতিয়ান (৳ ${toBengaliNumber(compiled.grandTotal.toLocaleString('en-US'))}) চূড়ান্ত করতে চান?`;
-    }
+  let message: string;
+  if (compiled.filteredKachis.length === 0) {
+    message = `${compiled.formattedDate} তারিখে চূড়ান্ত করার মতো কোনো কাঁচি পাওয়া যায়নি।`;
+  } else if (eligibleNewKachis.length === 0) {
+    message = `${compiled.formattedDate} তারিখের নির্বাচিত ${toBengaliNumber(alreadyOfficialCount)}টি কাঁচি ইতিমধ্যেই Official খতিয়ানে চূড়ান্ত আছে!`;
+  } else {
+    message = `আপনি কি ${compiled.formattedDate} তারিখের ${toBengaliNumber(eligibleNewKachis.length)}টি কাঁচির খতিয়ান (৳ ${toBengaliNumber(compiled.grandTotal.toLocaleString('en-US'))}) চূড়ান্ত করতে চান?`;
   }
-  if (subEl) {
-    if (eligibleNewKachis.length === 0 && alreadyOfficialCount > 0) {
-      subEl.textContent = 'একই কাঁচি দুবার Official খতিয়ানে যোগ করা যাবে না। পূর্বের Official খতিয়ান ও হিসাব অপরিবর্তিত রয়েছে।';
-    } else if (alreadyOfficialCount > 0) {
-      subEl.textContent = `ইতিমধ্যে চূড়ান্ত ${toBengaliNumber(alreadyOfficialCount)}টি কাঁচি বাদ দিয়ে শুধুমাত্র নতুন ${toBengaliNumber(eligibleNewKachis.length)}টি কাঁচি Official খতিয়ানে যোগ হবে। পুরোনো কোনো খতিয়ান পরিবর্তন হবে না।`;
-    } else {
-      subEl.textContent = `চূড়ান্ত করার পর ${compiled.formattedDate} তারিখের এই হিসাব Official খতিয়ান হিসেবে সংরক্ষিত হবে। পূর্বের কোনো তারিখের খতিয়ান পরিবর্তন বা ওভাররাইট হবে না।`;
-    }
+  let sub: string;
+  if (eligibleNewKachis.length === 0 && alreadyOfficialCount > 0) {
+    sub = 'একই কাঁচি দুবার Official খতিয়ানে যোগ করা যাবে না। পূর্বের Official খতিয়ান ও হিসাব অপরিবর্তিত রয়েছে।';
+  } else if (alreadyOfficialCount > 0) {
+    sub = `ইতিমধ্যে চূড়ান্ত ${toBengaliNumber(alreadyOfficialCount)}টি কাঁচি বাদ দিয়ে শুধুমাত্র নতুন ${toBengaliNumber(eligibleNewKachis.length)}টি কাঁচি Official খতিয়ানে যোগ হবে। পুরোনো কোনো খতিয়ান পরিবর্তন হবে না।`;
+  } else {
+    sub = `চূড়ান্ত করার পর ${compiled.formattedDate} তারিখের এই হিসাব Official খতিয়ান হিসেবে সংরক্ষিত হবে। পূর্বের কোনো তারিখের খতিয়ান পরিবর্তন বা ওভাররাইট হবে না।`;
   }
 
-  const modal = document.getElementById('confirm-kotiyan-modal');
-  if (modal) modal.classList.add('active');
+  kotiyanModalState = { ...kotiyanModalState, confirm: { open: true, message, sub } };
+  invalidateView(KOTIYAN_MODAL_VIEW);
 }
 
 export function closeConfirmKotiyanModal(): void {
-  const modal = document.getElementById('confirm-kotiyan-modal');
-  if (modal) modal.classList.remove('active');
+  kotiyanModalState = { ...kotiyanModalState, confirm: { ...kotiyanModalState.confirm, open: false } };
+  invalidateView(KOTIYAN_MODAL_VIEW);
 }
 
 export function finalizeKotiyan(): {
@@ -2099,8 +2092,8 @@ export function finalizeKotiyan(): {
   storageService.setIsKotiyanFinalized(true);
 
   const successMsg = skippedIds.length > 0
-    ? `${icon('check')} ${compiled.formattedDate} তারিখের নতুন ${toBengaliNumber(newKachis.length)}টি কাঁচি Official খতিয়ানে সংরক্ষিত হয়েছে (ইতিমধ্যে চূড়ান্ত ${toBengaliNumber(skippedIds.length)}টি কাঁচি বাদ দেওয়া হয়েছে)`
-    : `${icon('check')} ${compiled.formattedDate} তারিখের ${toBengaliNumber(newKachis.length)}টি কাঁচির Official খতিয়ান সফলভাবে সংরক্ষিত হয়েছে`;
+    ? `${compiled.formattedDate} তারিখের নতুন ${toBengaliNumber(newKachis.length)}টি কাঁচি Official খতিয়ানে সংরক্ষিত হয়েছে (ইতিমধ্যে চূড়ান্ত ${toBengaliNumber(skippedIds.length)}টি কাঁচি বাদ দেওয়া হয়েছে)`
+    : `${compiled.formattedDate} তারিখের ${toBengaliNumber(newKachis.length)}টি কাঁচির Official খতিয়ান সফলভাবে সংরক্ষিত হয়েছে`;
   showToast(successMsg, 'success');
 
   closeConfirmKotiyanModal();
@@ -2114,20 +2107,87 @@ export function finalizeKotiyan(): {
   };
 }
 
-function renderDateWiseKachisBar(
+// ============================================================================
+// On-screen view model (rendered by React components in ./components)
+// ============================================================================
+
+export interface KotiyanDateChip {
+  id: string;
+  name: string;
+  staffName: string;
+  entryCount: number;
+  totalText: string;
+  dateBadge: string;
+  isChecked: boolean;
+  isOfficial: boolean;
+  isIncomplete: boolean;
+}
+
+export interface KotiyanDateBarModel {
+  titleText: string;
+  isMultiDay: boolean;
+  totalCount: number;
+  includedCount: number;
+  hasExcluded: boolean;
+  chips: KotiyanDateChip[];
+}
+
+export type KotiyanTransferModel =
+  | { kind: 'posted'; title: string; reopenPostingId: string | null }
+  | { kind: 'pending'; defaultDate: string; busy: boolean };
+
+export type KotiyanHeaderActionMode = 'finalized' | 'partial' | 'draft' | 'staff' | 'restricted';
+
+export interface KotiyanCardModel {
+  key: string;
+  customerName: string;
+  customerCodeLabel: string;
+  isContinuation: boolean;
+  continuesNext: boolean;
+  transactions: KotiyanTransaction[];
+  startSerial: number;
+  totalText: string;
+}
+
+export type KotiyanStatusKind = 'filtered' | 'finalized' | 'draft';
+
+export interface KotiyanViewModel {
+  bannerLine: string;
+  isToday: boolean;
+  fromDateValue: string;
+  toDateValue: string;
+  paperSize: KotiyanPaperSize;
+  isPrintBusy: boolean;
+  isSummaryPrintBusy: boolean;
+  roleLabel: string;
+  roleIsAdmin: boolean;
+  statusKind: KotiyanStatusKind;
+  statusTagText: string;
+  statusTopText: string;
+  finalizedBannerText: string | null;
+  formattedDate: string;
+  dateHeaderHighlight: string;
+  filterBanner: { kachiListText: string; count: number } | null;
+  /** null = hidden (dashboard kachi filter active); `chips` empty = no kachi found */
+  dateBar: KotiyanDateBarModel | null;
+  headerActionMode: KotiyanHeaderActionMode;
+  transfer: KotiyanTransferModel | null;
+  grandTotalText: string;
+  emptyMessage: string | null;
+  cards: KotiyanCardModel[];
+  remainingCount: number;
+  visibleCount: number;
+  totalGroupCount: number;
+  canEditRows: boolean;
+}
+
+function buildDateBarModel(
   dateMatchedKachis: Kachi[],
   includedKachis: Kachi[],
   formattedDate: string,
   isDashboardFiltered: boolean
-): void {
-  const bar = document.getElementById('kotiyan-date-kachis-bar');
-  if (!bar) return;
-
-  if (isDashboardFiltered) {
-    bar.innerHTML = '';
-    bar.style.display = 'none';
-    return;
-  }
+): KotiyanDateBarModel | null {
+  if (isDashboardFiltered) return null;
 
   const scope = getKotiyanDateFilterState();
   const registry = loadOfficialKotiyanRegistry();
@@ -2136,25 +2196,10 @@ function renderDateWiseKachisBar(
 
   const titleText =
     scope.mode === 'today'
-      ? `${icon('calendar')} আজকের তারিখের কাঁচি (${formattedDate})`
+      ? `আজকের তারিখের কাঁচি (${formattedDate})`
       : scope.isMultiDay
-      ? `${icon('calendar')} নির্বাচিত তারিখের কাঁচি (${formattedDate} • ${toBengaliNumber(scope.selectedDates.length)} দিন)`
-      : `${icon('calendar')} নির্বাচিত তারিখের কাঁচি (${formattedDate})`;
-
-  if (dateMatchedKachis.length === 0) {
-    bar.innerHTML = `
-      <div style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-        <div style="font-size: 13px; font-weight: 700; color: #475569;">
-          ${titleText}: <span style="color: #dc2626;">কোনো কাঁচি এন্ট্রি পাওয়া যায়নি</span>
-        </div>
-        <div style="font-size: 12px; color: #64748b;">
-          উপরে শুরু তারিখ ও শেষ তারিখ পরিবর্তন করুন অথবা "আজকের তারিখ" বাটনে ক্লিক করুন
-        </div>
-      </div>
-    `;
-    bar.style.display = 'block';
-    return;
-  }
+      ? `নির্বাচিত তারিখের কাঁচি (${formattedDate} • ${toBengaliNumber(scope.selectedDates.length)} দিন)`
+      : `নির্বাচিত তারিখের কাঁচি (${formattedDate})`;
 
   const authUserBar = authService.getCurrentUser();
   const restrictBarRows = Boolean(
@@ -2163,63 +2208,282 @@ function renderDateWiseKachisBar(
       (authUserBar.role === 'staff' || (authUserBar.role === 'moderator' && !authUserBar.staffScope?.canViewAllStaff))
   );
 
-  const chipsHtml = dateMatchedKachis
-    .map((k) => {
-      const activeRows = k.rows.filter(
-        (r) =>
-          !r.isVoided &&
-          (r.customer || '').trim() !== '' &&
-          (!restrictBarRows || storageService.canAccessRowForCurrentUser(r, k))
-      );
-      let kachiTotal = 0;
-      activeRows.forEach((r) => {
-        const q = Number(parseBengaliOrEnglishNumber(r.quantity)) || 0;
-        const rt = Number(parseBengaliOrEnglishNumber(r.rate)) || 0;
-        kachiTotal += calculateRowTotal(q, rt);
-      });
-      kachiTotal = Math.round(kachiTotal * 100) / 100;
-      const isChecked = includedSet.has(k.id);
-      const isOfficial = finalizedIndex.has(k.id);
-      const isIncomplete = activeRows.length === 0;
-      const kachiDateBadge = scope.isMultiDay && k.date ? ` • ${escapeHtml(toDisplayDate(k.date, true))}` : '';
+  const chips: KotiyanDateChip[] = dateMatchedKachis.map((k) => {
+    const activeRows = k.rows.filter(
+      (r) =>
+        !r.isVoided &&
+        (r.customer || '').trim() !== '' &&
+        (!restrictBarRows || storageService.canAccessRowForCurrentUser(r, k))
+    );
+    let kachiTotal = 0;
+    activeRows.forEach((r) => {
+      const q = Number(parseBengaliOrEnglishNumber(r.quantity)) || 0;
+      const rt = Number(parseBengaliOrEnglishNumber(r.rate)) || 0;
+      kachiTotal += calculateRowTotal(q, rt);
+    });
+    kachiTotal = Math.round(kachiTotal * 100) / 100;
+    return {
+      id: k.id,
+      name: k.name,
+      staffName: k.assignedStaffName || 'স্টাফ',
+      entryCount: activeRows.length,
+      totalText: formatPrintNumberBengali(kachiTotal),
+      dateBadge: scope.isMultiDay && k.date ? ` • ${toDisplayDate(k.date, true)}` : '',
+      isChecked: includedSet.has(k.id),
+      isOfficial: finalizedIndex.has(k.id),
+      isIncomplete: activeRows.length === 0,
+    };
+  });
 
-      return `
-        <label style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 6px; border: 1.5px solid ${isChecked ? '#16a34a' : '#cbd5e1'}; background: ${isChecked ? '#f0fdf4' : '#ffffff'}; cursor: pointer; font-size: 12px; transition: all 0.12s ease;" title="কাঁচি: ${escapeHtml(k.name)} | স্টাফ: ${escapeHtml(k.assignedStaffName || 'স্টাফ')}">
-          <input
-            type="checkbox"
-            ${isChecked ? 'checked' : ''}
-            onchange="window.toggleDateWiseKachiSelection('${k.id}', this.checked)"
-            style="width: 14px; height: 14px; accent-color: #15803d; cursor: pointer;"
-          />
-          <span style="font-weight: 800; color: #0f172a;">${escapeHtml(k.name)}</span>
-          <span style="color: #475569; font-weight: 600;">(${toBengaliNumber(activeRows.length)} এন্ট্রি • ৳${formatPrintNumberBengali(kachiTotal)}${kachiDateBadge})</span>
-          ${isIncomplete ? `<span style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a; padding: 0 5px; border-radius: 4px; font-size: 10.5px; font-weight: 700;">চলমান/খালি</span>` : ''}
-          ${isOfficial ? `<span style="background: #dcfce7; color: #166534; border: 1px solid #86efac; padding: 0 5px; border-radius: 4px; font-size: 10.5px; font-weight: 700;">${icon('check')} Official</span>` : ''}
-        </label>
-      `;
-    })
-    .join('');
+  return {
+    titleText,
+    isMultiDay: scope.isMultiDay,
+    totalCount: dateMatchedKachis.length,
+    includedCount: includedKachis.length,
+    hasExcluded: includedKachis.length < dateMatchedKachis.length,
+    chips,
+  };
+}
 
-  const hasExcluded = includedKachis.length < dateMatchedKachis.length;
+let kotiyanViewModelCache: KotiyanViewModel | null = null;
 
-  bar.innerHTML = `
-    <div style="background: #f8fafc; border: 1.5px solid #bbf7d0; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px;">
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
-        <div style="font-size: 13px; font-weight: 800; color: #14532d;">
-          ${titleText} — মোট ${toBengaliNumber(dateMatchedKachis.length)}টি কাঁচি (খতিয়ানে অন্তর্ভুক্ত: ${toBengaliNumber(includedKachis.length)}টি)
-        </div>
-        ${
-          hasExcluded
-            ? `<button type="button" onclick="window.selectAllDateWiseKachis()" style="background: #ffffff; color: #15803d; border: 1px solid #86efac; border-radius: 5px; padding: 3px 9px; font-size: 11.5px; font-weight: 700; cursor: pointer;">সবগুলো নির্বাচন করুন</button>`
-            : `<span style="font-size: 11.5px; color: #15803d; font-weight: 600;">${scope.isMultiDay ? 'শুধুমাত্র নির্বাচিত তারিখের সীমার কাঁচিগুলোই এখানে দেখানো হচ্ছে' : 'শুধুমাত্র এই তারিখের কাঁচিগুলোই এখানে দেখানো হচ্ছে'}</span>`
+/**
+ * Pure data for the on-screen Kotiyan view (no DOM access).
+ * Several components read it during one React render pass, so the result is reused until the next microtask.
+ */
+export function getKotiyanViewModel(): KotiyanViewModel {
+  if (kotiyanViewModelCache) return kotiyanViewModelCache;
+  kotiyanViewModelCache = buildKotiyanViewModel();
+  queueMicrotask(() => {
+    kotiyanViewModelCache = null;
+  });
+  return kotiyanViewModelCache;
+}
+
+function buildKotiyanViewModel(): KotiyanViewModel {
+  const scope = getKotiyanDateFilterState();
+  const {
+    customerMap,
+    grandTotal,
+    formattedDate,
+    filteredKachis,
+    dateMatchedKachis,
+    isFiltered,
+    filterKachiNames,
+  } = compileKotiyanCustomerData();
+
+  const currentUserRole = storageService.getCurrentUserRole();
+  const officialRegistry = loadOfficialKotiyanRegistry();
+  const officialRecordForScope = officialRegistry[scope.scopeKey];
+  const isKotiyanFinalized = Boolean(officialRecordForScope && officialRecordForScope.kachiIds.length > 0);
+  const hasKachiFilter = isFiltered && filterKachiNames.length > 0;
+
+  // Date filter inputs
+  const isToday = currentKotiyanDateFilterMode === 'today';
+  const todayCanonical = toCanonicalDateKey(new Date());
+  const fromDateValue = isToday ? todayCanonical : (toCanonicalDateKey(currentKotiyanFromDate) || todayCanonical);
+  const toDateValue = isToday ? todayCanonical : (toCanonicalDateKey(currentKotiyanToDate) || fromDateValue);
+
+  // Date header
+  const modeLabel =
+    scope.mode === 'today'
+      ? 'আজকের তারিখ'
+      : scope.isMultiDay
+      ? `তারিখ পরিসীমা (${toBengaliNumber(scope.selectedDates.length)} দিন)`
+      : 'নির্বাচিত তারিখ';
+  const dateHeaderHighlight = hasKachiFilter
+    ? `কাঁচি খতিয়ান (${toBengaliNumber(filterKachiNames.length)}টি কাঁচি)`
+    : `${modeLabel} (${toBengaliNumber(filteredKachis.length)}টি কাঁচি)`;
+
+  // Role badge
+  const authUserRole = authService.getCurrentUser()?.role;
+  let roleLabel = 'স্টাফ (নিজস্ব খতিয়ান)';
+  let roleIsAdmin = false;
+  if (authUserRole === 'platform_super_admin' || (!authUserRole && currentUserRole === 'super_admin')) {
+    roleLabel = 'সুপার অ্যাডমিন';
+    roleIsAdmin = true;
+  } else if (authUserRole === 'arot_admin') {
+    roleLabel = 'আড়ত অ্যাডমিন';
+    roleIsAdmin = true;
+  } else if (authUserRole === 'moderator' || (!authUserRole && currentUserRole === 'moderator')) {
+    roleLabel = 'মডারেটর';
+  }
+
+  // Status badges + finalized banner
+  let statusKind: KotiyanStatusKind = 'draft';
+  let statusTagText = 'চলতি ড্রাফট খতিয়ান';
+  let statusTopText = 'চলতি খতিয়ান';
+  let finalizedBannerText: string | null = null;
+  if (hasKachiFilter) {
+    const filterTagText =
+      filterKachiNames.length === 1
+        ? `কাঁচি: ${filterKachiNames[0]}`
+        : `সম্মিলিত কাঁচি (${toBengaliNumber(filterKachiNames.length)}টি)`;
+    statusKind = 'filtered';
+    statusTagText = filterTagText;
+    statusTopText = filterTagText;
+  } else if (isKotiyanFinalized) {
+    statusKind = 'finalized';
+    statusTagText = 'চূড়ান্ত খতিয়ান সম্পন্ন';
+    statusTopText = 'চূড়ান্ত খতিয়ান সম্পন্ন';
+    const finalizedCount = officialRecordForScope?.kachiIds?.length || filteredKachis.length;
+    finalizedBannerText = `${formattedDate} তারিখের ${toBengaliNumber(finalizedCount)}টি কাঁচির হিসাব Official খতিয়ানে চূড়ান্ত সংরক্ষিত হয়েছে।`;
+  }
+
+  // Transfer-to-baki state
+  const wholesalerItems = Array.from(customerMap.values()).map((g) => ({
+    customerId: g.customerId,
+    customerName: g.customerName,
+    totalAmount: g.totalAmount,
+  }));
+  const hasTransfers = wholesalerItems.some((w) => w.totalAmount > 0);
+  const postingIdentityOptions = {
+    scopeKey: isFiltered
+      ? `${scope.scopeKey}::subset:${filteredKachis.map((k) => k.id).sort().join(',')}`
+      : scope.scopeKey,
+    canonicalDateKey: scope.fromDate === scope.toDate ? scope.fromDate : '',
+    kachiIds: filteredKachis.map((k) => k.id),
+  };
+  const postingStatus = storageService.getKotiyanBakiPostingStatus(
+    wholesalerItems,
+    formattedDate,
+    postingIdentityOptions
+  );
+  const isTransferBusy = isTransferringKotiyanToBaki || postingStatus.isInProgress;
+
+  const canUseKotiyanToBaki = storageService.canUseKotiyanToBaki();
+  const canManageKotiyan = storageService.canPerformAction('kotiyan', 'manage');
+  const currentSessionRole = authService.getCurrentUser()?.role;
+  const canAdminReopenKotiyan =
+    canUseKotiyanToBaki &&
+    canManageKotiyan &&
+    (!currentSessionRole || currentSessionRole === 'platform_super_admin' || currentSessionRole === 'arot_admin');
+
+  let transfer: KotiyanTransferModel | null = null;
+  if (canUseKotiyanToBaki && hasTransfers) {
+    if (postingStatus.isPosted) {
+      const postedMetaParts: string[] = [];
+      if (postingStatus.postingRecord?.postedBy) {
+        postedMetaParts.push(`প্রেরক: ${postingStatus.postingRecord.postedBy}`);
+      }
+      if (postingStatus.postingRecord?.postedAt) {
+        try {
+          const dt = new Date(postingStatus.postingRecord.postedAt);
+          if (!isNaN(dt.getTime())) {
+            postedMetaParts.push(dt.toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' }));
+          }
+        } catch {
+          // ignore formatting issue
         }
-      </div>
-      <div style="display: flex; flex-wrap: wrap; gap: 7px;">
-        ${chipsHtml}
-      </div>
-    </div>
-  `;
-  bar.style.display = 'block';
+      }
+      transfer = {
+        kind: 'posted',
+        title:
+          postedMetaParts.length > 0
+            ? `এই খতিয়ানের হিসাব বাকি হিসাবে স্থায়ীভাবে এন্ট্রি সম্পন্ন (${postedMetaParts.join(' • ')})`
+            : 'এই খতিয়ানের হিসাব ইতিমধ্যেই বাকি হিসাবে এন্ট্রি সম্পন্ন হয়েছে',
+        reopenPostingId:
+          canAdminReopenKotiyan && postingStatus.postingRecord ? postingStatus.postingRecord.postingId : null,
+      };
+    } else {
+      transfer = { kind: 'pending', defaultDate: formattedDate, busy: isTransferBusy };
+    }
+  }
+
+  // Header action mode
+  let headerActionMode: KotiyanHeaderActionMode;
+  if (canManageKotiyan) {
+    const finalizedIndex = buildFinalizedKachiIndex(officialRegistry);
+    const hasNewUnfinalizedKachis = filteredKachis.some((k) => !k.isVoided && !finalizedIndex.has(k.id));
+    headerActionMode = !isKotiyanFinalized ? 'draft' : hasNewUnfinalizedKachis ? 'partial' : 'finalized';
+  } else if (authService.isStaff()) {
+    headerActionMode = 'staff';
+  } else {
+    headerActionMode = 'restricted';
+  }
+
+  // Customer cards
+  const allGroups = Array.from(customerMap.values());
+  const visibleGroups = allGroups.slice(0, kotiyanGridLimit);
+  const cards: KotiyanCardModel[] = [];
+  visibleGroups.forEach((group, gi) => {
+    const customerCodeLabel = group.customerCode
+      ? `(কোড: ${toBengaliNumber(formatCustomerCode(group.customerCode))})`
+      : '';
+    const totalText = `৳ ${toBengaliNumber(group.totalAmount.toLocaleString('en-US'))}`;
+    const baseKey = `${group.customerId || group.customerName}-${gi}`;
+    if (group.transactions.length > 50) {
+      cards.push({
+        key: `${baseKey}-a`,
+        customerName: group.customerName,
+        customerCodeLabel,
+        isContinuation: false,
+        continuesNext: true,
+        transactions: group.transactions.slice(0, 50),
+        startSerial: 1,
+        totalText,
+      });
+      cards.push({
+        key: `${baseKey}-b`,
+        customerName: group.customerName,
+        customerCodeLabel,
+        isContinuation: true,
+        continuesNext: false,
+        transactions: group.transactions.slice(50),
+        startSerial: 51,
+        totalText,
+      });
+    } else {
+      cards.push({
+        key: baseKey,
+        customerName: group.customerName,
+        customerCodeLabel,
+        isContinuation: false,
+        continuesNext: false,
+        transactions: group.transactions,
+        startSerial: 1,
+        totalText,
+      });
+    }
+  });
+
+  const emptyMessage =
+    customerMap.size === 0
+      ? scope.mode === 'today'
+        ? `আজকের তারিখে (${formattedDate}) কোনো পার্টির লেনদেন এন্ট্রি করা হয়নি`
+        : `নির্বাচিত তারিখে (${formattedDate}) কোনো পার্টির লেনদেন এন্ট্রি করা হয়নি`
+      : null;
+
+  return {
+    bannerLine: storageService.getFormattedArotBannerLine(),
+    isToday,
+    fromDateValue,
+    toDateValue,
+    paperSize: currentKotiyanPaperSize,
+    isPrintBusy: isInitializingKotiyanPrint,
+    isSummaryPrintBusy: isInitializingSummaryPrint,
+    roleLabel,
+    roleIsAdmin,
+    statusKind,
+    statusTagText,
+    statusTopText,
+    finalizedBannerText,
+    formattedDate,
+    dateHeaderHighlight,
+    filterBanner: hasKachiFilter
+      ? { kachiListText: filterKachiNames.join(', '), count: filterKachiNames.length }
+      : null,
+    dateBar: buildDateBarModel(dateMatchedKachis, filteredKachis, formattedDate, isFiltered),
+    headerActionMode,
+    transfer,
+    grandTotalText: '৳ ' + toBengaliNumber(grandTotal.toLocaleString('en-US')),
+    emptyMessage,
+    cards,
+    remainingCount: allGroups.length - visibleGroups.length,
+    visibleCount: visibleGroups.length,
+    totalGroupCount: allGroups.length,
+    canEditRows: storageService.canPerformAction('kotiyan', 'edit'),
+  };
 }
 
 export function renderKotiyanView(): void {
@@ -2246,335 +2510,9 @@ export function renderKotiyanView(): void {
       .catch(() => {});
   }
 
-  syncKotiyanDateFilterUI();
-
   const scope = getKotiyanDateFilterState();
-  const {
-    customerMap,
-    grandTotal,
-    formattedDate,
-    filteredKachis,
-    dateMatchedKachis,
-    selectedDates,
-    isFiltered,
-    filterKachiNames,
-  } = compileKotiyanCustomerData();
-
-  const currentUserRole = storageService.getCurrentUserRole();
-  const officialRegistry = loadOfficialKotiyanRegistry();
-  const officialRecordForScope = officialRegistry[scope.scopeKey];
-  const isKotiyanFinalized = Boolean(officialRecordForScope && officialRecordForScope.kachiIds.length > 0);
-
-  const dateHeader = document.getElementById('kotiyan-date-header');
-  const statusTag = document.getElementById('kotiyan-status-tag');
-  const statusBadgeTop = document.getElementById('kotiyan-status-badge-top');
-  const finalizedBanner = document.getElementById('kotiyan-finalized-banner');
-  const headerActionWrap = document.getElementById('kotiyan-header-action-wrap');
-  const roleIndicator = document.getElementById('kotiyan-role-indicator');
-  const filterBanner = document.getElementById('kotiyan-filter-banner');
-
-  renderDateWiseKachisBar(dateMatchedKachis, filteredKachis, formattedDate, isFiltered);
-
-  if (filterBanner) {
-    if (isFiltered && filterKachiNames.length > 0) {
-      const kachiListText = filterKachiNames.join(', ');
-      filterBanner.innerHTML = `
-        <div style="background: linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%); border: 2px solid #86efac; border-radius: 8px; padding: 12px 18px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.03);">
-          <div style="display: flex; align-items: center; gap: 10px;">
-            <span style="font-size: 24px;">${icon('fileText')}</span>
-            <div>
-              <div style="font-size: 15px; font-weight: 800; color: #14532d;">
-                নির্বাচিত কাঁচি সমন্বিত খতিয়ান: <span style="color: #047857;">${escapeHtml(kachiListText)}</span>
-              </div>
-              <div style="font-size: 12.5px; color: #166534; margin-top: 2px;">
-                শুধুমাত্র নির্বাচিত ${toBengaliNumber(filterKachiNames.length)}টি কাঁচির টোকা হিসাব একত্র করে দেখানো হচ্ছে। মূল ডেটাবেস অপরিবর্তিত রয়েছে।
-              </div>
-            </div>
-          </div>
-          <button
-            type="button"
-            class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
-            onclick="window.clearKotiyanKachiFilterAndRender()"
-            style="font-size: 12.5px; font-weight: 700; background: #ffffff; color: #14532d; border: 1.5px solid #86efac; padding: 6px 14px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); cursor: pointer;"
-            title="ফিল্টার মুছে সকল কাঁচির মূল কেন্দ্রীয় খতিয়ান দেখুন"
-          >
-            ${icon('x')} সকল কাঁচির মূল খতিয়ান দেখুন
-          </button>
-        </div>
-      `;
-      filterBanner.style.display = 'block';
-    } else {
-      filterBanner.innerHTML = '';
-      filterBanner.style.display = 'none';
-    }
-  }
-
-  if (dateHeader) {
-    const modeLabel =
-      scope.mode === 'today'
-        ? 'আজকের তারিখ'
-        : scope.isMultiDay
-        ? `তারিখ পরিসীমা (${toBengaliNumber(scope.selectedDates.length)} দিন)`
-        : 'নির্বাচিত তারিখ';
-    if (isFiltered && filterKachiNames.length > 0) {
-      dateHeader.innerHTML = `তারিখ: ${formattedDate} • <span style="color: #15803d; font-weight: 700;">কাঁচি খতিয়ান (${toBengaliNumber(filterKachiNames.length)}টি কাঁচি)</span>`;
-    } else {
-      dateHeader.innerHTML = `তারিখ: ${formattedDate} • <span style="color: #15803d; font-weight: 700;">${modeLabel} (${toBengaliNumber(filteredKachis.length)}টি কাঁচি)</span>`;
-    }
-  }
-
-  const authUserRole = authService.getCurrentUser()?.role;
-  if (roleIndicator) {
-    if (authUserRole === 'platform_super_admin' || (!authUserRole && currentUserRole === 'super_admin')) {
-      roleIndicator.textContent = 'সুপার অ্যাডমিন';
-      roleIndicator.className = 'role-badge badge-admin py-0.5 px-1.5 text-[11px] font-bold rounded-sm bg-[#f1f5f9] text-[#334155] [&.badge-admin]:bg-[#fef3c7] [&.badge-admin]:text-[#92400e] [&.badge-admin]:[border:1px_solid_#fde68a] [&.badge-employee]:bg-[#e0f2fe] [&.badge-employee]:text-[#0369a1] [&.badge-employee]:[border:1px_solid_#bae6fd] print:hidden!';
-    } else if (authUserRole === 'arot_admin') {
-      roleIndicator.textContent = 'আড়ত অ্যাডমিন';
-      roleIndicator.className = 'role-badge badge-admin py-0.5 px-1.5 text-[11px] font-bold rounded-sm bg-[#f1f5f9] text-[#334155] [&.badge-admin]:bg-[#fef3c7] [&.badge-admin]:text-[#92400e] [&.badge-admin]:[border:1px_solid_#fde68a] [&.badge-employee]:bg-[#e0f2fe] [&.badge-employee]:text-[#0369a1] [&.badge-employee]:[border:1px_solid_#bae6fd] print:hidden!';
-    } else if (authUserRole === 'moderator' || (!authUserRole && currentUserRole === 'moderator')) {
-      roleIndicator.textContent = 'মডারেটর';
-      roleIndicator.className = 'role-badge badge-employee py-0.5 px-1.5 text-[11px] font-bold rounded-sm bg-[#f1f5f9] text-[#334155] [&.badge-admin]:bg-[#fef3c7] [&.badge-admin]:text-[#92400e] [&.badge-admin]:[border:1px_solid_#fde68a] [&.badge-employee]:bg-[#e0f2fe] [&.badge-employee]:text-[#0369a1] [&.badge-employee]:[border:1px_solid_#bae6fd] print:hidden!';
-    } else {
-      roleIndicator.textContent = 'স্টাফ (নিজস্ব খতিয়ান)';
-      roleIndicator.className = 'role-badge badge-employee py-0.5 px-1.5 text-[11px] font-bold rounded-sm bg-[#f1f5f9] text-[#334155] [&.badge-admin]:bg-[#fef3c7] [&.badge-admin]:text-[#92400e] [&.badge-admin]:[border:1px_solid_#fde68a] [&.badge-employee]:bg-[#e0f2fe] [&.badge-employee]:text-[#0369a1] [&.badge-employee]:[border:1px_solid_#bae6fd] print:hidden!';
-    }
-  }
-
-  if (isFiltered && filterKachiNames.length > 0) {
-    const filterTagText = filterKachiNames.length === 1 ? `কাঁচি: ${filterKachiNames[0]}` : `সম্মিলিত কাঁচি (${toBengaliNumber(filterKachiNames.length)}টি)`;
-    if (statusTag) {
-      statusTag.textContent = filterTagText;
-      statusTag.style.backgroundColor = '#dcfce7';
-      statusTag.style.color = '#15803d';
-      statusTag.style.borderColor = '#86efac';
-    }
-    if (statusBadgeTop) {
-      statusBadgeTop.textContent = filterTagText;
-      statusBadgeTop.style.backgroundColor = '#dcfce7';
-      statusBadgeTop.style.color = '#15803d';
-      statusBadgeTop.style.borderColor = '#86efac';
-    }
-    if (finalizedBanner) finalizedBanner.style.display = 'none';
-  } else if (isKotiyanFinalized) {
-    if (statusTag) {
-      statusTag.textContent = 'চূড়ান্ত খতিয়ান সম্পন্ন';
-      statusTag.style.backgroundColor = '#f0fdf4';
-      statusTag.style.color = '#166534';
-      statusTag.style.borderColor = '#86efac';
-    }
-    if (statusBadgeTop) {
-      statusBadgeTop.textContent = 'চূড়ান্ত খতিয়ান সম্পন্ন';
-      statusBadgeTop.style.backgroundColor = '#f0fdf4';
-      statusBadgeTop.style.color = '#166534';
-      statusBadgeTop.style.borderColor = '#86efac';
-    }
-    if (finalizedBanner) {
-      finalizedBanner.style.display = 'block';
-      const subP = finalizedBanner.querySelector('p');
-      if (subP) {
-        const finalizedCount = officialRecordForScope?.kachiIds?.length || filteredKachis.length;
-        subP.textContent = `${formattedDate} তারিখের ${toBengaliNumber(finalizedCount)}টি কাঁচির হিসাব Official খতিয়ানে চূড়ান্ত সংরক্ষিত হয়েছে।`;
-      }
-    }
-  } else {
-    if (statusTag) {
-      statusTag.textContent = 'চলতি ড্রাফট খতিয়ান';
-      statusTag.style.backgroundColor = '#fef3c7';
-      statusTag.style.color = '#92400e';
-      statusTag.style.borderColor = '#fde68a';
-    }
-    if (statusBadgeTop) {
-      statusBadgeTop.textContent = 'চলতি খতিয়ান';
-      statusBadgeTop.style.backgroundColor = '#fef3c7';
-      statusBadgeTop.style.color = '#92400e';
-      statusBadgeTop.style.borderColor = '#fde68a';
-    }
-    if (finalizedBanner) finalizedBanner.style.display = 'none';
-  }
-
-  const grandTotalDisplay = document.getElementById('kotiyan-grand-total-display');
-  if (grandTotalDisplay) {
-    grandTotalDisplay.textContent = '৳ ' + toBengaliNumber(grandTotal.toLocaleString('en-US'));
-  }
-
-  const wholesalerItems = Array.from(customerMap.values()).map((g) => ({
-    customerId: g.customerId,
-    customerName: g.customerName,
-    totalAmount: g.totalAmount,
-  }));
-  const hasTransfers = wholesalerItems.some((w) => w.totalAmount > 0);
-  const postingIdentityOptions = {
-    scopeKey: isFiltered
-      ? `${scope.scopeKey}::subset:${filteredKachis.map((k) => k.id).sort().join(',')}`
-      : scope.scopeKey,
-    canonicalDateKey: scope.fromDate === scope.toDate ? scope.fromDate : '',
-    kachiIds: filteredKachis.map((k) => k.id),
-  };
-  const postingStatus = storageService.getKotiyanBakiPostingStatus(
-    wholesalerItems,
-    formattedDate,
-    postingIdentityOptions
-  );
-  const isAllTransferred = postingStatus.isPosted;
-  const isTransferBusy = isTransferringKotiyanToBaki || postingStatus.isInProgress;
-
-  const canUseKotiyanToBaki = storageService.canUseKotiyanToBaki();
-  const canManageKotiyan = storageService.canPerformAction('kotiyan', 'manage');
-  const currentSessionRole = authService.getCurrentUser()?.role;
-  const canAdminReopenKotiyan =
-    canUseKotiyanToBaki &&
-    canManageKotiyan &&
-    (!currentSessionRole || currentSessionRole === 'platform_super_admin' || currentSessionRole === 'arot_admin');
-
-  let transferBtnHtml = '';
-  if (canUseKotiyanToBaki && hasTransfers) {
-    if (isAllTransferred) {
-      const postedMetaParts: string[] = [];
-      if (postingStatus.postingRecord?.postedBy) {
-        postedMetaParts.push(`প্রেরক: ${escapeHtml(postingStatus.postingRecord.postedBy)}`);
-      }
-      if (postingStatus.postingRecord?.postedAt) {
-        try {
-          const dt = new Date(postingStatus.postingRecord.postedAt);
-          if (!isNaN(dt.getTime())) {
-            postedMetaParts.push(
-              dt.toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })
-            );
-          }
-        } catch {
-          // ignore formatting issue
-        }
-      }
-      const postedTitle = postedMetaParts.length > 0
-        ? `এই খতিয়ানের হিসাব বাকি হিসাবে স্থায়ীভাবে এন্ট্রি সম্পন্ন (${postedMetaParts.join(' • ')})`
-        : 'এই খতিয়ানের হিসাব ইতিমধ্যেই বাকি হিসাবে এন্ট্রি সম্পন্ন হয়েছে';
-
-      transferBtnHtml = `
-        <div style="display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-          <button
-            type="button"
-            id="btn-transfer-kotiyan-all"
-            class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
-            disabled
-            aria-disabled="true"
-            data-posting-status="posted"
-            style="font-size: 13px; font-weight: 800; color: #166534; background: #f0fdf4; border: 1.5px solid #86efac; padding: 7px 14px; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; opacity: 0.92; cursor: not-allowed;"
-            title="${postedTitle}"
-          >
-            <span>${icon('check')}</span> বাকি এন্ট্রি সম্পন্ন (পুনরায় পাঠানো যাবে না)
-          </button>
-          <button
-            type="button"
-            class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
-            onclick="openCorrectKotiyanDateModal()"
-            style="font-size: 12px; font-weight: 700; padding: 6px 12px; border-color: #86efac; color: #166534;"
-            title="খতিয়ান থেকে বাকি এন্ট্রির হিসাবের তারিখ পরিবর্তন করুন"
-          >
-            তারিখ সংশোধন
-          </button>
-          ${canAdminReopenKotiyan && postingStatus.postingRecord ? `
-            <button
-              type="button"
-              id="btn-reopen-kotiyan-posting"
-              class="btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
-              onclick="window.handleReopenKotiyanPosting('${escapeHtml(postingStatus.postingRecord.postingId)}')"
-              style="font-size: 12px; font-weight: 700; padding: 6px 12px; border-color: #fca5a5; color: #991b1b; background: #fef2f2;"
-              title="ভুল হিসাব হলে অ্যাডমিন অনুমোদনে পূর্বের এন্ট্রি বাতিল করে পুনরায় সংশোধন করুন"
-            >
-              সংশোধন / পুনঃপাঠান
-            </button>
-          ` : ''}
-        </div>
-      `;
-    } else {
-      transferBtnHtml = `
-        <div style="display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-          <div style="display: inline-flex; align-items: center; gap: 6px; background: #ffffff; border: 1.5px solid #86efac; border-radius: 6px; padding: 3px 8px;">
-            <label for="kotiyan-transfer-date-input" style="font-size: 12px; font-weight: 700; color: #166534;">হিসাবের তারিখ:</label>
-            <input
-              type="text"
-              id="kotiyan-transfer-date-input"
-              class="input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!"
-              value="${formattedDate}"
-              placeholder="তারিখ"
-              style="width: 140px; height: 28px; font-size: 13px; font-weight: 700; padding: 2px 6px; border: 1px solid #cbd5e1; border-radius: 4px;"
-              title="বাকি হিসাবে যে তারিখ সংরক্ষণ করা হবে"
-            />
-          </div>
-          <button
-            type="button"
-            id="btn-transfer-kotiyan-all"
-            class="btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]"
-            onclick="handleTransferAllKotiyanToDue()"
-            ${isTransferBusy ? 'disabled aria-disabled="true"' : ''}
-            style="background-color: #15803d; border-color: #14532d; font-weight: 800; font-size: 13.5px; padding: 7px 16px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); ${isTransferBusy ? 'opacity: 0.7; cursor: wait;' : ''}"
-            title="সকল পাইকারের খতিয়ান মোট টাকা এক ক্লিকে বাকি হিসাবে এন্ট্রি করুন"
-          >
-            <span>${isTransferBusy ? '' + icon('hourglass') + ' বাকি হিসাবে পাঠানো হচ্ছে...' : 'বাকি হিসাবে এন্ট্রি করুন'}</span>
-          </button>
-        </div>
-      `;
-    }
-  }
-
-  if (headerActionWrap) {
-    const finalizedIndex = buildFinalizedKachiIndex(officialRegistry);
-    const hasNewUnfinalizedKachis = filteredKachis.some((k) => !k.isVoided && !finalizedIndex.has(k.id));
-
-    if (canManageKotiyan) {
-      if (isKotiyanFinalized && !hasNewUnfinalizedKachis) {
-        headerActionWrap.innerHTML = `
-          <div style="display: flex; gap: 10px; justify-content: flex-end; align-items: center; flex-wrap: wrap;">
-            ${transferBtnHtml}
-            <span style="font-size: 13px; font-weight: 700; color: #166534; background: #f0fdf4; border: 1px solid #86efac; padding: 6px 12px; border-radius: 6px;">
-              ${icon('check')} Official খতিয়ান চূড়ান্ত করা হয়েছে
-            </span>
-          </div>
-        `;
-      } else if (isKotiyanFinalized && hasNewUnfinalizedKachis) {
-        headerActionWrap.innerHTML = `
-          <div style="display: flex; gap: 10px; justify-content: flex-end; align-items: center; flex-wrap: wrap;">
-            ${transferBtnHtml}
-            <span style="font-size: 13px; font-weight: 700; color: #166534; background: #f0fdf4; border: 1px solid #86efac; padding: 6px 12px; border-radius: 6px;">
-              ${icon('check')} আংশিক চূড়ান্ত
-            </span>
-            <button type="button" class="btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]" onclick="openConfirmKotiyanModal()" style="padding: 8px 14px; font-size: 13.5px; font-weight: 700; background-color: #0f172a; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-              নতুন কাঁচি Official খতিয়ানে যোগ করুন
-            </button>
-          </div>
-        `;
-      } else {
-        headerActionWrap.innerHTML = `
-          <div style="display: flex; gap: 10px; justify-content: flex-end; align-items: center; flex-wrap: wrap;">
-            ${transferBtnHtml}
-            <button type="button" class="btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]" onclick="openConfirmKotiyanModal()" style="padding: 9px 18px; font-size: 14.5px; font-weight: 700; background-color: #0f172a; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-              খতিয়ান ফাইনাল করুন
-            </button>
-          </div>
-        `;
-      }
-    } else if (authService.isStaff()) {
-      headerActionWrap.innerHTML = `
-        <div style="display: flex; gap: 10px; justify-content: flex-end; align-items: center; flex-wrap: wrap;">
-          <div class="eod-restricted-notice py-2 px-3 gap-1.5 text-[12.5px] text-[#94a3b8] bg-[#f1f5f9] [border:1px_dashed_#cbd5e1] [&&]:rounded-md text-center flex items-center justify-center min-h-10.5" style="margin: 0; font-size: 12.5px;">
-            নিজস্ব টোকা খতিয়ান (শুধুমাত্র দেখুন ও প্রিন্ট)
-          </div>
-        </div>
-      `;
-    } else {
-      headerActionWrap.innerHTML = `
-        <div style="display: flex; gap: 10px; justify-content: flex-end; align-items: center; flex-wrap: wrap;">
-          ${transferBtnHtml}
-          <div class="eod-restricted-notice py-2 px-3 gap-1.5 text-[12.5px] text-[#94a3b8] bg-[#f1f5f9] [border:1px_dashed_#cbd5e1] [&&]:rounded-md text-center flex items-center justify-center min-h-10.5" style="margin: 0; font-size: 12.5px;">
-            শুধুমাত্র অনুমোদিত অ্যাডমিন খতিয়ান ফাইনাল করতে পারবেন
-          </div>
-        </div>
-      `;
-    }
-  }
-
-  const grid = document.getElementById('kotiyan-customer-grid');
-  if (!grid) return;
+  const { customerMap, grandTotal, formattedDate, filteredKachis, selectedDates, isFiltered } =
+    compileKotiyanCustomerData();
 
   const scopeRenderKey = `${scope.scopeKey}|${isFiltered ? filteredKachis.map((k) => k.id).join(',') : ''}`;
   if (kotiyanGridLastScopeKey !== scopeRenderKey) {
@@ -2582,141 +2520,9 @@ export function renderKotiyanView(): void {
     kotiyanGridLimit = KOTIYAN_GRID_PAGE_SIZE;
   }
 
-  if (customerMap.size === 0) {
-    const emptyMsg =
-      scope.mode === 'today'
-        ? `আজকের তারিখে (${escapeHtml(formattedDate)}) কোনো পার্টির লেনদেন এন্ট্রি করা হয়নি`
-        : `নির্বাচিত তারিখে (${escapeHtml(formattedDate)}) কোনো পার্টির লেনদেন এন্ট্রি করা হয়নি`;
-    grid.innerHTML = `
-      <div style="grid-column: 1 / -1; text-align: center; color: #94a3b8; padding: 40px 16px; font-size: 15px; background: #f8fafc; border-radius: 8px; border: 1px dashed #cbd5e1;">
-        ${emptyMsg}
-      </div>
-    `;
-    renderKotiyanPrintContainer(customerMap, grandTotal, formattedDate, currentKotiyanPaperSize, selectedDates, true);
-    updateKotiyanPaperSizeUI();
-    return;
-  }
-
-  const allGroups = Array.from(customerMap.values());
-  const visibleGroups = allGroups.slice(0, kotiyanGridLimit);
-  const remainingGroups = allGroups.length - visibleGroups.length;
-  const cardsHtmlParts: string[] = [];
-
-  for (let gi = 0; gi < visibleGroups.length; gi++) {
-    const group = visibleGroups[gi];
-    const codeBadge = group.customerCode
-      ? ` <span style="font-size: 11.5px; font-weight: 700; color: #0284c7; background: #e0f2fe; padding: 1.5px 6px; border-radius: 4px; margin-left: 5px;">(কোড: ${toBengaliNumber(formatCustomerCode(group.customerCode))})</span>`
-      : '';
-    const escapedCustName = escapeHtml(group.customerName);
-
-    if (group.transactions.length > 50) {
-      const col1Rows = group.transactions.slice(0, 50);
-      const col2Rows = group.transactions.slice(50);
-
-      cardsHtmlParts.push(`
-        <div class="kotiyan-card px-4 bg-[#ffffff] [border:1px_solid_#cbd5e1] [&&]:rounded-lg pt-4 pb-3.5 flex flex-col justify-start [box-shadow:0_1px_3px_rgba(0,0,0,0.04)] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] hover:border-[#94a3b8] hover:[box-shadow:0_4px_10px_rgba(0,0,0,0.06)] [&.is-split-card]:col-[span_2] not-print:contain-[layout_style] not-print:[content-visibility:auto] not-print:[contain-intrinsic-size:260px]">
-          <div class="kotiyan-card-header text-center pb-2 [border-bottom:1px_solid_#e2e8f0] mb-2.5 print:[#view-kotiyan.active_&]:py-[4.5px]! print:[#view-kotiyan.active_&]:px-1.5! print:[#view-kotiyan.active_&]:m-0! print:[#view-kotiyan.active_&]:bg-[#eefbf2]! print:[#view-kotiyan.active_&]:[border-bottom:1.2px_solid_#166534]! print:[#view-kotiyan.active_&]:text-center! print:[#view-kotiyan.active_&]:overflow-visible! print:[body.is-printing-kotiyan_&]:py-[4.5px]! print:[body.is-printing-kotiyan_&]:px-1.5! print:[body.is-printing-kotiyan_&]:m-0! print:[body.is-printing-kotiyan_&]:bg-[#eefbf2]! print:[body.is-printing-kotiyan_&]:[border-bottom:1.2px_solid_#166534]! print:[body.is-printing-kotiyan_&]:text-center! print:[body.is-printing-kotiyan_&]:overflow-visible! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:py-[3.5px]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:px-1.25! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:overflow-visible! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:py-[3.5px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:px-1.25! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:overflow-visible!">
-            <div class="kotiyan-wholesaler-title print:[#view-kotiyan.active_&]:py-px! print:[#view-kotiyan.active_&]:px-0.5! print:[#view-kotiyan.active_&]:m-0! print:[#view-kotiyan.active_&]:text-[17.5px]! print:[#view-kotiyan.active_&]:font-extrabold! print:[#view-kotiyan.active_&]:text-[#14532d]! print:[#view-kotiyan.active_&]:text-center! print:[#view-kotiyan.active_&]:tracking-[0.2px]! print:[#view-kotiyan.active_&]:leading-[1.45]! print:[#view-kotiyan.active_&]:whitespace-normal! print:[#view-kotiyan.active_&]:overflow-visible! print:[#view-kotiyan.active_&]:wrap-break-word! print:[body.is-printing-kotiyan_&]:py-px! print:[body.is-printing-kotiyan_&]:px-0.5! print:[body.is-printing-kotiyan_&]:m-0! print:[body.is-printing-kotiyan_&]:text-[17.5px]! print:[body.is-printing-kotiyan_&]:font-extrabold! print:[body.is-printing-kotiyan_&]:text-[#14532d]! print:[body.is-printing-kotiyan_&]:text-center! print:[body.is-printing-kotiyan_&]:tracking-[0.2px]! print:[body.is-printing-kotiyan_&]:leading-[1.45]! print:[body.is-printing-kotiyan_&]:whitespace-normal! print:[body.is-printing-kotiyan_&]:overflow-visible! print:[body.is-printing-kotiyan_&]:wrap-break-word! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:py-px! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:px-0.5! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:text-[19px]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:leading-[1.38]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:whitespace-normal! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:overflow-visible! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:wrap-break-word! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:py-px! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:px-0.5! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:text-[19px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:leading-[1.38]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:whitespace-normal! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:overflow-visible! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:wrap-break-word!">${escapedCustName}${codeBadge}</div>
-          </div>
-          ${renderOnScreenTxList(col1Rows, 1)}
-          <div class="kotiyan-card-divider h-px bg-[#cbd5e1] mb-2.5"></div>
-          <div class="kotiyan-card-footer flex justify-between items-center pt-0.5 print:[#view-kotiyan.active_&]:py-0.75! print:[#view-kotiyan.active_&]:px-1.5! print:[#view-kotiyan.active_&]:m-0! print:[#view-kotiyan.active_&]:[border-top:1.2px_solid_#166534]! print:[#view-kotiyan.active_&]:bg-[#f0fdf4]! print:[#view-kotiyan.active_&]:flex! print:[#view-kotiyan.active_&]:justify-between! print:[#view-kotiyan.active_&]:items-center! print:[#view-kotiyan.active_&]:leading-[1.2]! print:[body.is-printing-kotiyan_&]:py-0.75! print:[body.is-printing-kotiyan_&]:px-1.5! print:[body.is-printing-kotiyan_&]:m-0! print:[body.is-printing-kotiyan_&]:[border-top:1.2px_solid_#166534]! print:[body.is-printing-kotiyan_&]:bg-[#f0fdf4]! print:[body.is-printing-kotiyan_&]:flex! print:[body.is-printing-kotiyan_&]:justify-between! print:[body.is-printing-kotiyan_&]:items-center! print:[body.is-printing-kotiyan_&]:leading-[1.2]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:py-[2.5px]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:px-1.5! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:py-[2.5px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:px-1.5!" style="background: #f8fafc; justify-content: center;">
-            <span style="font-size: 11.5px; font-weight: 600; color: #166534;">(চলমান... পরবর্তী কলামে সমাপ্ত)</span>
-          </div>
-        </div>
-        <div class="kotiyan-card px-4 bg-[#ffffff] [border:1px_solid_#cbd5e1] [&&]:rounded-lg pt-4 pb-3.5 flex flex-col justify-start [box-shadow:0_1px_3px_rgba(0,0,0,0.04)] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] hover:border-[#94a3b8] hover:[box-shadow:0_4px_10px_rgba(0,0,0,0.06)] [&.is-split-card]:col-[span_2] not-print:contain-[layout_style] not-print:[content-visibility:auto] not-print:[contain-intrinsic-size:260px]">
-          <div class="kotiyan-card-header text-center pb-2 [border-bottom:1px_solid_#e2e8f0] mb-2.5 print:[#view-kotiyan.active_&]:py-[4.5px]! print:[#view-kotiyan.active_&]:px-1.5! print:[#view-kotiyan.active_&]:m-0! print:[#view-kotiyan.active_&]:bg-[#eefbf2]! print:[#view-kotiyan.active_&]:[border-bottom:1.2px_solid_#166534]! print:[#view-kotiyan.active_&]:text-center! print:[#view-kotiyan.active_&]:overflow-visible! print:[body.is-printing-kotiyan_&]:py-[4.5px]! print:[body.is-printing-kotiyan_&]:px-1.5! print:[body.is-printing-kotiyan_&]:m-0! print:[body.is-printing-kotiyan_&]:bg-[#eefbf2]! print:[body.is-printing-kotiyan_&]:[border-bottom:1.2px_solid_#166534]! print:[body.is-printing-kotiyan_&]:text-center! print:[body.is-printing-kotiyan_&]:overflow-visible! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:py-[3.5px]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:px-1.25! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:overflow-visible! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:py-[3.5px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:px-1.25! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:overflow-visible!">
-            <div class="kotiyan-wholesaler-title print:[#view-kotiyan.active_&]:py-px! print:[#view-kotiyan.active_&]:px-0.5! print:[#view-kotiyan.active_&]:m-0! print:[#view-kotiyan.active_&]:text-[17.5px]! print:[#view-kotiyan.active_&]:font-extrabold! print:[#view-kotiyan.active_&]:text-[#14532d]! print:[#view-kotiyan.active_&]:text-center! print:[#view-kotiyan.active_&]:tracking-[0.2px]! print:[#view-kotiyan.active_&]:leading-[1.45]! print:[#view-kotiyan.active_&]:whitespace-normal! print:[#view-kotiyan.active_&]:overflow-visible! print:[#view-kotiyan.active_&]:wrap-break-word! print:[body.is-printing-kotiyan_&]:py-px! print:[body.is-printing-kotiyan_&]:px-0.5! print:[body.is-printing-kotiyan_&]:m-0! print:[body.is-printing-kotiyan_&]:text-[17.5px]! print:[body.is-printing-kotiyan_&]:font-extrabold! print:[body.is-printing-kotiyan_&]:text-[#14532d]! print:[body.is-printing-kotiyan_&]:text-center! print:[body.is-printing-kotiyan_&]:tracking-[0.2px]! print:[body.is-printing-kotiyan_&]:leading-[1.45]! print:[body.is-printing-kotiyan_&]:whitespace-normal! print:[body.is-printing-kotiyan_&]:overflow-visible! print:[body.is-printing-kotiyan_&]:wrap-break-word! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:py-px! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:px-0.5! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:text-[19px]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:leading-[1.38]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:whitespace-normal! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:overflow-visible! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:wrap-break-word! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:py-px! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:px-0.5! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:text-[19px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:leading-[1.38]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:whitespace-normal! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:overflow-visible! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:wrap-break-word!">${escapedCustName}${codeBadge} (চলমান)</div>
-          </div>
-          ${renderOnScreenTxList(col2Rows, 51)}
-          <div class="kotiyan-card-divider h-px bg-[#cbd5e1] mb-2.5"></div>
-          <div class="kotiyan-card-footer flex justify-between items-center pt-0.5 print:[#view-kotiyan.active_&]:py-0.75! print:[#view-kotiyan.active_&]:px-1.5! print:[#view-kotiyan.active_&]:m-0! print:[#view-kotiyan.active_&]:[border-top:1.2px_solid_#166534]! print:[#view-kotiyan.active_&]:bg-[#f0fdf4]! print:[#view-kotiyan.active_&]:flex! print:[#view-kotiyan.active_&]:justify-between! print:[#view-kotiyan.active_&]:items-center! print:[#view-kotiyan.active_&]:leading-[1.2]! print:[body.is-printing-kotiyan_&]:py-0.75! print:[body.is-printing-kotiyan_&]:px-1.5! print:[body.is-printing-kotiyan_&]:m-0! print:[body.is-printing-kotiyan_&]:[border-top:1.2px_solid_#166534]! print:[body.is-printing-kotiyan_&]:bg-[#f0fdf4]! print:[body.is-printing-kotiyan_&]:flex! print:[body.is-printing-kotiyan_&]:justify-between! print:[body.is-printing-kotiyan_&]:items-center! print:[body.is-printing-kotiyan_&]:leading-[1.2]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:py-[2.5px]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:px-1.5! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:py-[2.5px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:px-1.5!">
-            <div style="display: flex; align-items: baseline; gap: 6px;">
-              <span class="kotiyan-card-total-label text-[14.5px] font-bold text-[#475569]">মোট টাকা:</span>
-              <span class="kotiyan-card-total-val text-[17.5px] font-extrabold text-[#0f172a] print:[#view-kotiyan.active_&]:text-[17px]! print:[#view-kotiyan.active_&]:font-extrabold! print:[#view-kotiyan.active_&]:text-[#14532d]! print:[body.is-printing-kotiyan_&]:text-[17px]! print:[body.is-printing-kotiyan_&]:font-extrabold! print:[body.is-printing-kotiyan_&]:text-[#14532d]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:text-[18px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:text-[18px]!">৳ ${toBengaliNumber(group.totalAmount.toLocaleString('en-US'))}</span>
-            </div>
-          </div>
-        </div>
-      `);
-    } else {
-      cardsHtmlParts.push(`
-        <div class="kotiyan-card px-4 bg-[#ffffff] [border:1px_solid_#cbd5e1] [&&]:rounded-lg pt-4 pb-3.5 flex flex-col justify-start [box-shadow:0_1px_3px_rgba(0,0,0,0.04)] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] hover:border-[#94a3b8] hover:[box-shadow:0_4px_10px_rgba(0,0,0,0.06)] [&.is-split-card]:col-[span_2] not-print:contain-[layout_style] not-print:[content-visibility:auto] not-print:[contain-intrinsic-size:260px]">
-          <div class="kotiyan-card-header text-center pb-2 [border-bottom:1px_solid_#e2e8f0] mb-2.5 print:[#view-kotiyan.active_&]:py-[4.5px]! print:[#view-kotiyan.active_&]:px-1.5! print:[#view-kotiyan.active_&]:m-0! print:[#view-kotiyan.active_&]:bg-[#eefbf2]! print:[#view-kotiyan.active_&]:[border-bottom:1.2px_solid_#166534]! print:[#view-kotiyan.active_&]:text-center! print:[#view-kotiyan.active_&]:overflow-visible! print:[body.is-printing-kotiyan_&]:py-[4.5px]! print:[body.is-printing-kotiyan_&]:px-1.5! print:[body.is-printing-kotiyan_&]:m-0! print:[body.is-printing-kotiyan_&]:bg-[#eefbf2]! print:[body.is-printing-kotiyan_&]:[border-bottom:1.2px_solid_#166534]! print:[body.is-printing-kotiyan_&]:text-center! print:[body.is-printing-kotiyan_&]:overflow-visible! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:py-[3.5px]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:px-1.25! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:overflow-visible! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:py-[3.5px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:px-1.25! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:overflow-visible!">
-            <div class="kotiyan-wholesaler-title print:[#view-kotiyan.active_&]:py-px! print:[#view-kotiyan.active_&]:px-0.5! print:[#view-kotiyan.active_&]:m-0! print:[#view-kotiyan.active_&]:text-[17.5px]! print:[#view-kotiyan.active_&]:font-extrabold! print:[#view-kotiyan.active_&]:text-[#14532d]! print:[#view-kotiyan.active_&]:text-center! print:[#view-kotiyan.active_&]:tracking-[0.2px]! print:[#view-kotiyan.active_&]:leading-[1.45]! print:[#view-kotiyan.active_&]:whitespace-normal! print:[#view-kotiyan.active_&]:overflow-visible! print:[#view-kotiyan.active_&]:wrap-break-word! print:[body.is-printing-kotiyan_&]:py-px! print:[body.is-printing-kotiyan_&]:px-0.5! print:[body.is-printing-kotiyan_&]:m-0! print:[body.is-printing-kotiyan_&]:text-[17.5px]! print:[body.is-printing-kotiyan_&]:font-extrabold! print:[body.is-printing-kotiyan_&]:text-[#14532d]! print:[body.is-printing-kotiyan_&]:text-center! print:[body.is-printing-kotiyan_&]:tracking-[0.2px]! print:[body.is-printing-kotiyan_&]:leading-[1.45]! print:[body.is-printing-kotiyan_&]:whitespace-normal! print:[body.is-printing-kotiyan_&]:overflow-visible! print:[body.is-printing-kotiyan_&]:wrap-break-word! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:py-px! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:px-0.5! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:text-[19px]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:leading-[1.38]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:whitespace-normal! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:overflow-visible! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:wrap-break-word! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:py-px! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:px-0.5! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:text-[19px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:leading-[1.38]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:whitespace-normal! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:overflow-visible! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:wrap-break-word!">${escapedCustName}${codeBadge}</div>
-          </div>
-          ${renderOnScreenTxList(group.transactions, 1)}
-          <div class="kotiyan-card-divider h-px bg-[#cbd5e1] mb-2.5"></div>
-          <div class="kotiyan-card-footer flex justify-between items-center pt-0.5 print:[#view-kotiyan.active_&]:py-0.75! print:[#view-kotiyan.active_&]:px-1.5! print:[#view-kotiyan.active_&]:m-0! print:[#view-kotiyan.active_&]:[border-top:1.2px_solid_#166534]! print:[#view-kotiyan.active_&]:bg-[#f0fdf4]! print:[#view-kotiyan.active_&]:flex! print:[#view-kotiyan.active_&]:justify-between! print:[#view-kotiyan.active_&]:items-center! print:[#view-kotiyan.active_&]:leading-[1.2]! print:[body.is-printing-kotiyan_&]:py-0.75! print:[body.is-printing-kotiyan_&]:px-1.5! print:[body.is-printing-kotiyan_&]:m-0! print:[body.is-printing-kotiyan_&]:[border-top:1.2px_solid_#166534]! print:[body.is-printing-kotiyan_&]:bg-[#f0fdf4]! print:[body.is-printing-kotiyan_&]:flex! print:[body.is-printing-kotiyan_&]:justify-between! print:[body.is-printing-kotiyan_&]:items-center! print:[body.is-printing-kotiyan_&]:leading-[1.2]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:py-[2.5px]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:px-1.5! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:py-[2.5px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:px-1.5!">
-            <div style="display: flex; align-items: baseline; gap: 6px;">
-              <span class="kotiyan-card-total-label text-[14.5px] font-bold text-[#475569]">মোট টাকা:</span>
-              <span class="kotiyan-card-total-val text-[17.5px] font-extrabold text-[#0f172a] print:[#view-kotiyan.active_&]:text-[17px]! print:[#view-kotiyan.active_&]:font-extrabold! print:[#view-kotiyan.active_&]:text-[#14532d]! print:[body.is-printing-kotiyan_&]:text-[17px]! print:[body.is-printing-kotiyan_&]:font-extrabold! print:[body.is-printing-kotiyan_&]:text-[#14532d]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:text-[18px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:text-[18px]!">৳ ${toBengaliNumber(group.totalAmount.toLocaleString('en-US'))}</span>
-            </div>
-          </div>
-        </div>
-      `);
-    }
-  }
-
-  if (remainingGroups > 0) {
-    cardsHtmlParts.push(`
-      <div style="grid-column: 1 / -1; text-align: center; padding: 14px 0;">
-        <button
-          type="button"
-          class="btn btn-secondary btn-sm py-1 px-2 gap-1.5 inline-flex items-center justify-center text-[12px] font-semibold [&&]:rounded-sm cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-7 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]"
-          onclick="window.loadMoreKotiyanCards()"
-          style="font-weight: 700; color: #166534; background: #f0fdf4; border: 1.5px solid #86efac; padding: 8px 22px;"
-        >
-          আরও ${toBengaliNumber(remainingGroups)} জন পাইকার দেখুন (${toBengaliNumber(visibleGroups.length)}/${toBengaliNumber(allGroups.length)})
-        </button>
-      </div>
-    `);
-  }
-
-  grid.innerHTML = cardsHtmlParts.join('');
-
+  invalidateView('kotiyan');
   renderKotiyanPrintContainer(customerMap, grandTotal, formattedDate, currentKotiyanPaperSize, selectedDates, true);
   updateKotiyanPaperSizeUI();
-}
-
-function renderOnScreenTxList(transactions: KotiyanTransaction[], startSerial: number = 1): string {
-  const isAdmin = storageService.canPerformAction('kotiyan', 'edit');
-  const rowsHtml = transactions
-    .map((tx, idx) => {
-      const serialNum = startSerial + idx;
-      const kachiOnlyName = escapeHtml(tx.kachiName || '');
-      const writerDisplay = tx.recordedBy && tx.recordedBy.trim() ? escapeHtml(tx.recordedBy.trim()) : 'স্টাফ';
-      return `
-        <div class="kotiyan-tx-row py-1.25 px-1.5 gap-1 flex items-center rounded-sm bg-[#f8fafc] [border:1px_solid_#f1f5f9] [font-variant-numeric:tabular-nums]" title="ক্রমিক: ${toBengaliNumber(serialNum)} | কাঁচি: ${kachiOnlyName} | লেখক: ${writerDisplay} | রেকর্ড ID: ${escapeHtml(tx.rowId || '')}">
-          <div class="kotiyan-val-kachi py-0.5 px-1 flex-[0_0_68px] text-[12px] font-bold text-[#166534] bg-[#eefbf2] [border:1px_solid_#bbf7d0] [&&]:rounded-sm whitespace-nowrap overflow-hidden text-ellipsis text-center" style="min-width: 95px; text-align: left; padding: 2px 6px; line-height: 1.25;">
-            <div style="font-size: 12px; font-weight: 700; color: #166534; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${kachiOnlyName}</div>
-            <div style="font-size: 10.5px; font-weight: 600; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">লেখক: ${writerDisplay}</div>
-          </div>
-          <div class="kotiyan-val-qty flex-1 text-center text-[16.5px] font-extrabold text-[#0f172a]">${formatPrintNumberBengali(tx.quantity)}</div>
-          <div class="kotiyan-val-rate flex-1 text-center text-[16.5px] font-extrabold text-[#0f172a]">${formatPrintNumberBengali(tx.rate)}</div>
-          <div class="kotiyan-val-total flex-[1.2] text-right text-[16px] font-extrabold text-[#059669] pr-1" style="display: flex; align-items: center; justify-content: flex-end; gap: 4px;">
-            <span>${formatPrintNumberBengali(tx.total)}</span>
-            ${
-              isAdmin && tx.rowId
-                ? `<button type="button" class="btn-kotiyan-row-edit" title="খতিয়ান এন্ট্রি সম্পাদনা করুন" onclick="window.openEditKotiyanRowModal('${tx.kachiId}', '${tx.rowId}')" style="background: transparent; border: none; cursor: pointer; font-size: 11px; padding: 1px 3px; line-height: 1; border-radius: 3px; color: #15803d; opacity: 0.75; transition: opacity 0.15s ease;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.75'">${icon('pencil')}</button>`
-                : ''
-            }
-          </div>
-        </div>
-      `;
-    })
-    .join('');
-
-  return `
-    <div class="kotiyan-tx-list gap-1.25 flex flex-col mb-3.5 [&&]:flex-[0_0_auto]">
-      <div class="kotiyan-tx-header px-1.5 flex items-center pt-1 pb-1.5 [border-bottom:1.5px_solid_#cbd5e1] mb-0.5">
-        <div class="kotiyan-col-kachi-label flex-[0_0_68px] text-left text-[13px] font-bold text-[#64748b] pl-0.5" style="min-width: 95px;">কাঁচি ও লেখক</div>
-        <div class="kotiyan-col-qty-label flex-1 text-center text-[14.5px] font-extrabold text-[#0f172a] tracking-[0.01em]">বিরা</div>
-        <div class="kotiyan-col-rate-label flex-1 text-center text-[14.5px] font-extrabold text-[#0f172a] tracking-[0.01em]">দর</div>
-        <div class="kotiyan-col-total-label flex-[1.2] text-right text-[14.5px] font-extrabold text-[#0f172a] pr-1 tracking-[0.01em]">মোট</div>
-      </div>
-      ${rowsHtml}
-    </div>
-  `;
 }
 
 function renderKotiyanPrintRowsHtml(transactions: KotiyanTransaction[], startSerial: number = 1): string {
@@ -4435,12 +4241,8 @@ export function handleKotiyanPrint(e?: Event, requestedSize?: KotiyanPaperSize):
     printWin = null;
   }
 
-  const printBtn = document.getElementById('btn-print-kotiyan') as HTMLButtonElement | null;
-  const origBtnContent = printBtn ? printBtn.innerHTML : '';
-  if (printBtn) {
-    printBtn.disabled = true;
-    printBtn.innerHTML = `<span>${icon('printer')} প্রস্তুত হচ্ছে...</span>`;
-  }
+  // The print button shows its busy state from `isInitializingKotiyanPrint` (see getKotiyanViewModel).
+  invalidateView('kotiyan');
 
   const requestedNormalized: KotiyanPaperSize | undefined =
     requestedSize === 'A4' ? 'A4' : requestedSize ? 'A3' : undefined;
@@ -4512,21 +4314,15 @@ export function handleKotiyanPrint(e?: Event, requestedSize?: KotiyanPaperSize):
 
     // 5. Restore print button state
     setTimeout(() => {
-      if (printBtn) {
-        printBtn.disabled = false;
-        if (origBtnContent) printBtn.innerHTML = origBtnContent;
-      }
       isInitializingKotiyanPrint = false;
+      invalidateView('kotiyan');
     }, 1000);
 
   } catch (err) {
     console.error('[KOTIYAN PRINT] error compiling kotiyan data:', err);
     if (printWin && !printWin.closed) try { printWin.close(); } catch (cErr) {}
-    if (printBtn) {
-      printBtn.disabled = false;
-      if (origBtnContent) printBtn.innerHTML = origBtnContent;
-    }
     isInitializingKotiyanPrint = false;
+    invalidateView('kotiyan');
   }
 }
 
@@ -5475,14 +5271,13 @@ export function handlePaikarTotalSummaryPrint(
   }
   isInitializingSummaryPrint = true;
 
-  const btnIds = ['btn-print-kotiyan-summary', 'btn-print-kotiyan-summary-a3', 'btn-toka-summary-a3', 'btn-toka-summary-a4'];
-  const activeBtnStates: Array<{ btn: HTMLButtonElement; orig: string }> = [];
-  btnIds.forEach((id) => {
-    const b = document.getElementById(id) as HTMLButtonElement | null;
-    if (b) {
-      activeBtnStates.push({ btn: b, orig: b.innerHTML });
-      b.disabled = true;
-    }
+  // Kotiyan summary buttons read `isInitializingSummaryPrint` via the view model; the toka buttons live in another module.
+  invalidateView('kotiyan');
+  const tokaBtns = ['btn-toka-summary-a3', 'btn-toka-summary-a4']
+    .map((id) => document.getElementById(id) as HTMLButtonElement | null)
+    .filter((b): b is HTMLButtonElement => Boolean(b));
+  tokaBtns.forEach((b) => {
+    b.disabled = true;
   });
 
   try {
@@ -5548,20 +5343,20 @@ export function handlePaikarTotalSummaryPrint(
     }
 
     setTimeout(() => {
-      activeBtnStates.forEach(({ btn, orig }) => {
-        btn.disabled = false;
-        btn.innerHTML = orig;
+      tokaBtns.forEach((b) => {
+        b.disabled = false;
       });
       isInitializingSummaryPrint = false;
+      invalidateView('kotiyan');
     }, 600);
   } catch (err) {
     console.error('[KOTIYAN SUMMARY PRINT] error:', err);
     if (printWin && !printWin.closed) try { printWin.close(); } catch {}
-    activeBtnStates.forEach(({ btn, orig }) => {
-      btn.disabled = false;
-      btn.innerHTML = orig;
+    tokaBtns.forEach((b) => {
+      b.disabled = false;
     });
     isInitializingSummaryPrint = false;
+    invalidateView('kotiyan');
   }
 }
 
@@ -5570,7 +5365,7 @@ let isTransferringKotiyanToBaki = false;
 /**
  * Handle ONE button click to transfer all wholesalers' Kotiyan totals to Due ledger
  */
-export function handleTransferAllKotiyanToDue(): void {
+export function handleTransferAllKotiyanToDue(transferDate?: string): void {
   if (!storageService.canUseKotiyanToBaki() || !storageService.canPerformAction('kotiyan', 'manage')) {
     showToast('অননুমোদিত: খতিয়ান থেকে বাকি হিসাবে পাঠানোর অনুমতি নেই।', 'error');
     return;
@@ -5582,8 +5377,7 @@ export function handleTransferAllKotiyanToDue(): void {
 
   const scope = getKotiyanDateFilterState();
   const { customerMap, filteredKachis, fromDate, toDate, isFiltered } = compileKotiyanCustomerData();
-  const dateInput = document.getElementById('kotiyan-transfer-date-input') as HTMLInputElement | null;
-  const chosenDate = (dateInput?.value || '').trim() || getFormattedBengaliDate();
+  const chosenDate = (transferDate || '').trim() || getFormattedBengaliDate();
 
   const items = Array.from(customerMap.values()).map((g) => ({
     customerId: g.customerId,
@@ -5600,11 +5394,6 @@ export function handleTransferAllKotiyanToDue(): void {
   };
 
   isTransferringKotiyanToBaki = true;
-  const transferBtn = document.getElementById('btn-transfer-kotiyan-all') as HTMLButtonElement | null;
-  if (transferBtn) {
-    transferBtn.disabled = true;
-    transferBtn.style.opacity = '0.7';
-  }
 
   let shouldRender = false;
   try {
@@ -5667,19 +5456,14 @@ export function openCorrectKotiyanDateModal(): void {
     showToast('অননুমোদিত: খতিয়ান থেকে বাকি এন্ট্রির তারিখ সংশোধনের অনুমতি নেই।', 'error');
     return;
   }
-  const modal = document.getElementById('modal-correct-kotiyan-date');
-  if (!modal) return;
-  const oldDateInput = document.getElementById('correct-kotiyan-old-date') as HTMLInputElement | null;
-  const newDateInput = document.getElementById('correct-kotiyan-new-date') as HTMLInputElement | null;
   const defaultDate = getFormattedBengaliDate();
-  if (oldDateInput) oldDateInput.value = defaultDate;
-  if (newDateInput) newDateInput.value = defaultDate;
-  modal.classList.add('active');
+  kotiyanModalState = { ...kotiyanModalState, correctDate: { open: true, oldDate: defaultDate, newDate: defaultDate } };
+  invalidateView(KOTIYAN_MODAL_VIEW);
 }
 
 export function closeCorrectKotiyanDateModal(): void {
-  const modal = document.getElementById('modal-correct-kotiyan-date');
-  if (modal) modal.classList.remove('active');
+  kotiyanModalState = { ...kotiyanModalState, correctDate: { ...kotiyanModalState.correctDate, open: false } };
+  invalidateView(KOTIYAN_MODAL_VIEW);
 }
 
 export function confirmCorrectKotiyanDate(): void {
@@ -5688,10 +5472,8 @@ export function confirmCorrectKotiyanDate(): void {
     closeCorrectKotiyanDateModal();
     return;
   }
-  const oldDateInput = document.getElementById('correct-kotiyan-old-date') as HTMLInputElement | null;
-  const newDateInput = document.getElementById('correct-kotiyan-new-date') as HTMLInputElement | null;
-  const oldDate = (oldDateInput?.value || '').trim();
-  const newDate = (newDateInput?.value || '').trim();
+  const oldDate = kotiyanModalState.correctDate.oldDate.trim();
+  const newDate = kotiyanModalState.correctDate.newDate.trim();
 
   if (!oldDate || !newDate) {
     showToast('অনুগ্রহ করে সঠিক পুরাতন ও নতুন তারিখ দিন', 'error');
@@ -5735,58 +5517,33 @@ export function openEditKotiyanRowModal(kachiId: string, rowId: string): void {
   editingKotiyanKachiId = kachiId;
   editingKotiyanRowId = rowId;
 
-  const modal = document.getElementById('modal-edit-kotiyan-row');
-  if (!modal) return;
-
-  const kachiEl = document.getElementById('edit-kotiyan-kachi-name');
-  if (kachiEl) kachiEl.textContent = kachi.name;
-
-  const dateEl = document.getElementById('edit-kotiyan-date');
-  if (dateEl) dateEl.textContent = kachi.date || '-';
-
-  // Customer name cannot be changed: displayed as read-only
-  const custNameEl = document.getElementById('edit-kotiyan-cust-name');
-  if (custNameEl) custNameEl.textContent = row.customer || 'পাইকার';
-
-  // Only Bira and Rate are editable
-  const qtyInput = document.getElementById('edit-kotiyan-bira') as HTMLInputElement | null;
-  if (qtyInput) qtyInput.value = row.quantity !== '' && row.quantity !== undefined ? toBengaliNumber(row.quantity) : '';
-
-  const rateInput = document.getElementById('edit-kotiyan-rate') as HTMLInputElement | null;
-  if (rateInput) rateInput.value = row.rate !== '' && row.rate !== undefined ? toBengaliNumber(row.rate) : '';
-
-  const noteInput = document.getElementById('edit-kotiyan-reason') as HTMLInputElement | null;
-  if (noteInput) noteInput.value = row.note || '';
-
-  handleKotiyanEditCalc();
-
-  modal.classList.add('active');
-  setTimeout(() => {
-    if (qtyInput) qtyInput.focus();
-  }, 60);
+  kotiyanModalState = {
+    ...kotiyanModalState,
+    editRow: {
+      open: true,
+      kachiName: kachi.name,
+      date: kachi.date || '-',
+      // Customer name cannot be changed: displayed as read-only
+      customerName: row.customer || 'পাইকার',
+      // Only Bira and Rate are editable
+      qty: row.quantity !== '' && row.quantity !== undefined ? toBengaliNumber(row.quantity) : '',
+      rate: row.rate !== '' && row.rate !== undefined ? toBengaliNumber(row.rate) : '',
+      note: row.note || '',
+    },
+  };
+  invalidateView(KOTIYAN_MODAL_VIEW);
 }
 
 export function closeEditKotiyanRowModal(): void {
-  const modal = document.getElementById('modal-edit-kotiyan-row');
-  if (modal) modal.classList.remove('active');
+  kotiyanModalState = { ...kotiyanModalState, editRow: { ...kotiyanModalState.editRow, open: false } };
+  invalidateView(KOTIYAN_MODAL_VIEW);
   editingKotiyanKachiId = null;
   editingKotiyanRowId = null;
 }
 
+/** Kept for main.ts compatibility: the total is derived from modal state on every render. */
 export function handleKotiyanEditCalc(): void {
-  const qtyInput = document.getElementById('edit-kotiyan-bira') as HTMLInputElement | null;
-  const rateInput = document.getElementById('edit-kotiyan-rate') as HTMLInputElement | null;
-  const totalInput = document.getElementById('edit-kotiyan-total') as HTMLInputElement | null;
-
-  const rawQty = parseBengaliOrEnglishNumber(qtyInput?.value || '');
-  const rawRate = parseBengaliOrEnglishNumber(rateInput?.value || '');
-  const qty = typeof rawQty === 'number' ? rawQty : 0;
-  const rate = typeof rawRate === 'number' ? rawRate : 0;
-  const total = calculateRowTotal(qty, rate);
-
-  if (totalInput) {
-    totalInput.value = '৳ ' + toBengaliNumber(total.toLocaleString('en-US'));
-  }
+  invalidateView(KOTIYAN_MODAL_VIEW);
 }
 
 export function confirmEditKotiyanRow(): void {
@@ -5803,12 +5560,9 @@ export function confirmEditKotiyanRow(): void {
     return;
   }
 
-  const qtyInput = document.getElementById('edit-kotiyan-bira') as HTMLInputElement | null;
-  const rateInput = document.getElementById('edit-kotiyan-rate') as HTMLInputElement | null;
-  const noteInput = document.getElementById('edit-kotiyan-reason') as HTMLInputElement | null;
-
-  const rawQty = parseBengaliOrEnglishNumber(qtyInput?.value || '');
-  const rawRate = parseBengaliOrEnglishNumber(rateInput?.value || '');
+  const form = kotiyanModalState.editRow;
+  const rawQty = parseBengaliOrEnglishNumber(form.qty);
+  const rawRate = parseBengaliOrEnglishNumber(form.rate);
   const qty = typeof rawQty === 'number' ? rawQty : 0;
   const rate = typeof rawRate === 'number' ? rawRate : 0;
   const total = calculateRowTotal(qty, rate);
@@ -5820,7 +5574,7 @@ export function confirmEditKotiyanRow(): void {
     quantity: qty,
     rate: rate,
     total,
-    note: (noteInput?.value || '').trim()
+    note: form.note.trim()
   });
 
   if (res.success) {

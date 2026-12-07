@@ -17,7 +17,6 @@ export function runStorageDiagnostics() {
     'dainik_toka_cash_receipts_v1',
     'dainik_toka_cash_expenses_v1',
     'dainik_toka_kotiyans_v1',
-    'dainik_toka_audit_logs_v1',
     'dainik_toka_staff_list_v1',
     'dainik_toka_active_author_v1',
     'dainik_toka_sync_queue_v1'

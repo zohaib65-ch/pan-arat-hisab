@@ -1,36 +1,33 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { ArrowRight, Check, FileText, Lock, Pencil, X } from 'lucide-react';
 import { callGlobal } from '../../lib/globalActions';
 import { Button } from '../ui/button';
+import { Dialog, DialogContent, DialogFooter } from '../ui/dialog';
 import { Input } from '../ui/input';
+import { Label } from '../ui/label';
+import {
+  closeConfirmKotiyanModal,
+  closeCorrectKotiyanDateModal,
+  closeEditKotiyanRowModal,
+  confirmCorrectKotiyanDate,
+  confirmEditKotiyanRow,
+  finalizeKotiyan,
+  getKotiyanEditTotalText,
+  setCorrectKotiyanDateField,
+  setEditKotiyanRowField,
+} from './kotiyanManager';
+import { useKotiyanModalState } from './data/useKotiyanData';
 
 export function KotiyanModals() {
   return (
     <>
-      {/*  Modal: Confirm Kotiyan Finalization  */}
-    <div className={'modal-overlay p-4 inset-0 fixed bg-[rgba(15,23,42,0.45)] hidden items-center justify-center z-999 [&.active]:flex print:hidden!'} id={'confirm-kotiyan-modal'}>
-      <div className={'modal-box max-sm:max-h-[92vh] max-sm:overflow-y-auto p-5.5 bg-[#ffffff] rounded-lg [border:1px_solid_#e2e8f0] [box-shadow:0_10px_25px_-5px_rgba(0,0,0,0.15)] w-full max-w-115 [#customer-cash-memo-modal_&]:m-auto [#customer-cash-memo-modal_&]:w-full [#customer-cash-memo-modal_&]:max-w-145 [#customer-cash-memo-modal_&]:max-h-[85vh] [#customer-cash-memo-modal_&]:flex [#customer-cash-memo-modal_&]:flex-col [#customer-cash-memo-modal_&]:rounded-[10px] [#customer-cash-memo-modal_&]:bg-[#ffffff] [#customer-cash-memo-modal_&]:p-0!'} style={{maxWidth: "420px"}}>
-        <div className={'modal-header text-[18px] font-bold text-[#0f172a] mb-3.5 flex justify-between items-center [#customer-cash-memo-modal_&]:py-3.5 [#customer-cash-memo-modal_&]:px-4.5 [#customer-cash-memo-modal_&]:bg-[#f8fafc] [#customer-cash-memo-modal_&]:[border-bottom:1px_solid_#e2e8f0] not-print:[#add-kachi-modal_&]:text-[20px] not-print:[#edit-kachi-modal_&]:text-[20px] not-print:[#select-chalan-modal_&]:text-[20px] not-print:[#customer-cash-memo-modal_&&]:text-[20px]'}>
-          <span>দৈনিক খতিয়ান চূড়ান্তকরণ</span>
-          <Button variant="unstyled" size="none" className={'modal-close-x bg-transparent [border:none] text-[20px] text-[#94a3b8] cursor-pointer hover:text-[#0f172a]'} onClick={() => callGlobal("closeConfirmKotiyanModal")}><X size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /></Button>
-        </div>
-        <div className={'modal-body gap-3 mb-4.5 flex flex-col [#customer-cash-memo-modal_&]:py-3.5 [#customer-cash-memo-modal_&]:px-4.5 [#customer-cash-memo-modal_&]:overflow-y-auto not-print:[#select-chalan-modal_&_p]:text-[15.5px]! not-print:[#select-chalan-modal_&_p]:font-bold'}>
-          <div style={{fontSize: "34px", textAlign: "center", marginBottom: "12px"}}><Lock size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /></div>
-          <p id={'confirm-kotiyan-modal-msg'} style={{fontSize: "15.5px", color: "#0f172a", fontWeight: "700", textAlign: "center", lineHeight: "1.5", marginBottom: "8px"}}>
-            আপনি কি নির্বাচিত তারিখের খতিয়ান চূড়ান্ত করতে চান?
-          </p>
-          <p id={'confirm-kotiyan-modal-sub'} style={{fontSize: "13px", color: "#64748b", textAlign: "center", lineHeight: "1.4"}}>
-            চূড়ান্ত করার পর নির্বাচিত তারিখের সব পার্টির লেনদেন Official খতিয়ান হিসেবে সংরক্ষিত হবে। পূর্বের কোনো খতিয়ান পরিবর্তন বা ওভাররাইট হবে না।
-          </p>
-        </div>
-        <div className={'modal-footer gap-2.5 flex justify-end [#customer-cash-memo-modal_&]:py-3 [#customer-cash-memo-modal_&]:px-4.5 [#customer-cash-memo-modal_&]:bg-[#f8fafc] [#customer-cash-memo-modal_&]:[border-top:1px_solid_#e2e8f0]'} style={{gap: "10px"}}>
-          <Button variant="unstyled" size="none" className={'btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]'} style={{flex: "1", padding: "10px 16px", fontSize: "14px"}} onClick={() => callGlobal("closeConfirmKotiyanModal")}>বাতিল</Button>
-          <Button variant="unstyled" size="none" className={'btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]'} style={{flex: "1", padding: "10px 16px", fontSize: "14px", backgroundColor: "#0f172a"}} onClick={() => callGlobal("finalizeKotiyan")}>হ্যাঁ, চূড়ান্ত করুন</Button>
-        </div>
-      </div>
-    </div>
+      <ConfirmKotiyanModal />
+      <CorrectKotiyanDateModal />
+      <EditKotiyanRowModal />
 
+      {/* Multi-kachi modal: opened and filled by dashboard/adminDashboardManager.ts (keeps its element ids). */}
     {/*  Modal: Confirm Multi-Kachi Kotiyan Generation  */}
     <div className={'modal-overlay p-4 inset-0 fixed bg-[rgba(15,23,42,0.45)] hidden items-center justify-center z-999 [&.active]:flex print:hidden!'} id={'modal-confirm-multi-kachi-kotiyan'}>
       <div className={'modal-box max-sm:max-h-[92vh] max-sm:overflow-y-auto p-5.5 bg-[#ffffff] rounded-lg [border:1px_solid_#e2e8f0] [box-shadow:0_10px_25px_-5px_rgba(0,0,0,0.15)] w-full max-w-115 [#customer-cash-memo-modal_&]:m-auto [#customer-cash-memo-modal_&]:w-full [#customer-cash-memo-modal_&]:max-w-145 [#customer-cash-memo-modal_&]:max-h-[85vh] [#customer-cash-memo-modal_&]:flex [#customer-cash-memo-modal_&]:flex-col [#customer-cash-memo-modal_&]:rounded-[10px] [#customer-cash-memo-modal_&]:bg-[#ffffff] [#customer-cash-memo-modal_&]:p-0!'} style={{maxWidth: "620px", width: "95%"}}>
@@ -70,81 +67,164 @@ export function KotiyanModals() {
         </div>
       </div>
     </div>
+    </>
+  );
+}
 
-    <div className={'modal-overlay p-4 inset-0 fixed bg-[rgba(15,23,42,0.45)] hidden items-center justify-center z-999 [&.active]:flex print:hidden!'} id={'modal-correct-kotiyan-date'}>
-      <div className={'modal-box max-sm:max-h-[92vh] max-sm:overflow-y-auto p-5.5 bg-[#ffffff] rounded-lg [border:1px_solid_#e2e8f0] [box-shadow:0_10px_25px_-5px_rgba(0,0,0,0.15)] w-full max-w-115 [#customer-cash-memo-modal_&]:m-auto [#customer-cash-memo-modal_&]:w-full [#customer-cash-memo-modal_&]:max-w-145 [#customer-cash-memo-modal_&]:max-h-[85vh] [#customer-cash-memo-modal_&]:flex [#customer-cash-memo-modal_&]:flex-col [#customer-cash-memo-modal_&]:rounded-[10px] [#customer-cash-memo-modal_&]:bg-[#ffffff] [#customer-cash-memo-modal_&]:p-0!'} style={{maxWidth: "440px"}}>
-        <div className={'modal-header text-[18px] font-bold text-[#0f172a] mb-3.5 flex justify-between items-center [#customer-cash-memo-modal_&]:py-3.5 [#customer-cash-memo-modal_&]:px-4.5 [#customer-cash-memo-modal_&]:bg-[#f8fafc] [#customer-cash-memo-modal_&]:[border-bottom:1px_solid_#e2e8f0] not-print:[#add-kachi-modal_&]:text-[20px] not-print:[#edit-kachi-modal_&]:text-[20px] not-print:[#select-chalan-modal_&]:text-[20px] not-print:[#customer-cash-memo-modal_&&]:text-[20px]'}>
-          <span style={{color: "#14532d", fontWeight: "700"}}>খতিয়ান বাকি এন্ট্রির তারিখ সংশোধন</span>
-          <Button variant="unstyled" size="none" className={'modal-close-x bg-transparent [border:none] text-[20px] text-[#94a3b8] cursor-pointer hover:text-[#0f172a]'} onClick={() => callGlobal("closeCorrectKotiyanDateModal")}><X size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /></Button>
+function ModalHeader({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  return (
+    <div className="mb-3.5 flex items-center justify-between gap-2 text-lg font-bold text-slate-900">
+      {children}
+      <Button variant="ghost" size="icon" className="size-8 text-slate-400 hover:text-slate-900" onClick={onClose} aria-label="বন্ধ করুন">
+        <X className="size-5" aria-hidden />
+      </Button>
+    </div>
+  );
+}
+
+function Field({ id, label, required, optional, children }: { id: string; label: string; required?: boolean; optional?: boolean; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id} className="text-[13.5px] font-semibold">
+        {label} {required && <span className="text-red-500">*</span>}
+        {optional && <span className="text-xs font-normal text-slate-400">(ঐচ্ছিক)</span>}
+      </Label>
+      {children}
+    </div>
+  );
+}
+
+function ConfirmKotiyanModal() {
+  const { confirm } = useKotiyanModalState();
+  return (
+    <Dialog open={confirm.open} onOpenChange={() => closeConfirmKotiyanModal()}>
+      <DialogContent id="confirm-kotiyan-modal" className="max-w-115 print:hidden">
+        <ModalHeader onClose={() => closeConfirmKotiyanModal()}>
+          <span>দৈনিক খতিয়ান চূড়ান্তকরণ</span>
+        </ModalHeader>
+        <div className="flex flex-col gap-2 text-center">
+          <Lock className="mx-auto mb-2 size-8 text-slate-700" aria-hidden />
+          <p className="text-[15.5px] font-bold leading-normal text-slate-900">{confirm.message}</p>
+          <p className="text-[13px] leading-snug text-slate-500">{confirm.sub}</p>
         </div>
-        <div className={'modal-body gap-3 mb-4.5 flex flex-col [#customer-cash-memo-modal_&]:py-3.5 [#customer-cash-memo-modal_&]:px-4.5 [#customer-cash-memo-modal_&]:overflow-y-auto not-print:[#select-chalan-modal_&_p]:text-[15.5px]! not-print:[#select-chalan-modal_&_p]:font-bold'}>
-          <p style={{fontSize: "13px", color: "#475569", marginBottom: "12px", lineHeight: "1.4"}}>
-            খতিয়ান থেকে বাকি লেজারে ট্রান্সফার করা এন্ট্রিগুলোর হিসাবের তারিখ পরিবর্তন করতে পুরাতন ও নতুন তারিখ দিন:
+        <DialogFooter>
+          <Button variant="outline" onClick={() => closeConfirmKotiyanModal()}>
+            বাতিল
+          </Button>
+          <Button className="font-bold" onClick={() => finalizeKotiyan()}>
+            হ্যাঁ, চূড়ান্ত করুন
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CorrectKotiyanDateModal() {
+  const { correctDate } = useKotiyanModalState();
+  return (
+    <Dialog open={correctDate.open} onOpenChange={() => closeCorrectKotiyanDateModal()}>
+      <DialogContent id="modal-correct-kotiyan-date" className="max-w-115 print:hidden">
+        <ModalHeader onClose={() => closeCorrectKotiyanDateModal()}>
+          <span className="text-green-900">খতিয়ান বাকি এন্ট্রির তারিখ সংশোধন</span>
+        </ModalHeader>
+        <div className="flex flex-col gap-3">
+          <p className="text-[13px] leading-snug text-slate-600">
+            খতিয়ান থেকে বাকি লেজারে ট্রান্সফার করা এন্ট্রিগুলোর হিসাবের তারিখ পরিবর্তন করতে পুরাতন ও নতুন তারিখ দিন:
           </p>
-          <div className={'form-group gap-1.25 flex flex-col'}>
-            <label className={'modal-label text-[13.5px] font-semibold text-[#334155] not-print:[#add-kachi-modal_&]:text-[15.5px]! not-print:[#add-kachi-modal_&]:font-bold not-print:[#edit-kachi-modal_&]:text-[15.5px]! not-print:[#edit-kachi-modal_&]:font-bold not-print:[#customer-cash-memo-modal_&&]:text-[15.5px]! not-print:[#customer-cash-memo-modal_&&]:font-bold'} htmlFor={'correct-kotiyan-old-date'}>বর্তমান/পুরাতন তারিখ <span className={'req [.modal-label_&]:text-[#ef4444]'}>*</span></label>
-            <Input unstyled type={'text'} id={'correct-kotiyan-old-date'} className={'input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!'} placeholder={'যেমন: ০১ জানুয়ারি ২০২৬'} />
-          </div>
-          <div className={'form-group gap-1.25 flex flex-col'}>
-            <label className={'modal-label text-[13.5px] font-semibold text-[#334155] not-print:[#add-kachi-modal_&]:text-[15.5px]! not-print:[#add-kachi-modal_&]:font-bold not-print:[#edit-kachi-modal_&]:text-[15.5px]! not-print:[#edit-kachi-modal_&]:font-bold not-print:[#customer-cash-memo-modal_&&]:text-[15.5px]! not-print:[#customer-cash-memo-modal_&&]:font-bold'} htmlFor={'correct-kotiyan-new-date'}>সংশোধিত নতুন তারিখ <span className={'req [.modal-label_&]:text-[#ef4444]'}>*</span></label>
-            <Input unstyled type={'text'} id={'correct-kotiyan-new-date'} className={'input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!'} placeholder={'যেমন: ০২ জানুয়ারি ২০২৬'} />
-          </div>
+          <Field id="correct-kotiyan-old-date" label="বর্তমান/পুরাতন তারিখ" required>
+            <Input
+              id="correct-kotiyan-old-date"
+              value={correctDate.oldDate}
+              onChange={(e) => setCorrectKotiyanDateField('oldDate', e.currentTarget.value)}
+              placeholder="যেমন: ০১ জানুয়ারি ২০২৬"
+            />
+          </Field>
+          <Field id="correct-kotiyan-new-date" label="সংশোধিত নতুন তারিখ" required>
+            <Input
+              id="correct-kotiyan-new-date"
+              value={correctDate.newDate}
+              onChange={(e) => setCorrectKotiyanDateField('newDate', e.currentTarget.value)}
+              placeholder="যেমন: ০২ জানুয়ারি ২০২৬"
+            />
+          </Field>
         </div>
-        <div className={'modal-footer gap-2.5 flex justify-end [#customer-cash-memo-modal_&]:py-3 [#customer-cash-memo-modal_&]:px-4.5 [#customer-cash-memo-modal_&]:bg-[#f8fafc] [#customer-cash-memo-modal_&]:[border-top:1px_solid_#e2e8f0]'}>
-          <Button variant="unstyled" size="none" className={'btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]'} onClick={() => callGlobal("closeCorrectKotiyanDateModal")}>বাতিল</Button>
-          <Button variant="unstyled" size="none" className={'btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]'} onClick={() => callGlobal("confirmCorrectKotiyanDate")} style={{background: "#15803d", fontWeight: "700"}}>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => closeCorrectKotiyanDateModal()}>
+            বাতিল
+          </Button>
+          <Button className="font-bold" onClick={() => confirmCorrectKotiyanDate()}>
             তারিখ সংশোধন সংরক্ষণ করুন
           </Button>
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
-    {/*  ==============================================  */}
-    {/*  MODAL: Edit Kotiyan Row (Super Admin)           */}
-    {/*  ==============================================  */}
-    <div className={'modal-overlay p-4 inset-0 fixed bg-[rgba(15,23,42,0.45)] hidden items-center justify-center z-999 [&.active]:flex print:hidden!'} id={'modal-edit-kotiyan-row'}>
-      <div className={'modal-box max-sm:max-h-[92vh] max-sm:overflow-y-auto p-5.5 bg-[#ffffff] rounded-lg [border:1px_solid_#e2e8f0] [box-shadow:0_10px_25px_-5px_rgba(0,0,0,0.15)] w-full max-w-115 [#customer-cash-memo-modal_&]:m-auto [#customer-cash-memo-modal_&]:w-full [#customer-cash-memo-modal_&]:max-w-145 [#customer-cash-memo-modal_&]:max-h-[85vh] [#customer-cash-memo-modal_&]:flex [#customer-cash-memo-modal_&]:flex-col [#customer-cash-memo-modal_&]:rounded-[10px] [#customer-cash-memo-modal_&]:bg-[#ffffff] [#customer-cash-memo-modal_&]:p-0!'} style={{maxWidth: "480px"}}>
-        <div className={'modal-header text-[18px] font-bold text-[#0f172a] mb-3.5 flex justify-between items-center [#customer-cash-memo-modal_&]:py-3.5 [#customer-cash-memo-modal_&]:px-4.5 [#customer-cash-memo-modal_&]:bg-[#f8fafc] [#customer-cash-memo-modal_&]:[border-bottom:1px_solid_#e2e8f0] not-print:[#add-kachi-modal_&]:text-[20px] not-print:[#edit-kachi-modal_&]:text-[20px] not-print:[#select-chalan-modal_&]:text-[20px] not-print:[#customer-cash-memo-modal_&&]:text-[20px]'} style={{background: "#f0fdf4", borderBottom: "1.5px solid #86efac"}}>
-          <div style={{display: "flex", alignItems: "center", gap: "8px"}}>
-            <span style={{fontSize: "18px"}}><Pencil size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /></span>
-            <span style={{fontSize: "16px", fontWeight: "800", color: "#14532d"}}>খতিয়ান এন্ট্রি সম্পাদনা</span>
-          </div>
-          <Button variant="unstyled" size="none" className={'modal-close-x bg-transparent [border:none] text-[20px] text-[#94a3b8] cursor-pointer hover:text-[#0f172a]'} onClick={() => callGlobal("closeEditKotiyanRowModal")}><X size="1em" className="inline-block align-[-0.125em] shrink-0" aria-hidden="true" /></Button>
-        </div>
-        <div className={'modal-body gap-3 mb-4.5 flex flex-col [#customer-cash-memo-modal_&]:py-3.5 [#customer-cash-memo-modal_&]:px-4.5 [#customer-cash-memo-modal_&]:overflow-y-auto not-print:[#select-chalan-modal_&_p]:text-[15.5px]! not-print:[#select-chalan-modal_&_p]:font-bold'} style={{padding: "16px"}}>
-          <div id={'edit-kotiyan-info-chip'} style={{background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "6px", padding: "8px 12px", marginBottom: "12px", fontSize: "13px"}}>
-            <div>পাইকার: <strong id={'edit-kotiyan-cust-name'} style={{color: "#0f172a"}}>-</strong></div>
-            <div style={{color: "#64748b", fontSize: "12px", marginTop: "2px"}}>কাঁচি: <span id={'edit-kotiyan-kachi-name'}>-</span> • তারিখ: <span id={'edit-kotiyan-date'}>-</span></div>
-          </div>
-          <div className="max-sm:!grid-cols-1" style={{display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px"}}>
-            <div className={'form-group gap-1.25 flex flex-col'}>
-              <label className={'modal-label text-[13.5px] font-semibold text-[#334155] not-print:[#add-kachi-modal_&]:text-[15.5px]! not-print:[#add-kachi-modal_&]:font-bold not-print:[#edit-kachi-modal_&]:text-[15.5px]! not-print:[#edit-kachi-modal_&]:font-bold not-print:[#customer-cash-memo-modal_&&]:text-[15.5px]! not-print:[#customer-cash-memo-modal_&&]:font-bold'} htmlFor={'edit-kotiyan-bira'}>বিরা সংখ্যা <span className={'req [.modal-label_&]:text-[#ef4444]'}>*</span></label>
-              <Input unstyled type={'text'} id={'edit-kotiyan-bira'} className={'input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!'} onInput={() => callGlobal("handleKotiyanEditCalc")} style={{fontWeight: "700", fontSize: "15px"}} placeholder={'যেমন: ১০'} />
+function EditKotiyanRowModal() {
+  const { editRow } = useKotiyanModalState();
+  return (
+    <Dialog open={editRow.open} onOpenChange={() => closeEditKotiyanRowModal()}>
+      <DialogContent id="modal-edit-kotiyan-row" className="max-w-115 print:hidden">
+        <ModalHeader onClose={() => closeEditKotiyanRowModal()}>
+          <span className="inline-flex items-center gap-2 text-base font-extrabold text-green-900">
+            <Pencil className="size-4" aria-hidden /> খতিয়ান এন্ট্রি সম্পাদনা
+          </span>
+        </ModalHeader>
+        <div className="flex flex-col gap-2.5">
+          <div className="rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-[13px]">
+            <div>
+              পাইকার: <strong className="text-slate-900">{editRow.customerName}</strong>
             </div>
-            <div className={'form-group gap-1.25 flex flex-col'}>
-              <label className={'modal-label text-[13.5px] font-semibold text-[#334155] not-print:[#add-kachi-modal_&]:text-[15.5px]! not-print:[#add-kachi-modal_&]:font-bold not-print:[#edit-kachi-modal_&]:text-[15.5px]! not-print:[#edit-kachi-modal_&]:font-bold not-print:[#customer-cash-memo-modal_&&]:text-[15.5px]! not-print:[#customer-cash-memo-modal_&&]:font-bold'} htmlFor={'edit-kotiyan-rate'}>দর / রেট (৳) <span className={'req [.modal-label_&]:text-[#ef4444]'}>*</span></label>
-              <Input unstyled type={'text'} id={'edit-kotiyan-rate'} className={'input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!'} onInput={() => callGlobal("handleKotiyanEditCalc")} style={{fontWeight: "700", fontSize: "15px"}} placeholder={'যেমন: ৩০০'} />
+            <div className="mt-0.5 text-xs text-slate-500">
+              কাঁচি: <span>{editRow.kachiName}</span> • তারিখ: <span>{editRow.date}</span>
             </div>
           </div>
-          <div className={'form-group gap-1.25 flex flex-col'} style={{marginTop: "10px"}}>
-            <label className={'modal-label text-[13.5px] font-semibold text-[#334155] not-print:[#add-kachi-modal_&]:text-[15.5px]! not-print:[#add-kachi-modal_&]:font-bold not-print:[#edit-kachi-modal_&]:text-[15.5px]! not-print:[#edit-kachi-modal_&]:font-bold not-print:[#customer-cash-memo-modal_&&]:text-[15.5px]! not-print:[#customer-cash-memo-modal_&&]:font-bold'} htmlFor={'edit-kotiyan-total'}>মোট টাকা (৳) [স্বয়ংক্রিয় হিসাব = বীরা × দর]</label>
-            <Input unstyled type={'text'} id={'edit-kotiyan-total'} className={'input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!'} readOnly style={{fontWeight: "800", fontSize: "16px", background: "#f0fdf4", color: "#15803d", borderColor: "#86efac"}} />
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <Field id="edit-kotiyan-bira" label="বিরা সংখ্যা" required>
+              <Input
+                id="edit-kotiyan-bira"
+                inputMode="decimal"
+                autoFocus
+                className="text-[15px] font-bold"
+                value={editRow.qty}
+                onChange={(e) => setEditKotiyanRowField('qty', e.currentTarget.value)}
+                placeholder="যেমন: ১০"
+              />
+            </Field>
+            <Field id="edit-kotiyan-rate" label="দর / রেট (৳)" required>
+              <Input
+                id="edit-kotiyan-rate"
+                inputMode="decimal"
+                className="text-[15px] font-bold"
+                value={editRow.rate}
+                onChange={(e) => setEditKotiyanRowField('rate', e.currentTarget.value)}
+                placeholder="যেমন: ৩০০"
+              />
+            </Field>
           </div>
-          <div className={'form-group gap-1.25 flex flex-col'} style={{marginTop: "10px"}}>
-            <label className={'modal-label text-[13.5px] font-semibold text-[#334155] not-print:[#add-kachi-modal_&]:text-[15.5px]! not-print:[#add-kachi-modal_&]:font-bold not-print:[#edit-kachi-modal_&]:text-[15.5px]! not-print:[#edit-kachi-modal_&]:font-bold not-print:[#customer-cash-memo-modal_&&]:text-[15.5px]! not-print:[#customer-cash-memo-modal_&&]:font-bold'} htmlFor={'edit-kotiyan-reason'}>সম্পাদনার কারণ / অডিট নোট <span className={'opt [.modal-label_&]:text-[12px] [.modal-label_&]:text-[#94a3b8] [.modal-label_&]:font-normal'}>(ঐচ্ছিক)</span></label>
-            <Input unstyled type={'text'} id={'edit-kotiyan-reason'} className={'input-text py-1 px-1.5 w-full text-[13.5px] [font-family:inherit] [border:1px_solid_#cbd5e1] [&&]:rounded-sm text-[#1e293b] bg-[#ffffff] [outline:none] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] m-0! h-8.5! min-h-8.5! max-h-8.5! box-border! not-print:[#add-kachi-modal_&]:py-1.5! not-print:[#add-kachi-modal_&]:px-3! not-print:[#add-kachi-modal_&]:text-[16px]! not-print:[#add-kachi-modal_&]:h-10! not-print:[#add-kachi-modal_&]:min-h-10! not-print:[#add-kachi-modal_&]:max-h-10! not-print:[#edit-kachi-modal_&]:py-1.5! not-print:[#edit-kachi-modal_&]:px-3! not-print:[#edit-kachi-modal_&]:text-[16px]! not-print:[#edit-kachi-modal_&]:h-10! not-print:[#edit-kachi-modal_&]:min-h-10! not-print:[#edit-kachi-modal_&]:max-h-10! not-print:[#customer-cash-memo-modal_&&]:py-1.5! not-print:[#customer-cash-memo-modal_&&]:px-3! not-print:[#customer-cash-memo-modal_&&]:text-[16px]! not-print:[#customer-cash-memo-modal_&&]:h-10! not-print:[#customer-cash-memo-modal_&&]:min-h-10! not-print:[#customer-cash-memo-modal_&&]:max-h-10!'} placeholder={'যেমন: দর সংশোধন / ভুল বিরা এন্ট্রি সংশোধন'} />
-          </div>
+          <Field id="edit-kotiyan-total" label="মোট টাকা (৳) [স্বয়ংক্রিয় হিসাব = বীরা × দর]">
+            <Input id="edit-kotiyan-total" readOnly className="bg-slate-50 font-extrabold text-emerald-700" value={getKotiyanEditTotalText()} />
+          </Field>
+          <Field id="edit-kotiyan-reason" label="সম্পাদনার কারণ / অডিট নোট" optional>
+            <Input
+              id="edit-kotiyan-reason"
+              value={editRow.note}
+              onChange={(e) => setEditKotiyanRowField('note', e.currentTarget.value)}
+              placeholder="যেমন: দর সংশোধন / ভুল বিরা এন্ট্রি সংশোধন"
+            />
+          </Field>
         </div>
-        <div className={'modal-footer gap-2.5 flex justify-end [#customer-cash-memo-modal_&]:py-3 [#customer-cash-memo-modal_&]:px-4.5 [#customer-cash-memo-modal_&]:bg-[#f8fafc] [#customer-cash-memo-modal_&]:[border-top:1px_solid_#e2e8f0]'} style={{gap: "10px"}}>
-          <Button variant="unstyled" size="none" className={'btn btn-secondary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-semibold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_transparent] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#ffffff] text-[#334155] [&&]:border-[#cbd5e1] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#f8fafc] hover:[&&]:border-[#94a3b8]'} onClick={() => callGlobal("closeEditKotiyanRowModal")}>বাতিল</Button>
-          <Button variant="unstyled" size="none" className={'btn btn-primary py-2 px-3.5 gap-1.5 inline-flex items-center justify-center text-[13.5px] font-bold rounded-md cursor-pointer [transition:background-color_0.15s_ease,border-color_0.15s_ease,color_0.15s_ease,box-shadow_0.15s_ease] [border:1px_solid_#14532d] [font-family:inherit] whitespace-nowrap min-h-9 bg-[#166534] text-[#ffffff] [.chalan-prep-actions_&]:py-1.75! [.chalan-prep-actions_&]:px-3.25! [.chalan-prep-actions_&]:text-[13.5px]! [.chalan-prep-actions_&]:font-bold! [.chalan-prep-actions_&]:min-h-9 [.chalan-prep-actions_&]:rounded-md max-lg:[.chalan-prep-actions_&]:py-2.25! max-lg:[.chalan-prep-actions_&]:px-3.75! max-lg:[.chalan-prep-actions_&]:text-[14.5px]! max-lg:[.chalan-prep-actions_&]:min-h-10.5 print:hidden! not-print:[#add-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#add-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#edit-kachi-modal_.modal-footer_&]:text-[15px] not-print:[#edit-kachi-modal_.modal-footer_&]:min-h-10 not-print:[#select-chalan-modal_.modal-footer_&]:text-[15px] not-print:[#select-chalan-modal_.modal-footer_&]:min-h-10 not-print:[#customer-cash-memo-modal_.modal-footer_&&]:text-[15px] not-print:[#customer-cash-memo-modal_.modal-footer_&&]:min-h-10 hover:bg-[#14532d] hover:border-[#14532d]'} onClick={() => callGlobal("confirmEditKotiyanRow")} style={{backgroundColor: "#15803d", fontWeight: "700"}}>সংরক্ষণ করুন</Button>
-        </div>
-      </div>
-    </div>
-
-    {/*  ==============================================  */}
-    {/*  MODAL: Restore Confirm Modal                    */}
-    {/*  ==============================================  */}
-    </>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => closeEditKotiyanRowModal()}>
+            বাতিল
+          </Button>
+          <Button className="font-bold" onClick={() => confirmEditKotiyanRow()}>
+            সংরক্ষণ করুন
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -281,10 +281,6 @@ async function visibleJson(arotId: string, user: ArotUserPublic, rec: StoredReco
   if (def.owned === 'byKachiKey') {
     return (await kachiVisibleTo(arotId, user, rec.rid)) ? rec.json : null;
   }
-  if (def.owned === 'auditActor') {
-    const log = JSON.parse(rec.json) as Obj;
-    return log.userId === user.userId ? rec.json : null;
-  }
   return rec.json;
 }
 

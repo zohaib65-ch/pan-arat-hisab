@@ -198,6 +198,7 @@ class CloudStateSync {
         initialSyncDone: true,
       });
     } catch (err) {
+      console.warn('[CloudSync] sync cycle failed:', err);
       this.emit({
         syncing: false,
         lastError: err instanceof Error ? err.message : String(err),
@@ -214,7 +215,7 @@ class CloudStateSync {
       const res = await authService.fetchWithAuth(
         `/api/arots/${encodeURIComponent(arotId)}/state?since=${meta.rev}`
       );
-      if (!res.ok) throw new Error(`Cloud pull failed (${res.status})`);
+      if (!res.ok) throw new Error(`Cloud pull failed (HTTP ${res.status})${await readServerError(res)}`);
       const data = (await res.json()) as { rev: number; records: CloudRecord[]; hasMore: boolean };
       if (this.arotId !== arotId) return;
       await this.applyRemote(data.records || []);
@@ -343,7 +344,7 @@ class CloudStateSync {
           items: sending.map(({ section, id, json, deleted, baseRev }) => ({ section, id, json, deleted, baseRev })),
         }),
       });
-      if (!res.ok) throw new Error(`Cloud push failed (${res.status})`);
+      if (!res.ok) throw new Error(`Cloud push failed (HTTP ${res.status})${await readServerError(res)}`);
       const data = (await res.json()) as { results: CloudPushResult[] };
       if (this.arotId !== arotId) return;
       if (await this.handlePushResults(sending, data.results || [])) again = true;
@@ -430,3 +431,13 @@ class CloudStateSync {
 }
 
 export const cloudStateSync = new CloudStateSync();
+
+/** Server's own error text (if any) so the status modal shows why a sync failed. */
+async function readServerError(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as { error?: string };
+    return body?.error ? `: ${body.error}` : '';
+  } catch {
+    return '';
+  }
+}

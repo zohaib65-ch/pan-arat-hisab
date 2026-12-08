@@ -1132,7 +1132,7 @@ export function renderChalanPrintCopies(
     );
 
     multiPagesHtml += `
-      <div class="chalan-print-page-wrapper print:[body.is-printing-chalan_&]:my-0! print:[body.is-printing-chalan_&]:mx-auto! print:[body.is-printing-chalan_&]:grid! print:[body.is-printing-chalan_&]:grid-cols-[minmax(0,60fr)_auto_minmax(0,40fr)]! print:[body.is-printing-chalan_&]:gap-x-[1.2mm]! print:[body.is-printing-chalan_&]:w-full! print:[body.is-printing-chalan_&]:max-w-[207mm]! print:[body.is-printing-chalan_&]:h-[294.5mm]! print:[body.is-printing-chalan_&]:max-h-[294.5mm]! print:[body.is-printing-chalan_&]:overflow-hidden! print:[body.is-printing-chalan_&]:[page-break-after:always]! print:[body.is-printing-chalan_&]:break-after-page! print:[#view-chalan.active_&]:my-0! print:[#view-chalan.active_&]:mx-auto! print:[#view-chalan.active_&]:grid! print:[#view-chalan.active_&]:grid-cols-[minmax(0,60fr)_auto_minmax(0,40fr)]! print:[#view-chalan.active_&]:gap-x-[1.2mm]! print:[#view-chalan.active_&]:w-full! print:[#view-chalan.active_&]:max-w-[207mm]! print:[#view-chalan.active_&]:h-[294.5mm]! print:[#view-chalan.active_&]:max-h-[294.5mm]! print:[#view-chalan.active_&]:overflow-hidden! print:[#view-chalan.active_&]:[page-break-after:always]! print:[#view-chalan.active_&]:break-after-page! print:[body.is-printing-chalan_&:last-child]:[page-break-after:avoid]! print:[body.is-printing-chalan_&:last-child]:break-after-avoid! print:[#view-chalan.active_&:last-child]:[page-break-after:avoid]! print:[#view-chalan.active_&:last-child]:break-after-avoid!">
+      <div class="chalan-print-page-wrapper print:[body.is-printing-chalan_&]:my-0! print:[body.is-printing-chalan_&]:mx-auto! print:[body.is-printing-chalan_&]:grid! print:[body.is-printing-chalan_&]:grid-cols-[minmax(0,60fr)_auto_minmax(0,40fr)]! print:[body.is-printing-chalan_&]:gap-x-[6mm]! print:[body.is-printing-chalan_&]:w-full! print:[body.is-printing-chalan_&]:max-w-none! print:[body.is-printing-chalan_&]:p-[6mm]! print:[body.is-printing-chalan_&]:h-screen! print:[body.is-printing-chalan_&]:max-h-screen! print:[body.is-printing-chalan_&]:overflow-hidden! print:[body.is-printing-chalan_&]:[page-break-after:always]! print:[body.is-printing-chalan_&]:break-after-page! print:[#view-chalan.active_&]:my-0! print:[#view-chalan.active_&]:mx-auto! print:[#view-chalan.active_&]:grid! print:[#view-chalan.active_&]:grid-cols-[minmax(0,60fr)_auto_minmax(0,40fr)]! print:[#view-chalan.active_&]:gap-x-[6mm]! print:[#view-chalan.active_&]:w-full! print:[#view-chalan.active_&]:max-w-none! print:[#view-chalan.active_&]:p-[6mm]! print:[#view-chalan.active_&]:h-screen! print:[#view-chalan.active_&]:max-h-screen! print:[#view-chalan.active_&]:overflow-hidden! print:[#view-chalan.active_&]:[page-break-after:always]! print:[#view-chalan.active_&]:break-after-page! print:[body.is-printing-chalan_&:last-child]:[page-break-after:avoid]! print:[body.is-printing-chalan_&:last-child]:break-after-avoid! print:[#view-chalan.active_&:last-child]:[page-break-after:avoid]! print:[#view-chalan.active_&:last-child]:break-after-avoid!">
         <div class="chalan-print-copy print:[body.is-printing-chalan_&]:w-full! print:[body.is-printing-chalan_&]:h-full! print:[body.is-printing-chalan_&]:min-w-0! print:[body.is-printing-chalan_&]:flex! print:[body.is-printing-chalan_&]:flex-col! print:[#view-chalan.active_&]:w-full! print:[#view-chalan.active_&]:h-full! print:[#view-chalan.active_&]:min-w-0! print:[#view-chalan.active_&]:flex! print:[#view-chalan.active_&]:flex-col!">${copy1Html}</div>
         <div class="chalan-print-divider"><span class="chalan-print-scissors">${icon('scissors')}</span></div>
         <div class="chalan-print-copy print:[body.is-printing-chalan_&]:w-full! print:[body.is-printing-chalan_&]:h-full! print:[body.is-printing-chalan_&]:min-w-0! print:[body.is-printing-chalan_&]:flex! print:[body.is-printing-chalan_&]:flex-col! print:[#view-chalan.active_&]:w-full! print:[#view-chalan.active_&]:h-full! print:[#view-chalan.active_&]:min-w-0! print:[#view-chalan.active_&]:flex! print:[#view-chalan.active_&]:flex-col!">${copy2Html}</div>
@@ -2638,9 +2638,11 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
+    /* One even margin everywhere: the page edges AND both sides of the cut line get the same
+       white space, so after cutting along the scissors line each copy has an equal border. */
     @page {
       size: A4 portrait;
-      margin: 1mm 1.5mm;
+      margin: 6mm;
     }
     * {
       box-sizing: border-box;
@@ -2666,7 +2668,7 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
       margin: 0 auto;
       display: grid;
       grid-template-columns: minmax(0, 60fr) auto minmax(0, 40fr);
-      column-gap: 1.2mm;
+      column-gap: 6mm;
       align-items: stretch;
       box-sizing: border-box;
       overflow: hidden;
@@ -2681,13 +2683,18 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
       .chalan-screen-toolbar, .no-print {
         display: none !important;
       }
+      /* Fill the printable area (inside the 6mm @page margin) exactly, whatever paper the printer uses. */
       .chalan-print-page {
         width: 100% !important;
-        max-width: 207mm !important;
-        height: 294.5mm !important;
-        max-height: 294.5mm !important;
-        margin: 0 auto !important;
+        max-width: none !important;
+        height: 100vh !important;
+        max-height: 100vh !important;
+        margin: 0 !important;
+        padding: 0 !important;
         box-shadow: none !important;
+      }
+      .chalan-copy {
+        max-height: none !important;
       }
       .chalan-print-page:last-child {
         page-break-after: avoid !important;
@@ -3737,7 +3744,24 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
   </div>
   ${pagesHtml}
   <script>
+    // Shrink the arot name until it fits its copy, so long names are never clipped.
+    function fitChalanTitles() {
+      document.querySelectorAll('.chalan-title-text').forEach(function(el) {
+        el.style.display = 'inline-block';
+        el.style.overflow = 'hidden';
+        var size = parseFloat(getComputedStyle(el).fontSize);
+        while (el.scrollWidth > el.clientWidth + 0.5 && size > 10) {
+          size -= 0.5;
+          el.style.setProperty('font-size', size + 'px', 'important');
+        }
+        // small safety step: the last Bengali glyph can overhang its box
+        if (size > 10) el.style.setProperty('font-size', (size - 1) + 'px', 'important');
+      });
+    }
+    window.addEventListener('beforeprint', fitChalanTitles);
     window.addEventListener('load', function() {
+      fitChalanTitles();
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitChalanTitles);
       setTimeout(function() {
         window.focus();
         window.print();

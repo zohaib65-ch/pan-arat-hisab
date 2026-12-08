@@ -1132,7 +1132,7 @@ export function renderChalanPrintCopies(
     );
 
     multiPagesHtml += `
-      <div class="chalan-print-page-wrapper print:[body.is-printing-chalan_&]:my-0! print:[body.is-printing-chalan_&]:mx-auto! print:[body.is-printing-chalan_&]:grid! print:[body.is-printing-chalan_&]:grid-cols-[minmax(0,60fr)_auto_minmax(0,40fr)]! print:[body.is-printing-chalan_&]:gap-x-[6mm]! print:[body.is-printing-chalan_&]:w-full! print:[body.is-printing-chalan_&]:max-w-none! print:[body.is-printing-chalan_&]:p-[6mm]! print:[body.is-printing-chalan_&]:h-screen! print:[body.is-printing-chalan_&]:max-h-screen! print:[body.is-printing-chalan_&]:overflow-hidden! print:[body.is-printing-chalan_&]:[page-break-after:always]! print:[body.is-printing-chalan_&]:break-after-page! print:[#view-chalan.active_&]:my-0! print:[#view-chalan.active_&]:mx-auto! print:[#view-chalan.active_&]:grid! print:[#view-chalan.active_&]:grid-cols-[minmax(0,60fr)_auto_minmax(0,40fr)]! print:[#view-chalan.active_&]:gap-x-[6mm]! print:[#view-chalan.active_&]:w-full! print:[#view-chalan.active_&]:max-w-none! print:[#view-chalan.active_&]:p-[6mm]! print:[#view-chalan.active_&]:h-screen! print:[#view-chalan.active_&]:max-h-screen! print:[#view-chalan.active_&]:overflow-hidden! print:[#view-chalan.active_&]:[page-break-after:always]! print:[#view-chalan.active_&]:break-after-page! print:[body.is-printing-chalan_&:last-child]:[page-break-after:avoid]! print:[body.is-printing-chalan_&:last-child]:break-after-avoid! print:[#view-chalan.active_&:last-child]:[page-break-after:avoid]! print:[#view-chalan.active_&:last-child]:break-after-avoid!">
+      <div class="chalan-print-page-wrapper print:[body.is-printing-chalan_&]:my-0! print:[body.is-printing-chalan_&]:mx-auto! print:[body.is-printing-chalan_&]:grid! print:[body.is-printing-chalan_&]:grid-cols-[minmax(0,60fr)_auto_minmax(0,40fr)]! print:[body.is-printing-chalan_&]:gap-x-[6mm]! print:[body.is-printing-chalan_&]:w-full! print:[body.is-printing-chalan_&]:max-w-none! print:[body.is-printing-chalan_&]:p-[6mm]! print:[body.is-printing-chalan_&]:h-[279mm]! print:[body.is-printing-chalan_&]:max-h-[279mm]! print:[body.is-printing-chalan_&]:overflow-hidden! print:[body.is-printing-chalan_&]:[page-break-after:always]! print:[body.is-printing-chalan_&]:break-after-page! print:[#view-chalan.active_&]:my-0! print:[#view-chalan.active_&]:mx-auto! print:[#view-chalan.active_&]:grid! print:[#view-chalan.active_&]:grid-cols-[minmax(0,60fr)_auto_minmax(0,40fr)]! print:[#view-chalan.active_&]:gap-x-[6mm]! print:[#view-chalan.active_&]:w-full! print:[#view-chalan.active_&]:max-w-none! print:[#view-chalan.active_&]:p-[6mm]! print:[#view-chalan.active_&]:h-[279mm]! print:[#view-chalan.active_&]:max-h-[279mm]! print:[#view-chalan.active_&]:overflow-hidden! print:[#view-chalan.active_&]:[page-break-after:always]! print:[#view-chalan.active_&]:break-after-page! print:[body.is-printing-chalan_&:last-child]:[page-break-after:avoid]! print:[body.is-printing-chalan_&:last-child]:break-after-avoid! print:[#view-chalan.active_&:last-child]:[page-break-after:avoid]! print:[#view-chalan.active_&:last-child]:break-after-avoid!">
         <div class="chalan-print-copy print:[body.is-printing-chalan_&]:w-full! print:[body.is-printing-chalan_&]:h-full! print:[body.is-printing-chalan_&]:min-w-0! print:[body.is-printing-chalan_&]:flex! print:[body.is-printing-chalan_&]:flex-col! print:[#view-chalan.active_&]:w-full! print:[#view-chalan.active_&]:h-full! print:[#view-chalan.active_&]:min-w-0! print:[#view-chalan.active_&]:flex! print:[#view-chalan.active_&]:flex-col!">${copy1Html}</div>
         <div class="chalan-print-divider"><span class="chalan-print-scissors">${icon('scissors')}</span></div>
         <div class="chalan-print-copy print:[body.is-printing-chalan_&]:w-full! print:[body.is-printing-chalan_&]:h-full! print:[body.is-printing-chalan_&]:min-w-0! print:[body.is-printing-chalan_&]:flex! print:[body.is-printing-chalan_&]:flex-col! print:[#view-chalan.active_&]:w-full! print:[#view-chalan.active_&]:h-full! print:[#view-chalan.active_&]:min-w-0! print:[#view-chalan.active_&]:flex! print:[#view-chalan.active_&]:flex-col!">${copy2Html}</div>
@@ -2651,11 +2651,14 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
       -webkit-print-color-adjust: exact !important;
       print-color-adjust: exact !important;
     }
+    /* Fixed mm box that fits inside both A4 and Letter (279mm tall) after the 6mm @page margin, so the
+       chalan is always one sheet whatever paper the phone/printer picks. Never vh: Android Chrome
+       resolves vh against the screen, not the paper, which pushed the chalan onto a second page. */
     .chalan-print-page {
-      width: 100%;
-      max-width: 207mm;
-      height: 294.5mm;
-      max-height: 294.5mm;
+      width: 198mm;
+      max-width: 100%;
+      height: 267mm;
+      max-height: 267mm;
       margin: 0 auto;
       display: grid;
       grid-template-columns: minmax(0, 60fr) auto minmax(0, 40fr);
@@ -2678,8 +2681,8 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
       .chalan-print-page {
         width: 100% !important;
         max-width: none !important;
-        height: 100vh !important;
-        max-height: 100vh !important;
+        height: 267mm !important;
+        max-height: 267mm !important;
         margin: 0 !important;
         padding: 0 !important;
         box-shadow: none !important;
@@ -3724,6 +3727,13 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
     .chalan-tool-btn-close:hover {
       background: #cbd5e1;
     }
+    /* Compact copies: the border hugs the content (no long empty box) and both copies sit
+       vertically centred on the sheet; the dashed cut line still runs the full height. */
+    .chalan-print-page { align-items: center !important; }
+    .chalan-copy { height: auto !important; }
+    .chalan-copy-content { height: 100% !important; min-height: 0 !important; }
+    .chalan-empty-space { flex: 0 0 3mm !important; }
+    .chalan-vertical-divider { align-self: stretch !important; }
   </style>
 </head>
 <body>
@@ -3745,6 +3755,7 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
     // Shrink the arot name until it fits its copy, so long names are never clipped.
     function fitChalanTitles() {
       document.querySelectorAll('.chalan-title-text').forEach(function(el) {
+        el.style.removeProperty('font-size');
         el.style.display = 'inline-block';
         el.style.overflow = 'hidden';
         var size = parseFloat(getComputedStyle(el).fontSize);
@@ -3756,10 +3767,49 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
         if (size > 10) el.style.setProperty('font-size', (size - 1) + 'px', 'important');
       });
     }
+    // Make the numbers as big as the copy allows: the header already spans the full width, so only the
+    // rows table, the korton box and the totals are zoomed, until the copy would overflow.
+    function fitChalanCopies() {
+      document.querySelectorAll('.chalan-copy').forEach(function(c) { c.style.removeProperty('height'); });
+      fitChalanTitles();
+      document.querySelectorAll('.chalan-copy-content').forEach(function(content) {
+        var parts = content.querySelectorAll('.chalan-body-split, .chalan-table-wrap, .chalan-bottom-section');
+        var targets = Array.prototype.filter.call(parts, function(el) {
+          return !(el.parentElement && el.parentElement.closest('.chalan-body-split'));
+        });
+        if (!targets.length) return;
+        function apply(z) { targets.forEach(function(el) { el.style.zoom = String(z); }); }
+        var copy = content.closest('.chalan-copy');
+        var page = content.closest('.chalan-print-page');
+        function fits() {
+          if (copy && page && copy.scrollHeight > page.clientHeight - 2) return false;
+          return targets.every(function(el) {
+            var all = [el].concat(Array.prototype.slice.call(el.querySelectorAll('*')));
+            return all.every(function(c) { return !c.clientWidth || c.scrollWidth <= c.clientWidth + 1; });
+          });
+        }
+        // Binary search the zoom; it may also go below 1 when a long chalan would not fit otherwise.
+        var lo = 0.5, hi = 2;
+        for (var i = 0; i < 14; i++) {
+          var mid = (lo + hi) / 2;
+          apply(mid);
+          if (fits()) lo = mid; else hi = mid;
+        }
+        apply(lo * 0.98);
+      });
+      // Give both copies of a sheet the same height so they line up after cutting.
+      document.querySelectorAll('.chalan-print-page').forEach(function(pg) {
+        var copies = pg.querySelectorAll('.chalan-copy');
+        copies.forEach(function(c) { c.style.removeProperty('height'); });
+        var h = 0;
+        copies.forEach(function(c) { h = Math.max(h, c.offsetHeight); });
+        copies.forEach(function(c) { c.style.setProperty('height', h + 'px', 'important'); });
+      });
+    }
     window.addEventListener('beforeprint', fitChalanTitles);
     window.addEventListener('load', function() {
-      fitChalanTitles();
-      if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitChalanTitles);
+      fitChalanCopies();
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitChalanCopies);
       setTimeout(function() {
         window.focus();
         window.print();

@@ -53,7 +53,10 @@ export async function authenticateRequest(
       response: NextResponse.json({ ok: false, error: 'অননুমোদিত: লগইন সেশন প্রয়োজন।' }, { status: 401 }),
     };
   }
-  const result = authStore.authenticateToken(token);
+  let result = authStore.authenticateToken(token);
+  if (!result.ok && (await authStore.loadSessionFromMongo(token))) {
+    result = authStore.authenticateToken(token);
+  }
   if (!result.ok || !result.session || !result.user) {
     return {
       ok: false,

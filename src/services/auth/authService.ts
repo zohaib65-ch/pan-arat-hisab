@@ -414,7 +414,19 @@ class AuthService {
       return false;
     }
     try {
-      const res = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${stored.token}` } });
+      // Retry transient failures (cold start, flaky mobile network) so a hiccup does not log the user out;
+      // only a real 401/403 from the server ends the session.
+      let res: Response | null = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          res = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${stored.token}` } });
+          if (res.ok || res.status === 401 || res.status === 403) break;
+        } catch {
+          res = null;
+        }
+        await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+      }
+      if (!res) return false;
       const data = res.ok ? await res.json() : null;
       if (!data?.ok || !data.user) {
         if (res.status === 401 || res.status === 403) writeStoredSession(null);
@@ -429,9 +441,15 @@ class AuthService {
         expiresAt: data.expiresAt || stored.expiresAt,
       };
       this.session = restored;
+      writeStoredSession(restored); // keep the refreshed user/expiry for the next visit
       const workspace = restored.user.role === 'platform_super_admin' ? restored.inspectedArot : restored.arot;
       if (workspace && this.workspaceSwitchHandler) {
-        await this.workspaceSwitchHandler(workspace.arotId, workspace, restored.user.role === 'platform_super_admin' ? restored.inspectionReadOnly : false);
+        try {
+          await this.workspaceSwitchHandler(workspace.arotId, workspace, restored.user.role === 'platform_super_admin' ? restored.inspectionReadOnly : false);
+        } catch (err) {
+          // a workspace loading problem is not an auth failure: stay logged in
+          console.warn('[Auth] workspace restore failed:', err);
+        }
       }
       this.notifyListeners();
       return true;

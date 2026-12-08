@@ -53,7 +53,7 @@ interface AuthRegistryData {
   sessions: Record<string, ServerSessionRecord>;
 }
 
-const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days: users stay logged in until they log out
 
 // Session signing secret from env with ephemeral secure fallback (shared across Next.js route chunks)
 const globalForAuth = globalThis as typeof globalThis & {
@@ -178,6 +178,8 @@ export class AuthStore {
   private hydratedArots = new Set<string>();
   private arotBundlesCache = new Map<string, Record<string, unknown>>();
   private lastMongoSyncPromise: Promise<void> = Promise.resolve();
+  /** Session ids loaded from MongoDB at the last hydration (to tell revoked sessions from unseen ones). */
+  private hydratedSessionIds = new Set<string>();
 
   constructor(customDataDir?: string) {
     const baseDir = resolveWritableDataRoot(customDataDir);
@@ -338,8 +340,16 @@ export class AuthStore {
       if (sessionOps.length) await sessionsCol.bulkWrite(sessionOps, { ordered: false });
       const activeIds = sessions.map((sess) => sess.sessionId);
       if (firstSync) {
-        // First write of this process: also drop sessions that only exist in MongoDB (expired/revoked).
-        await sessionsCol.deleteMany(activeIds.length ? { sessionId: { $nin: activeIds } } : {});
+        // First write of this process: drop only expired sessions and the ones this process saw at
+        // hydration and has since revoked. Never "everything not in memory": another server instance
+        // may have just issued a session this one has not loaded yet (that logged people out).
+        const active = new Set(activeIds);
+        const revoked = [...this.hydratedSessionIds].filter((id) => !active.has(id));
+        await sessionsCol.deleteMany(
+          revoked.length
+            ? { $or: [{ expiresAt: { $lte: Date.now() } }, { sessionId: { $in: revoked } }] }
+            : { expiresAt: { $lte: Date.now() } },
+        );
       } else {
         const removed = [...written.keys()]
           .filter((k) => k.startsWith('s:') && !next.has(k))
@@ -382,6 +392,7 @@ export class AuthStore {
               sessionsMap[s.sessionId] = s;
             }
           }
+          this.hydratedSessionIds = new Set(Object.keys(sessionsMap));
           this.registry = {
             version: this.registry.version || 1,
             arots: arots.length > 0 ? arots : this.registry.arots,
@@ -643,6 +654,30 @@ export class AuthStore {
       arot,
       expiresAt: new Date(expMs).toISOString(),
     };
+  }
+
+  /**
+   * A valid token whose session is not in memory yet (issued by another server instance after this
+   * one hydrated): load that one session from MongoDB. Returns true when it was found and is live.
+   */
+  public async loadSessionFromMongo(token: string): Promise<boolean> {
+    if (!isMongoConfigured()) return false;
+    const verified = verifySignedToken(token);
+    if (!verified || this.registry.sessions[verified.sid]) return false;
+    try {
+      const db = await getMongoDb();
+      if (!db) return false;
+      const sess = await db
+        .collection<ServerSessionRecord>('sessions')
+        .findOne({ sessionId: verified.sid }, { projection: { _id: 0 } });
+      if (!sess || sess.userId !== verified.uid || sess.expiresAt <= Date.now()) return false;
+      this.registry.sessions[sess.sessionId] = sess;
+      this.hydratedSessionIds.add(sess.sessionId);
+      return true;
+    } catch (err) {
+      console.warn('[AuthStore/MongoDB] session lookup warning:', err);
+      return false;
+    }
   }
 
   public authenticateToken(token: string): {

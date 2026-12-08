@@ -2480,16 +2480,7 @@ export function buildSingleCopyHtml(
             <span class="grand-total-val print:[#view-kotiyan.active_&]:text-[32px]! print:[#view-kotiyan.active_&]:font-extrabold! print:[#view-kotiyan.active_&]:text-[#ffffff]! print:[body.is-printing-kotiyan_&]:text-[32px]! print:[body.is-printing-kotiyan_&]:font-extrabold! print:[body.is-printing-kotiyan_&]:text-[#ffffff]! print:[#view-kotiyan.active_.kotiyan-print-container.paper-a3_&]:text-[27.5px]! print:[body.is-printing-kotiyan_.kotiyan-print-container.paper-a3_&]:text-[27.5px]! print:text-[16.8px]! print:text-[#ffffff]! print:font-black! print:whitespace-nowrap!">${formatPrintNumberBengali(sorbomot)}</span>
           </div>
         </div>
-        <div class="chalan-signatures print:flex! print:justify-between! print:items-end! print:pt-0.5! print:mt-1.75! print:[page-break-inside:avoid]! print:break-inside-avoid! print:w-full!">
-          <div class="chalan-sig-box print:text-center! print:w-[44%]!">
-            <div class="chalan-sig-line"></div>
-            <div class="chalan-sig-label print:[#view-chalan.active_&]:text-[11.5px]! print:[#view-chalan.active_&]:font-bold! print:[#view-chalan.active_&]:text-[#166534]! print:[body.is-printing-chalan_&]:text-[11.5px]! print:[body.is-printing-chalan_&]:font-bold! print:[body.is-printing-chalan_&]:text-[#166534]!">গ্রহীতার স্বাক্ষর</div>
-          </div>
-          <div class="chalan-sig-box print:text-center! print:w-[44%]!">
-            <div class="chalan-sig-line"></div>
-            <div class="chalan-sig-label print:[#view-chalan.active_&]:text-[11.5px]! print:[#view-chalan.active_&]:font-bold! print:[#view-chalan.active_&]:text-[#166534]! print:[body.is-printing-chalan_&]:text-[11.5px]! print:[body.is-printing-chalan_&]:font-bold! print:[body.is-printing-chalan_&]:text-[#166534]!">আড়ৎদারের স্বাক্ষর</div>
-          </div>
-        </div>
+        <div class="chalan-writing-space print:block! print:h-[18mm]! print:w-full!" aria-hidden="true"></div>
         <div class="chalan-print-footer print:[#view-chalan.active_&]:gap-0! print:[#view-chalan.active_&]:w-full! print:[#view-chalan.active_&]:box-border! print:[#view-chalan.active_&]:text-center! print:[#view-chalan.active_&]:mt-0.5! print:[#view-chalan.active_&]:pt-[1.5px]! print:[#view-chalan.active_&]:[border-top:1px_dashed_#cbd5e1]! print:[#view-chalan.active_&]:flex! print:[#view-chalan.active_&]:flex-col! print:[#view-chalan.active_&]:items-center! print:[#view-chalan.active_&]:justify-center! print:[#view-chalan.active_&]:shrink-0! print:[#view-chalan.active_&]:relative! print:[#view-chalan.active_&]:-top-0.75! print:[#view-chalan.active_&]:z-2! print:[body.is-printing-chalan_&]:gap-0! print:[body.is-printing-chalan_&]:w-full! print:[body.is-printing-chalan_&]:box-border! print:[body.is-printing-chalan_&]:text-center! print:[body.is-printing-chalan_&]:mt-0.5! print:[body.is-printing-chalan_&]:pt-[1.5px]! print:[body.is-printing-chalan_&]:[border-top:1px_dashed_#cbd5e1]! print:[body.is-printing-chalan_&]:flex! print:[body.is-printing-chalan_&]:flex-col! print:[body.is-printing-chalan_&]:items-center! print:[body.is-printing-chalan_&]:justify-center! print:[body.is-printing-chalan_&]:shrink-0! print:[body.is-printing-chalan_&]:relative! print:[body.is-printing-chalan_&]:-top-0.75! print:[body.is-printing-chalan_&]:z-2!">
           <div class="chalan-footer-line chalan-footer-branding print:[#view-chalan.active_&]:text-[11.4px]! print:[#view-chalan.active_&]:font-extrabold! print:[#view-chalan.active_&]:text-[#1e293b]! print:[#view-chalan.active_&]:leading-[1.22]! print:[#view-chalan.active_&]:text-center! print:[#view-chalan.active_&]:tracking-[0.3px]! print:[#view-chalan.active_&]:relative! print:[#view-chalan.active_&]:-top-0.5! print:[body.is-printing-chalan_&]:text-[11.4px]! print:[body.is-printing-chalan_&]:font-extrabold! print:[body.is-printing-chalan_&]:text-[#1e293b]! print:[body.is-printing-chalan_&]:leading-[1.22]! print:[body.is-printing-chalan_&]:text-center! print:[body.is-printing-chalan_&]:tracking-[0.3px]! print:[body.is-printing-chalan_&]:relative! print:[body.is-printing-chalan_&]:-top-0.5!">Powered by amararot</div>
         </div>
@@ -3563,6 +3554,13 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
       white-space: nowrap;
       flex-shrink: 0;
       text-align: right;
+    }
+    /* Blank area above the footer for handwritten notes / signatures. */
+    .chalan-writing-space {
+      display: block;
+      width: 100%;
+      height: 18mm;
+      flex-shrink: 0;
     }
     .chalan-signatures {
       display: flex;

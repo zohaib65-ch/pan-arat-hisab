@@ -3737,6 +3737,11 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
     .chalan-copy-content { height: 100% !important; min-height: 0 !important; }
     .chalan-empty-space { flex: 0 0 3mm !important; }
     .chalan-vertical-divider { align-self: stretch !important; }
+    /* Stacked: korton box under the rows table, its 6 items in two columns so it stays short. */
+    .chalan-body-split.is-stacked { grid-template-columns: minmax(0, 1fr) !important; }
+    /* Labels stay on one line, so the auto-fit sees when they no longer fit (wrapping looked broken). */
+    .chalan-bottom-section .total-label, .korton-item-label, .grand-total-label { white-space: nowrap !important; }
+    .chalan-body-split.is-stacked .korton-list { display: grid !important; grid-template-columns: 1fr 1fr; column-gap: 4mm; }
   </style>
 </head>
 <body>
@@ -3786,19 +3791,42 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
         var page = content.closest('.chalan-print-page');
         function fits() {
           if (copy && page && copy.scrollHeight > page.clientHeight - 2) return false;
+          var range = document.createRange();
           return targets.every(function(el) {
             var all = [el].concat(Array.prototype.slice.call(el.querySelectorAll('*')));
-            return all.every(function(c) { return !c.clientWidth || c.scrollWidth <= c.clientWidth + 1; });
+            return all.every(function(c) {
+              if (c.clientWidth && c.scrollWidth > c.clientWidth + 1) return false;
+              // Table cells do not report overflow in scrollWidth: compare the text's real box with the cell.
+              var r = c.getBoundingClientRect();
+              if (!r.width) return true;
+              range.selectNodeContents(c);
+              var t = range.getBoundingClientRect();
+              return !t.width || (t.left >= r.left - 1 && t.right <= r.right + 1);
+            });
           });
         }
         // Binary search the zoom; it may also go below 1 when a long chalan would not fit otherwise.
-        var lo = 0.5, hi = 2;
-        for (var i = 0; i < 14; i++) {
-          var mid = (lo + hi) / 2;
-          apply(mid);
-          if (fits()) lo = mid; else hi = mid;
+        function search() {
+          var lo = 0.5, hi = 3;
+          for (var i = 0; i < 16; i++) {
+            var mid = (lo + hi) / 2;
+            apply(mid);
+            if (fits()) lo = mid; else hi = mid;
+          }
+          return lo;
         }
-        apply(lo * 0.98);
+        // Try the korton box beside the rows table and below it (table gets the full copy width);
+        // keep whichever layout lets the numbers grow bigger.
+        var split = content.querySelector('.chalan-body-split');
+        if (split) split.classList.remove('is-stacked'); // fit runs again after fonts load: start side-by-side
+        var best = search(), stacked = false;
+        if (split) {
+          split.classList.add('is-stacked');
+          var zStacked = search();
+          if (zStacked > best) { best = zStacked; stacked = true; }
+          if (!stacked) split.classList.remove('is-stacked');
+        }
+        apply(best * 0.98);
       });
       // Give both copies of a sheet the same height so they line up after cutting.
       document.querySelectorAll('.chalan-print-page').forEach(function(pg) {

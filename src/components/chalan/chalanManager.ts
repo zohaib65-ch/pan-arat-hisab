@@ -2654,9 +2654,12 @@ export function buildStandaloneChalanHtml(data: StandaloneChalanData): string {
     /* Fixed mm box that fits inside both A4 and Letter (279mm tall) after the 6mm @page margin, so the
        chalan is always one sheet whatever paper the phone/printer picks. Never vh: Android Chrome
        resolves vh against the screen, not the paper, which pushed the chalan onto a second page. */
+    /* Always exactly paper width, even on a narrow phone screen: the auto-fit script measures this
+       layout, and a narrower screen box made it shrink everything (tiny print on mobile). */
     .chalan-print-page {
       width: 198mm;
-      max-width: 100%;
+      min-width: 198mm;
+      max-width: none;
       height: 267mm;
       max-height: 267mm;
       margin: 0 auto;
